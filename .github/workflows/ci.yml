@@ -48,7 +48,8 @@ jobs:
             echo "This pull request releases $head."
             exit 0
           fi
-          pnpm exec bumpy check --base "origin/$BASE_REF"
+          # bumpy adds `origin/` itself. With it here, bumpy finds no changes and always passes.
+          pnpm exec bumpy check --base "$BASE_REF"
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.base_ref }}
