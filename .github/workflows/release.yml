@@ -117,7 +117,7 @@ jobs:
       - name: Create the tag and the GitHub release
         run: >-
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "zambil $VERSION" --notes "See the $VERSION section of CHANGELOG.md."
+          --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}

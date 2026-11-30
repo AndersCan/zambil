@@ -134,7 +134,7 @@ npm install -g zambil@latest
 zambil doctor
 ```
 
-With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hooks, `zambil doctor` tells you to run `zambil install`. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed, and `zambil --version` prints the version that runs. To install one release, name its version, for example `npm install -g zambil@0.1.0`.
+With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hooks, `zambil doctor` tells you to run `zambil install`. [`apps/cli/CHANGELOG.md`](apps/cli/CHANGELOG.md) lists what each release changed, and `zambil --version` prints the version that runs. To install one release, name its version, for example `npm install -g zambil@0.1.0`.
 
 ### Switch from the install script
 

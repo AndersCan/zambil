@@ -4,12 +4,32 @@ A release is a version of the npm package `zambil`, and a git tag of the form `v
 
 The version comes from `apps/cli/package.json`. `zambil --version` prints it.
 
+## Bump files
+
+[bumpy](https://bumpy.varlock.dev) sets the version and writes `apps/cli/CHANGELOG.md` from bump files. A bump file is a Markdown file in `.bumpy/`. Each pull request that changes what a user gets adds one, for example `.bumpy/trigger-notes.md`:
+
+```markdown
+---
+"zambil": minor
+---
+
+A note can list `triggers`: prompts that the note is for.
+```
+
+- The name is always `zambil`, also for a change in `packages/`. bumpy ignores other names without a message, so `scripts/bump-files.test.ts` fails on them.
+- Pick `major` for a change that breaks notes or the setup, `minor` for a new feature, and `patch` for fixes only. The text is the line in the changelog.
+- You can also run `pnpm exec bumpy add`.
+
+CI runs `bumpy check` on each pull request. It fails if the pull request changes `apps/cli` or the `src` of a package and has no bump file. If the change needs no release, run `pnpm exec bumpy add --empty`.
+
 ## Before the release
 
-1. Pick the version. Raise the first number for a change that breaks notes or the setup, the second for a new feature, and the third for fixes only.
-2. In `CHANGELOG.md`, rename `## Unreleased` to the version and the date, for example `## 0.1.0 - 2026-11-28`. Above it, add an empty `## Unreleased` section.
-3. Set `"version"` in `apps/cli/package.json` to the same version, for example `"0.1.0"`. If `CHANGELOG.md` has no section for that version, `scripts/changelog.test.ts` fails.
-4. Merge these two changes into `main` with a pull request. This merge publishes the release.
+`pnpm exec bumpy status` shows the next version and its changes.
+
+1. Create a branch from the newest `main`.
+2. Run `pnpm exec bumpy version`. It sets `"version"` in `apps/cli/package.json`, adds the section of that version to `apps/cli/CHANGELOG.md`, and deletes the bump files.
+3. Run `pnpm run fix`, and commit the changes.
+4. Merge them into `main` with a pull request. This merge publishes the release.
 
 ## Publish and tag
 

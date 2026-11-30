@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/@varlock/bumpy@1.19.0/config-schema.json",
+  "baseBranch": "main",
+  "changelog": "default",
+  "packages": {
+    "zambil": {
+      "sourcePaths": ["../../packages/*/src/**", "!../../packages/*/src/**/*.test.ts"]
+    }
+  }
+}

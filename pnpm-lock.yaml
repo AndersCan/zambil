@@ -208,6 +208,9 @@ catalogs:
     '@types/node':
       specifier: ^24
       version: 24.19.4
+    '@varlock/bumpy':
+      specifier: 1.19.0
+      version: 1.19.0
     js-yaml:
       specifier: 5.5.0
       version: 5.5.0
@@ -228,6 +231,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.4
+      '@varlock/bumpy':
+        specifier: 'catalog:'
+        version: 1.19.0
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.3.8001
         version: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.19.4)'
@@ -639,6 +645,10 @@ packages:
 
   '@types/node@24.19.4':
     resolution: {integrity: sha512-s04odlR3ksJrLu7QLi+pddkWLD0RmSbcP9KuWn2/ozQKAp/YgwBC/6x9kJj8yAzZnGPfxePm7zm7nysVPCRagw==}
+
+  '@varlock/bumpy@1.19.0':
+    resolution: {integrity: sha512-/hkveH/A2pR4EpKPYmHhXjCAKgZad6DlMJR32DWWwazJv17QI+Nzx0iarqmdpWuGnEotTIrmeoHFR7zffCwpTw==}
+    hasBin: true
 
   '@vitest/browser-preview@5.1.1':
     resolution: {integrity: sha512-HKTjVL3gVfc/GNcs2z1urdFN5bONsEUb9k+2E1rBL+774SqsPMrtCQ32CVpCbWB+I8ZTokjIFEFAzm+AjCd6RA==}
@@ -1481,6 +1491,8 @@ snapshots:
   '@types/node@24.19.4':
     dependencies:
       undici-types: 7.24.6
+
+  '@varlock/bumpy@1.19.0': {}
 
   '@vitest/browser-preview@5.1.1(@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.19.4))(vitest@5.1.1)':
     dependencies:
