@@ -5,7 +5,15 @@
  */
 import { delimiter, dirname, join, resolve } from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+} from "node:fs";
 import { deepEqual } from "node:assert/strict";
 import { tmpdir } from "node:os";
 
@@ -48,6 +56,17 @@ function run(program: string, args: string[], options: RunOptions): string {
   return result.stdout;
 }
 
+/**
+ * Makes each note look a minute old. zambil does not cache a note that changed in the last 2 seconds,
+ * and on a fast machine all the commands below finish before that.
+ */
+function makeNotesOld(notes: string): void {
+  const minuteAgo = new Date(Date.now() - 60_000);
+  for (const path of readdirSync(notes, { recursive: true, encoding: "utf8" })) {
+    utimesSync(join(notes, path), minuteAgo, minuteAgo);
+  }
+}
+
 /** Installs the package with the manager into an empty home folder, and sets zambil up there. */
 function smoke(manager: Manager, tarball: string, managerPath: string): void {
   const home = join(work, manager);
@@ -71,6 +90,7 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
   const version = run(zambil, ["--version"], { env });
   const notes = join(home, "notes");
   run(zambil, ["init", notes], { env });
+  makeNotesOld(notes);
   const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup", cwd: home });
   const hook = run(zambil, ["hook", "--repo", notes], { env, input: payload });
   const search = run(zambil, ["search", "does zambil work"], { env });
