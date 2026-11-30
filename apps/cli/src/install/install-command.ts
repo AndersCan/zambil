@@ -27,7 +27,7 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
   }
   const zambilPath = findOnPath("zambil", { searchPath: config.searchPath ?? [] });
   if (zambilPath === undefined) {
-    output.error(`${linkHint(config, { command: "zambil install" })}\n`);
+    output.error(`${linkHint({ command: "zambil install" })}\n`);
     return 2;
   }
   const network = parsed.value.values.offline === true ? "offline" : "online";

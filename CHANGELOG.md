@@ -1,6 +1,6 @@
 # Changelog
 
-This file lists what each release of zambil changed, newest first. A release is a git tag of the form `vX.Y.Z` on `main`. The install command installs the newest release. [`docs/releases.md`](docs/releases.md) tells how to make a release.
+This file lists what each release of zambil changed, newest first. A release is a version of the npm package `zambil`, with a git tag of the form `vX.Y.Z` on `main`. [`docs/releases.md`](docs/releases.md) tells how to make a release.
 
 ## Unreleased
 
@@ -21,5 +21,5 @@ This is the first release. zambil adds the notes of your configuration repo to y
 - At `PreToolUse`, `PostToolUse` and `PostToolUseFailure`, the zambil hook runs only for the tools that the notes name, when each note there has `tools`.
 - `zambil list <text>` finds notes by name, alias or description, and prints at most 100 notes.
 - `zambil init`, `zambil install`, `zambil doctor` and `zambil uninstall` set up, check and remove the Claude Code hooks and the `zambil-save` skill.
-- `zambil update` updates zambil, prints what changed, and runs `zambil doctor`.
-- The install command installs the newest release. `zambil --version` prints the version. If zambil is not at a release, it also prints the commit.
+- You install and update zambil with npm or pnpm: `npm install -g zambil`. `zambil --version` prints the version.
+- `install.sh` and `zambil update` are gone. The script now only tells how to switch to the npm package.

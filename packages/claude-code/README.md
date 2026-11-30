@@ -112,22 +112,24 @@ cp ~/.cache/zambil/claude-code-hooks.json packages/claude-code/src/hook-list/bun
 
 ## Install the hooks
 
-Run `zambil install`. The root `README.md` tells you how to put `zambil` on your `PATH` first. `zambil install` does these steps:
+Run `zambil install`. The root `README.md` tells you how to install `zambil` first. `zambil install` does these steps:
 
 1. It refreshes the hook list. See [The hook list](#the-hook-list).
 2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit`, for `SessionStart`, for `SubagentStart`, and for each other context hook that a note names. `SessionStart` is always there, for the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session). `SubagentStart` is always there, so that each subagent gets the `SessionStart` notes. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
 3. It writes the `zambil-save` skill, `skills/zambil-save/SKILL.md` in the same folder. If the user asks for a note, the skill tells the agent to run `zambil save-guide` and `zambil save`. It tells the agent to pass on a `zambil install` command only when `zambil save` prints one.
 4. It indexes the descriptions with `@zambil/embed`, the same as `zambil index`. The first run downloads the model.
 
-`--offline` skips steps 1 and 4. If step 1 or 4 fails, `zambil install` prints why and does the other steps. If the settings file is not valid JSON, or its `hooks` value has the wrong shape, it changes nothing and exits with 1. If `zambil` is not on the `PATH`, it prints the command that links it and exits with 2. With `--repo`, it also saves the repo in the user configuration file. At the end, it prints the problems that `zambil check` finds, and it exits with 1 if one is an error.
+`--offline` skips steps 1 and 4. If step 1 or 4 fails, `zambil install` prints why and does the other steps. If the settings file is not valid JSON, or its `hooks` value has the wrong shape, it changes nothing and exits with 1. If `zambil` is not on the `PATH`, it prints how to install it and exits with 2. With `--repo`, it also saves the repo in the user configuration file. At the end, it prints the problems that `zambil check` finds, and it exits with 1 if one is an error.
 
 Each handler runs this command, with full paths:
 
 ```sh
-[ -x /home/ada/.local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | sh"}'; exit 0; }; PATH=/opt/homebrew/bin:/opt/homebrew/Cellar/node/24.1.0/bin${PATH:+:$PATH} NODE_COMPILE_CACHE=/home/ada/.cache/zambil/node-compile-cache /home/ada/.local/bin/zambil hook --repo /home/ada/notes
+[ -x /usr/local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: npm install -g zambil"}'; exit 0; }; PATH=/opt/homebrew/bin:/opt/homebrew/Cellar/node/24.1.0/bin${PATH:+:$PATH} NODE_COMPILE_CACHE=/home/ada/.cache/zambil/node-compile-cache /usr/local/bin/zambil hook --repo /home/ada/notes
 ```
 
-The first part runs when `zambil` is gone, for example after the clone moved. Without it, the shell exits with 127, and Claude Code shows only that the shell cannot find `zambil`. With it, Claude Code shows the warning with the install command, and the session goes on.
+The first part runs when `zambil` is gone, for example after you removed it or changed the version of Node. Without it, the shell exits with 127, and Claude Code shows only that the shell cannot find `zambil`. With it, Claude Code shows the warning with the install command, and the session goes on.
+
+With fnm, the folder of `zambil` on the `PATH` can be a link that lives only as long as one shell. Then the command uses the folder that the link points to.
 
 `zambil` starts with `#!/usr/bin/env node`, and Claude Code can start without `node` on its `PATH`, for example when a version manager adds `node` only in the profile of your shell. So the command puts two folders first on the `PATH`: the folder of the `node` that your shell finds, and the folder of the file that it links to. The first one stays valid when Homebrew, asdf, Volta or the shims of mise change the version. If the folder itself is a link that lives only as long as one shell, as with fnm, zambil uses only the second one. The folders of nvm and of `mise activate` hold one version, so they go stale when you remove that version. Then the `PATH` of Claude Code still applies. Run `zambil install` again after you change the version of Node.
 

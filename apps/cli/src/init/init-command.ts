@@ -180,7 +180,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   }
   const zambilPath = findOnPath("zambil", { searchPath: config.searchPath ?? [] });
   if (zambilPath === undefined) {
-    output.error(`${linkHint(config, { command: "zambil init" })}\n`);
+    output.error(`${linkHint({ command: "zambil init" })}\n`);
     return 2;
   }
 

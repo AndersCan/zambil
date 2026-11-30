@@ -1,14 +1,33 @@
 {
-  "name": "@zambil/cli",
+  "name": "zambil",
   "version": "0.0.0",
-  "private": true,
-  "bin": {
-    "zambil": "./src/main.ts"
+  "description": "Give your coding agent the right notes at the right time.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AndersCan/zambil.git",
+    "directory": "apps/cli"
   },
+  "bin": {
+    "zambil": "./dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
   "type": "module",
+  "scripts": {
+    "build": "vp pack",
+    "prepack": "vp pack"
+  },
   "dependencies": {
+    "js-yaml": "catalog:",
+    "onnxruntime-node": "catalog:"
+  },
+  "devDependencies": {
     "@zambil/claude-code": "workspace:*",
     "@zambil/core": "workspace:*",
     "@zambil/embed": "workspace:*"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }

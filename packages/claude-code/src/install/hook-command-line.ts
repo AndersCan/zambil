@@ -1,4 +1,4 @@
-import { installScriptCommand } from "./install-script-command.ts";
+import { npmInstallCommand } from "./npm-install-command.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
 
 /**
@@ -21,11 +21,11 @@ function pathPrefix(nodeFolders: string[]): string {
 }
 
 /**
- * Prints a warning for the user when the `zambil` program is gone, for example after the clone moved.
+ * Prints a warning for the user when the `zambil` program is gone, for example after it was removed.
  * Claude Code shows a `systemMessage` in full, and exit code 0 keeps the session going.
  */
 function missingProgramGuard(zambil: string): string {
-  const systemMessage = `zambil cannot start, so no note reaches this session. To install zambil again, run: ${installScriptCommand}`;
+  const systemMessage = `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}`;
   const warning = quoteArgument(JSON.stringify({ systemMessage }));
   return `[ -x ${zambil} ] || { printf '%s\n' ${warning}; exit 0; }; `;
 }

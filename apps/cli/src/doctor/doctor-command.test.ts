@@ -2,12 +2,10 @@ import { describe, expect, test } from "vite-plus/test";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
-import { fileURLToPath } from "node:url";
 import { installCommand } from "../install/install-command.ts";
-import { installScriptUrl } from "@zambil/claude-code/install-script-command";
+import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
 import { join } from "node:path";
-import { localBinPathLine } from "../install/link-hint.ts";
-import { mainPath } from "../install/link-hint.ts";
+import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { runChecks } from "./doctor-command.ts";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -26,7 +24,7 @@ const silent = { write: () => {}, error: () => {} };
 const input = { readAll: () => Promise.resolve("") };
 const now = new Date(2026, 10, 27);
 
-/** A home folder where zambil is linked into `~/.local/bin` and `zambil install --offline` ran. */
+/** A home folder where zambil is linked into a folder of the `PATH` and `zambil install --offline` ran. */
 async function installedSetup(): Promise<Setup> {
   const home = await mkdtemp(join(tmpdir(), "zambil-doctor-"));
   const bin = join(home, ".local", "bin");
@@ -84,14 +82,13 @@ describe("zambil doctor", () => {
     });
   });
 
-  test("reports a moved notes folder and a moved clone, each with the command that fixes it", async () => {
+  test("reports a moved notes folder and a removed zambil, each with the command that fixes it", async () => {
     const setup = await installedSetup();
     await rename(setup.repo, `${setup.repo}-moved`);
     await rm(setup.link);
-    await symlink("/gone/zambil/apps/cli/src/main.ts", setup.link);
+    await symlink("/gone/zambil/dist/main.js", setup.link);
     const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "22.1.0" });
     const configPath = join(setup.home, ".config", "zambil", "config.json");
-    const cloneRoot = fileURLToPath(new URL("../../../..", import.meta.url)).replace(/\/$/u, "");
     expect(results.filter((result) => result.level !== "ok")).toEqual([
       {
         level: "fail",
@@ -101,10 +98,8 @@ describe("zambil doctor", () => {
       {
         level: "fail",
         text: "zambil is not on your PATH. Claude Code and the agent run zambil by name.",
-        details: [
-          `${setup.link} links to /gone/zambil/apps/cli/src/main.ts, which does not exist. The clone moved or is gone.`,
-        ],
-        fixes: [`curl -fsSL ${installScriptUrl} | ZAMBIL_HOME=${cloneRoot} sh`],
+        details: [npmPathAdvice],
+        fixes: [npmInstallCommand],
       },
       {
         level: "fail",
@@ -229,7 +224,7 @@ describe("zambil doctor", () => {
     });
   });
 
-  test("gives the PATH line once the link exists, and explains a hook command that changed", async () => {
+  test("gives the install command when zambil is off the PATH, and explains a hook command that changed", async () => {
     const setup = await installedSetup();
     const withoutBin = await runChecks(
       { ...setup.config, searchPath: [] },
@@ -245,11 +240,9 @@ describe("zambil doctor", () => {
     expect({ link: withoutBin[1], hooks: changed[5] }).toEqual({
       link: {
         level: "fail",
-        text: `${setup.link} exists, but ~/.local/bin is not on your PATH.`,
-        details: [
-          "Also add the export line to ~/.zshrc or ~/.bashrc, so that each new terminal and Claude Code get it.",
-        ],
-        fixes: [localBinPathLine],
+        text: "zambil is not on your PATH. Claude Code and the agent run zambil by name.",
+        details: [npmPathAdvice],
+        fixes: [npmInstallCommand],
       },
       hooks: {
         level: "fail",

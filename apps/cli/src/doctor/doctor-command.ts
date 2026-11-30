@@ -40,7 +40,7 @@ export async function runChecks(
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
   const [link, hooks, skill, similar] = await Promise.all([
-    checkZambilLink(zambilPath, { config }),
+    checkZambilLink(zambilPath),
     checkHooks({ config, repo, zambilPath, hookList: list, repoFlag }),
     checkSkill({ config, repo, repoFlag }),
     similarCheck,
@@ -124,7 +124,7 @@ export const doctorCommand: Command = {
   options: [repoOptionHelp],
   details: [
     "It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the Claude Code hooks and the zambil-save skill, and the model and the index for similar notes.",
-    "It compares the hooks and the skill with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or a clone that moved.",
+    "It compares the hooks and the skill with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
     "It changes nothing and needs no network. It exits with 1 when something needs a fix.",
   ].join("\n"),
   run: runDoctor,

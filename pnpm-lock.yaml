@@ -209,10 +209,10 @@ catalogs:
       specifier: ^24
       version: 24.19.4
     js-yaml:
-      specifier: ^5.5.0
+      specifier: 5.5.0
       version: 5.5.0
     onnxruntime-node:
-      specifier: ^1.31.1
+      specifier: 1.31.1
       version: 1.31.1
     vite-plus:
       specifier: 1.8.0
@@ -237,6 +237,13 @@ importers:
 
   apps/cli:
     dependencies:
+      js-yaml:
+        specifier: 'catalog:'
+        version: 5.5.0
+      onnxruntime-node:
+        specifier: 'catalog:'
+        version: 1.31.1
+    devDependencies:
       '@zambil/claude-code':
         specifier: workspace:*
         version: link:../../packages/claude-code
