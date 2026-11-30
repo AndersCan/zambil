@@ -4,7 +4,11 @@ The `zambil` command. It reads your configuration repo with `@zambil/core`. `doc
 
 ## Run it
 
-Node 24 runs the TypeScript directly, so the CLI has no build step. Run these commands from the root of the repo, after `pnpm install`:
+To install `zambil` for daily use, run `npm install -g zambil` or `pnpm add -g zambil`. The README of the repo has the quick start: https://github.com/AndersCan/zambil#quick-start
+
+## Run it from the repo
+
+Node 24 runs the TypeScript directly, so development needs no build step. Run these commands from the root of the repo, after `pnpm install`:
 
 ```sh
 node apps/cli/src/main.ts list --repo packages/core/fixtures/sample-repo
@@ -14,13 +18,21 @@ node apps/cli/src/main.ts index --repo packages/embed/fixtures/prose-repo
 node apps/cli/src/main.ts search "my branch is behind main" --repo packages/embed/fixtures/prose-repo
 ```
 
-To install `zambil` for daily use, follow the quick start in the root `README.md`. The install command links `zambil` to its own clone. To run the code of your working tree as `zambil` in place of that clone, link `apps/cli/src/main.ts` again. Run this command from the root of the repo:
+To run the code of your working tree as `zambil`, link `apps/cli/src/main.ts` into a folder of your `PATH` that comes before the global folder of npm or pnpm. Run this command from the root of the repo:
 
 ```sh
 mkdir -p ~/.local/bin && ln -sf "$PWD/apps/cli/src/main.ts" ~/.local/bin/zambil
 ```
 
-The hooks run the link, so they use your working tree from the next event on. To go back, run the install command of the root `README.md` again.
+Then run `zambil install`, so that the hooks run the link. They use your working tree from the next event on. To go back, remove the link and run `zambil install` again.
+
+## The npm package
+
+Node does not run TypeScript inside `node_modules`, so the npm package `zambil` is this folder with a JavaScript bundle in `dist/`. `vite.config.ts` in this folder configures the bundle. `pnpm pack` and `pnpm publish` build it first. The workspace packages are `devDependencies`, because the bundle holds their code. A package that the bundle loads at run time must be in `dependencies` here.
+
+`node scripts/install-smoke.ts` packs the package, installs it with npm and pnpm, and runs it. `docs/releases.md` tells how to publish a release.
+
+## Commands
 
 The commands are:
 
@@ -35,7 +47,6 @@ The commands are:
 - `zambil install` adds the zambil hooks and the `zambil-save` skill to Claude Code, and keeps the rest of `settings.json`. It also refreshes the hook list from the Claude Code docs and indexes the notes. `--offline` skips these two steps. With `--repo`, it also saves the repo in the user configuration file. It prints the problems that `zambil check` finds. It never changes a note, and a second run changes nothing. `packages/claude-code/README.md` describes what it writes.
 - `zambil index` embeds the description of each note ahead of time, so that search is fast. The first run downloads the model, about 23 MB, to `$XDG_CACHE_HOME/zambil`, or `~/.cache/zambil`. It never changes a note.
 - `zambil search <text>` prints at most 3 notes whose description or a trigger is similar to the text, best first, with a score. It leaves out expired notes. `packages/embed/README.md` says how the model and the score threshold were chosen.
-- `zambil update` updates zambil with the `install.sh` of its own clone, so it follows the rules of the install command in the root `README.md`. Then it prints the new sections of `CHANGELOG.md`, or the new commits on `main`, and runs `zambil doctor` from the new code. It refuses a development clone, because `install.sh` removes the development dependencies.
 - `zambil uninstall` removes the zambil hooks and the `zambil-save` skill from Claude Code, and nothing else.
 - `zambil help` prints the commands. `zambil help <command>` or `zambil <command> --help` prints the usage and the options of one command. `zambil --version` prints the version.
 

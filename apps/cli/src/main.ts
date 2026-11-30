@@ -38,7 +38,8 @@ async function main(): Promise<void> {
     process.exitCode = ran.value;
     return;
   }
-  const root = resolve(import.meta.dirname, "../../..");
+  const isSourceTree = import.meta.filename.endsWith(".ts");
+  const root = resolve(import.meta.dirname, isSourceTree ? "../../.." : "..");
   const problem = missingDependencyProblem(ran.error, { root });
   if (problem === undefined) throw ran.error;
   process.stderr.write(problem);

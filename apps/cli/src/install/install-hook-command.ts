@@ -1,7 +1,7 @@
 import type { CliConfig } from "../config.ts";
 import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
 import { join } from "node:path";
-import { nodeFolders } from "./node-folders.ts";
+import { nodeFolders, stableProgramPath } from "./node-folders.ts";
 
 /** The startup config, and the full path of `zambil` on the `PATH`. */
 export interface InstallHookCommandOptions {
@@ -17,9 +17,13 @@ export async function installHookCommand(
   const { environment, searchPath } = options.config;
   const cacheHome = environment.cacheHome ?? join(environment.home, ".cache");
   const compileCache = join(cacheHome, "zambil", "node-compile-cache");
-  const folders = await nodeFolders({ searchPath: searchPath ?? [] });
+  const search = { searchPath: searchPath ?? [] };
+  const [folders, zambilPath] = await Promise.all([
+    nodeFolders(search),
+    stableProgramPath(options.zambilPath, search),
+  ]);
   return hookCommandLine({
-    zambilPath: options.zambilPath,
+    zambilPath,
     repoRoot,
     compileCache,
     nodeFolders: folders,

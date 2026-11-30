@@ -1,19 +1,15 @@
-import { delimiter, resolve } from "node:path";
+import { delimiter } from "node:path";
 import { homedir } from "node:os";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /**
  * Everything the CLI reads from the process at startup. Commands read this, never `process.env`.
- * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, `searchPath` holds the folders of `PATH`,
- * `zambilFolder` is the root of the zambil clone that runs, and `commandPath` is the path that
- * started it, such as the link `~/.local/bin/zambil`.
+ * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, and `searchPath` holds the folders of `PATH`.
  */
 export interface CliConfig {
   environment: UserEnvironment;
   claudeConfigFolder?: string;
   searchPath?: string[];
-  zambilFolder?: string;
-  commandPath?: string;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -35,10 +31,7 @@ export function readCliConfig(): CliConfig {
   const config: CliConfig = {
     environment,
     searchPath: (process.env.PATH ?? "").split(delimiter),
-    zambilFolder: resolve(import.meta.dirname, "../../.."),
   };
-  const [, commandPath] = process.argv;
-  if (commandPath !== undefined) config.commandPath = commandPath;
   const claudeConfigFolder = nonEmpty(process.env.CLAUDE_CONFIG_DIR);
   if (claudeConfigFolder !== undefined) config.claudeConfigFolder = claudeConfigFolder;
   return config;

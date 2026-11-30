@@ -4,23 +4,21 @@ zambil gives an AI agent the right notes at the right time. You keep the notes i
 
 ## Quick start
 
-You need Node 24 or later with npm, git and Claude Code. The steps work on Linux and macOS.
+You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
 
-1. Install zambil:
+1. Install zambil with npm:
 
    ```sh
-   curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | sh
+   npm install -g zambil
    ```
 
-   The first install downloads about 120 MB. The output ends with these lines:
+   With pnpm, run `pnpm add -g zambil`. The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
 
-   ```text
-   zambil is ready. To set it up, run:
+   On Linux with an x64 processor, the install script of ONNX Runtime also downloads files for NVIDIA GPUs. zambil does not use them. To leave them out, set `ONNXRUNTIME_NODE_INSTALL`:
 
-     zambil init
+   ```sh
+   ONNXRUNTIME_NODE_INSTALL=skip npm install -g zambil
    ```
-
-   If the output says that `~/.local/bin` is not on your `PATH`, add the line that it prints to the profile of your shell. Then open a new terminal.
 
 2. Set up zambil:
 
@@ -117,13 +115,13 @@ Claude Code also shows a warning at the start of a session when the setup is bro
 SessionStart:startup says: zambil: The configuration repo /home/ada/zambil-notes does not exist. No note reaches this session. Run zambil doctor to see the fix.
 ```
 
-If the zambil clone moved or is gone, your shell says that it cannot find `zambil`, and `zambil doctor` cannot start. Claude Code then shows this warning at each hook:
+If zambil is gone, for example after you changed the version of Node with a version manager such as nvm or fnm, your shell says that it cannot find `zambil`. Claude Code then shows this warning at each hook:
 
 ```text
-SessionStart:startup says: zambil cannot start, so no note reaches this session. To install zambil again, run: curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | sh
+SessionStart:startup says: zambil cannot start, so no note reaches this session. To install zambil again, run: npm install -g zambil
 ```
 
-Run the install command of [Update zambil](#update-zambil). It changes no note and no file of Claude Code. If you moved the clone on purpose, set `ZAMBIL_HOME` as in [Move zambil](#move-zambil).
+Run that command, and then `zambil install`, which points the hooks at the new install. It changes no note.
 
 `zambil help` lists the commands, and `zambil <command> --help` explains one command.
 
@@ -132,42 +130,30 @@ Run the install command of [Update zambil](#update-zambil). It changes no note a
 Run:
 
 ```sh
-zambil update
+npm install -g zambil@latest
+zambil doctor
 ```
 
-It updates the clone of zambil and installs the new dependencies. Then it prints what changed and runs `zambil doctor`. If you changed files in the clone, it stops and tells you how to keep your changes. If the new version writes other hooks, `zambil doctor` tells you to run `zambil install`.
+With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hooks, `zambil doctor` tells you to run `zambil install`. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed, and `zambil --version` prints the version that runs. To install one release, name its version, for example `npm install -g zambil@0.1.0`.
 
-`zambil update` runs the install command of its own clone. To install one release, run `ZAMBIL_GIT_REF=v0.1.0 zambil update`. If `zambil update` does not start, run the install command again. If you moved zambil, set the same `ZAMBIL_HOME` as in [Move zambil](#move-zambil):
+### Switch from the install script
+
+An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | sh
+rm ~/.local/bin/zambil
+rm -rf ~/.local/share/zambil
+npm install -g zambil
+zambil install
 ```
 
-The install command installs the newest release, a tag such as `v0.1.0`. Until the first release exists, it installs the newest commit of `main`. [`CHANGELOG.md`](CHANGELOG.md) lists what each release changed, and `zambil --version` prints the version that runs. A clone on `main` moves to the newest release when that release has the commit of the clone.
-
-To install one release, add its tag:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | ZAMBIL_GIT_REF=v0.1.0 sh
-```
-
-The next run without the tag moves to the newest release again. To get each new commit of `main` instead, add `ZAMBIL_GIT_REF=main` once. zambil then follows `main` until you name a release.
+Your notes and your settings stay as they are.
 
 ## Move the notes folder
 
 1. Move the folder, for example `mv ~/zambil-notes ~/notes`.
 2. Run `zambil init ~/notes`. It saves the new path, and points the hooks at it. It writes no starter note, because the folder has files.
 3. Start a new Claude Code session.
-
-## Move zambil
-
-The install command puts zambil in `~/.local/share/zambil`. To put zambil in another folder, set `ZAMBIL_HOME` for the install command:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | ZAMBIL_HOME=~/apps/zambil sh
-```
-
-It installs zambil in the new folder and points `~/.local/bin/zambil` at it. The hooks run `~/.local/bin/zambil`, so they keep working. You do not need to run the `zambil init` that the output names. Then delete the old folder with `rm -rf ~/.local/share/zambil`. Set the same `ZAMBIL_HOME` each time that you run the install command. `zambil update` finds the clone by itself.
 
 ## Uninstall
 
@@ -181,23 +167,21 @@ It removes the zambil hooks from `~/.claude/settings.json` and the `zambil-save`
 
 `zambil uninstall` never changes your notes. It also leaves these files in place:
 
-| What                                                     | Where                                               | Size                                       |
-| -------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------ |
-| zambil and its dependencies                              | `~/.local/share/zambil`                             | About 300 MB                               |
-| The `zambil` command, a link                             | `~/.local/bin/zambil`                               | One link                                   |
-| The path of the notes folder                             | `~/.config/zambil/config.json`                      | One file                                   |
-| The model, the index, the parsed notes and the hook list | `~/.cache/zambil`                                   | About 23 MB, more for a large notes folder |
-| The download caches of npm and pnpm, on Linux            | `~/.npm`, `~/.cache/pnpm` and `~/.local/share/pnpm` | About 330 MB                               |
-| The files of ONNX Runtime, which runs the model          | `~/.cache/Microsoft/DeveloperTools/.onnxruntime`    | About 40 KB                                |
+| What                                                     | Where                                            | Size                                       |
+| -------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| zambil and its dependencies                              | The global folder of npm or pnpm                 | About 300 MB                               |
+| The path of the notes folder                             | `~/.config/zambil/config.json`                   | One file                                   |
+| The model, the index, the parsed notes and the hook list | `~/.cache/zambil`                                | About 23 MB, more for a large notes folder |
+| The files of ONNX Runtime, which runs the model          | `~/.cache/Microsoft/DeveloperTools/.onnxruntime` | About 40 KB                                |
 
-To remove zambil completely, run these commands after `zambil uninstall`. They keep your notes:
+To remove zambil completely, run these commands after `zambil uninstall`. With pnpm, run `pnpm remove -g zambil` in place of the first one. They keep your notes:
 
 ```sh
-rm -rf ~/.local/share/zambil ~/.cache/zambil ~/.config/zambil
-rm ~/.local/bin/zambil
+npm uninstall -g zambil
+rm -rf ~/.cache/zambil ~/.config/zambil
 ```
 
-Other programs share the download caches of npm and pnpm and the files of ONNX Runtime, so these commands keep them. The table gives the default paths. If you set `ZAMBIL_HOME`, `ZAMBIL_BIN_DIR`, `CLAUDE_CONFIG_DIR`, `XDG_DATA_HOME`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.
+Other programs can share the files of ONNX Runtime, so these commands keep them. If you set `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.
 
 ## Learn more
 

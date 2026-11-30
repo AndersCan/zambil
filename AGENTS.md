@@ -34,7 +34,7 @@ The repo is a pnpm workspace (one repo with many packages).
 - `packages/<name>/` holds a library that apps import.
 - `scripts/` holds tests and scripts for the repo itself.
 
-Each package has its own `package.json`. Its name is `@zambil/<name>`, and the name must be different from all other names in `apps/` and `packages/`. It has `"private": true` and `"type": "module"`. Put each test next to its code: `parse-order.test.ts` beside `parse-order.ts`. The root `pnpm test` finds it. You do not add a test script to the package.
+Each package has its own `package.json`. Its name is `@zambil/<name>`, and the name must be different from all other names in `apps/` and `packages/`. It has `"private": true` and `"type": "module"`. The one exception is `apps/cli`: it is the public npm package `zambil`. Its README tells how it is bundled. Put each test next to its code: `parse-order.test.ts` beside `parse-order.ts`. The root `pnpm test` finds it. You do not add a test script to the package.
 
 Each folder in `apps/` and `packages/` is its own Vitest project. A package can need its own test configuration, for example a DOM environment or a setup file. Then put a `vite.config.ts` in the folder of that package. The root `pnpm test` uses it for the tests in that folder. Only the `test` part of that file is used. A lint rule for one folder goes in the root `vite.config.ts`, as an entry in `lint.overrides` with `files: ["packages/<name>/**"]`.
 
@@ -87,6 +87,8 @@ If your change is one that a user of zambil sees, add one line for it under `## 
 
 Run `pnpm run ready`. CI runs `pnpm run check` and `pnpm test` on each pull request and on each push to `main`. If CI fails, the PR does not land.
 
-CI also runs `node scripts/install-smoke.ts` on Linux and macOS. It runs `install.sh` from your working tree in a temporary home folder, and installs the code of your last commit. Run it after you change `install.sh`. It downloads about 120 MB the first time. `install.sh` on `main` also installs older release tags, so it must keep working with the layout of each release: `apps/cli/src/main.ts`, `devEngines.packageManager` in `package.json`, and `pnpm-lock.yaml`. `zambil update` runs the `install.sh` of the release that the user has, then the new `install.sh` if it changed, so the way an older script fetches and switches the clone must keep working too.
+CI also runs `node scripts/install-smoke.ts` on Linux and macOS. It packs the npm package from your working tree, installs it with npm and with pnpm in temporary home folders, and runs it. Run it after you change `apps/cli/package.json`, `apps/cli/vite.config.ts`, a runtime dependency, or code that finds a file next to its own source. It downloads the dependencies and the model.
+
+`install.sh` only tells users of earlier versions how to switch to the npm package. Do not add install steps to it.
 
 If you rename a script in `package.json`, update this file too. If this file names a `pnpm` script that does not exist, `scripts/documented-scripts.test.ts` fails.

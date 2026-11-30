@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { hookCommandLine } from "./hook-command-line.ts";
-import { installScriptCommand } from "./install-script-command.ts";
+import { npmInstallCommand } from "./npm-install-command.ts";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -22,7 +22,7 @@ describe("hookCommandLine", () => {
       repoRoot: "/home/ada/my notes",
       compileCache: "/home/ada/.cache/zambil/node-compile-cache",
     };
-    const guard = `[ -x /home/ada/.local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: ${installScriptCommand}"}'; exit 0; }; `;
+    const guard = `[ -x /home/ada/.local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}"}'; exit 0; }; `;
     expect([
       hookCommandLine({
         ...paths,
@@ -58,7 +58,7 @@ describe("hookCommandLine", () => {
     });
   });
 
-  test("tells the user to install zambil again when the zambil link points to a moved clone", async () => {
+  test("tells the user to install zambil again when the zambil link points to a removed install", async () => {
     const folder = await mkdtemp(join(tmpdir(), "zambil-moved-"));
     const zambilPath = join(folder, "bin", "zambil");
     await mkdir(join(folder, "bin"));
@@ -80,7 +80,7 @@ describe("hookCommandLine", () => {
     }).toEqual({
       status: 0,
       output: {
-        systemMessage: `zambil cannot start, so no note reaches this session. To install zambil again, run: ${installScriptCommand}`,
+        systemMessage: `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}`,
       },
       stderr: "",
     });

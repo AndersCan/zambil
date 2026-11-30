@@ -1,7 +1,7 @@
 /** The oldest major version of Node that zambil runs on. */
 export const lowestNodeMajor = 24;
 
-/** The folder of the zambil clone, so that a message can name it. */
+/** The folder of the install or the clone, so that a message can name it. */
 export interface StartupProblemOptions {
   root: string;
 }
@@ -19,7 +19,7 @@ function isMissingPackage(error: unknown): error is Error {
 }
 
 /**
- * A message for the user when zambil cannot load a package, because the dependencies of the clone are not installed.
+ * A message for the user when zambil cannot load a package, because its dependencies are not installed.
  * Any other failure, a missing local file too, returns `undefined`: it is a bug, and its stack trace helps.
  */
 export function missingDependencyProblem(
@@ -32,9 +32,9 @@ export function missingDependencyProblem(
     `zambil cannot start, because its dependencies are not installed in ${options.root}.`,
     `Node says: ${message}`,
     "",
-    "If you installed zambil with the install script, run it again:",
+    "To install zambil again, run:",
     "",
-    "  curl -fsSL https://raw.githubusercontent.com/AndersCan/zambil/main/install.sh | sh",
+    "  npm install -g zambil",
     "",
     `In a clone for development, run \`pnpm install\` in ${options.root}.`,
     "",
