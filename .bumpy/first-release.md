@@ -1,8 +1,6 @@
-# Changelog
-
-This file lists what each release of zambil changed, newest first. A release is a version of the npm package `zambil`, with a git tag of the form `vX.Y.Z` on `main`. [`docs/releases.md`](docs/releases.md) tells how to make a release.
-
-## Unreleased
+---
+"zambil": minor
+---
 
 This is the first release. zambil adds the notes of your configuration repo to your Claude Code sessions.
 
