@@ -72,8 +72,7 @@ small, visible steps.
    stays as typed, and zambil adds what `zambil load <name>` prints next to it.
    For an unknown name, the agent gets a clear warning.
 4. **A note can opt in to a moment.** A note names the hooks where zambil adds
-   its content. Examples are session start, subagent start, and the moment
-   before a given tool runs.
+   its content. Examples are session start and subagent start.
 5. **Every harness works the same.** The same notes, offers, hooks and
    `z:<name>` work in Claude Code, OpenCode, Pi and others.
 6. **Notes that make claims expire and say how to verify them.** A note that
@@ -168,8 +167,7 @@ Ranked for trade-offs, highest first. For a design review, use these.
    _A feature that only one harness has goes in its adapter, or is left out._
    Example: a moment that only one harness offers does not get a hook name.
 4. **Plain properties before smart ones.** A note's properties tell zambil
-   where the note applies: `description`, `triggers`, `hooks`, `tools`,
-   `projects`, `paths`, `expires`. Search matches the description and the triggers. A second description for the LLM can come later.
+   where the note applies: `description`, `triggers`, `hooks`, `projects`, `paths`, `expires`. Search matches the description and the triggers. A second description for the LLM can come later.
    _If this conflicts with match quality, a test decides._ A new property
    comes only after the plain description fails that test.
 
@@ -188,14 +186,11 @@ Ranked for trade-offs, highest first. For a design review, use these.
 A hook is a moment in a session when zambil can add notes. zambil has its own
 names for these moments:
 
-| Hook             | The moment                       |
-| ---------------- | -------------------------------- |
-| `session-start`  | A session starts.                |
-| `prompt`         | The user sends a prompt.         |
-| `before-tool`    | A tool is about to run.          |
-| `after-tool`     | A tool has run.                  |
-| `subagent-start` | A subagent starts.               |
-| `turn-end`       | The agent is done with its turn. |
+| Hook             | The moment               |
+| ---------------- | ------------------------ |
+| `session-start`  | A session starts.        |
+| `prompt`         | The user sends a prompt. |
+| `subagent-start` | A subagent starts.       |
 
 Each adapter maps these names to what its harness has. For example, the Claude
 Code adapter maps `prompt` to `UserPromptSubmit`. Harnesses differ: one can
@@ -205,7 +200,8 @@ harness that cannot add text at the start of a session can add it at the first
 prompt. Otherwise zambil warns that the note does not reach that harness. The
 note still reaches the others.
 
-A name joins the list only when more than one harness has the moment.
+A name joins the list only when more than one harness has the moment, and a real
+note needs it.
 
 zambil always connects to `prompt`, because it needs the text of the prompt for
 matches and for `z:<name>`. It does not change the prompt, it adds text next to
