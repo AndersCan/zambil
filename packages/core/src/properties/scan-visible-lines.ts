@@ -35,6 +35,7 @@ interface HiddenLine {
  * the line before and after is passed in and out.
  */
 function hideComments(text: string, state: CommentState): HiddenLine {
+  if (!state.inComment && !text.includes(commentMark)) return { visible: text, inComment: false };
   const spans = codeSpans(text);
   let visible = "";
   let inComment = state.inComment;
@@ -58,9 +59,21 @@ function hideComments(text: string, state: CommentState): HiddenLine {
  * the note. Inside a comment, a fence does not open a code block.
  */
 export function scanVisibleLines(content: string): VisibleLine[] {
+  return scan(content).lines;
+}
+
+/** Tells whether a `%%` comment is opened and never closed, so that it hides the rest of the note. */
+export function hasUnclosedComment(content: string): boolean {
+  return scan(content).inComment;
+}
+
+const indentedPattern = /^(?: {4}|\t)/;
+
+function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   const lines: VisibleLine[] = [];
   let openFence: string | undefined = undefined;
   const state: CommentState = { inComment: false };
+  let mayBeIndentedCode: boolean = true;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
       const isClosing = closesFence(text, openFence);
@@ -74,9 +87,18 @@ export function scanVisibleLines(content: string): VisibleLine[] {
       lines.push({ kind: "code", text, fence: "open" });
       continue;
     }
+    const isBlank = text.trim() === "";
+    const isIndentedCode: boolean =
+      !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
+    mayBeIndentedCode = isBlank || isIndentedCode;
+    if (isIndentedCode) {
+      // An indented code block, also under a list item: a `%%` there is code and opens no comment.
+      lines.push({ kind: "text", text });
+      continue;
+    }
     const hidden = hideComments(text, state);
     state.inComment = hidden.inComment;
     lines.push({ kind: "text", text: hidden.visible });
   }
-  return lines;
+  return { lines, inComment: state.inComment };
 }

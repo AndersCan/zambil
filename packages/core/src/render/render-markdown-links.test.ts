@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { ExpiredMode } from "./find-target.ts";
+import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { renderNote } from "./render-note.ts";
 import type { SkillOffer } from "./render-wording.ts";
@@ -157,5 +158,23 @@ describe("renderNote with Markdown links to notes", () => {
         "</note>",
       ].join("\n"),
     );
+  });
+
+  test("matches a path with other capitalisation, so an expired note is still warned about", async () => {
+    const files = {
+      "old.md": "---\ndescription: Old.\nexpires: 2026-11-28\n---\nOld.\n",
+      "host.md": "See [case](OLD.MD).\n",
+    };
+    const text = (await render(files, { target: "host", now: new Date(2026, 10, 29) })).text;
+    expect(text).toContain("Warning: it expired on 2026-11-28");
+  });
+
+  test("finds links fast in a long line of brackets", () => {
+    const started = performance.now();
+    findMarkdownLinks(`${"[".repeat(120_000)}](a.md)`, {
+      notePath: "n.md",
+      repo: { root: "/nowhere", notes: [] },
+    });
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { parseNote } from "../note/parse-note.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { renderNote } from "./render-note.ts";
 import type { SkillOffer } from "./render-wording.ts";
@@ -60,5 +61,21 @@ describe("renderNote with Obsidian comments", () => {
     expect(await render(files, "host")).toBe(
       '<note name="host" path="host.md">\n[[guest]]\n\nLinks:\n- [[guest]]: A guest. Open guest.\n</note>',
     );
+  });
+
+  test("keeps a comment mark in an indented code block, also under a list item", async () => {
+    const files = { "host.md": "- item\n\n        %% code\n\n    %% more\n\nAfter.\n" };
+    const text = await render(files, "host");
+    expect(text).toContain("%% code");
+    expect(text).toContain("After.");
+  });
+
+  test("warns about a comment that is never closed", () => {
+    const warn = (text: string) =>
+      parseNote(text, { file: { kind: "note", name: "n", path: "n.md" } }).problems.map(
+        (problem) => problem.message,
+      );
+    expect(warn("50%% of users\n")).toEqual([expect.stringContaining("never closed")]);
+    expect(warn("%%a%% and `%%`\n")).toEqual([]);
   });
 });

@@ -1,6 +1,7 @@
 import type { AgentNote, Expiry, Note, PlainNote } from "./note.ts";
 import type { KnownProperties, PropertyReading } from "../properties/read-properties.ts";
 import type { NoteProblem, ProblemSeverity } from "./note-problem.ts";
+import { hasUnclosedComment } from "../properties/scan-visible-lines.ts";
 import { findInlineTags } from "../properties/find-inline-tags.ts";
 import { isScopePath } from "../scope/applies-in-place.ts";
 import type { NoteFile } from "./note-file.ts";
@@ -235,6 +236,11 @@ export function parseNote(text: string, options: ParseNoteOptions): ParsedNote {
   if (message !== undefined) findings.push({ severity: "error", message });
   const kindOptions = { file, known, findings };
   propertyFindings(plain, kindOptions);
+  if (hasUnclosedComment(split.content)) {
+    const message =
+      "A `%%` opens an Obsidian comment that is never closed, so it hides the rest of the note";
+    findings.push({ severity: "warning", message });
+  }
   const note = withKind(plain, kindOptions);
   const problems = findings.map((finding) => ({ ...finding, path: file.path }));
   return { note, problems };

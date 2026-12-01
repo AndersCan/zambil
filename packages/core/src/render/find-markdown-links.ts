@@ -8,7 +8,7 @@ import type { Wikilink } from "./find-wikilinks.ts";
 
 /** `[text](target)` links, and `![text](target)` embeds. The target is a destination, with an optional title. */
 const markdownLinkPattern =
-  /(?<bang>!?)\[(?<text>[^\]\n]*)\]\((?<dest><[^>\n]*>|[^\s()<>]+)(?:[ \t]+"[^"\n]*")?\)/g;
+  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|[^\s()<>]+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -17,11 +17,11 @@ export interface MarkdownLinkOptions {
   repo: Pick<ConfigurationRepo, "root" | "notes">;
 }
 
-function decode(text: string): string | undefined {
+function decode(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
-    return undefined;
+    return text;
   }
 }
 
@@ -59,10 +59,13 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   if (pathPart.startsWith("//")) return undefined;
   const path = decode(pathPart);
   const fragment = decode(fragmentPart);
-  if (path === undefined || fragment === undefined || !path.endsWith(".md")) return undefined;
+  if (!path.toLowerCase().endsWith(".md")) return undefined;
   const candidate = posix.normalize(posix.join(posix.dirname(options.notePath), path));
   if (candidate === ".." || candidate.startsWith("../")) return undefined;
-  const note = options.repo.notes.find((item) => item.path === candidate);
+  const lowered = candidate.toLowerCase();
+  const note =
+    options.repo.notes.find((item) => item.path === candidate) ??
+    options.repo.notes.find((item) => item.path.toLowerCase() === lowered);
   if (note === undefined) {
     if (isSkippedPlace(candidate) || isInSkillFolder(candidate, options)) return undefined;
     if (isFile(join(options.repo.root, candidate))) return undefined;
@@ -78,6 +81,7 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
  * files that are not notes are left out.
  */
 export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): Wikilink[] {
+  if (!text.includes("](")) return [];
   const spans = codeSpans(text);
   const links: Wikilink[] = [];
   for (const match of text.matchAll(markdownLinkPattern)) {
