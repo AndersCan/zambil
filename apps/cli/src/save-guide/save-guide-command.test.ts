@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
 import { saveGuideCommand } from "./save-guide-command.ts";
-import { saveSkillText } from "@zambil/claude-code/save-skill";
 
 function runGuide(args: string[]) {
   const printed: string[] = [];
@@ -18,23 +17,8 @@ function runGuide(args: string[]) {
 }
 
 describe("saveGuideCommand", () => {
-  test("accepts the command line that the zambil-save skill tells the agent to run", async () => {
-    const skill = saveSkillText({ repoRoot: "/home/ada/notes" });
-    const line = /`zambil save-guide(?<args>[^`]*)`/.exec(skill)?.groups?.args ?? "";
-    const args = line.trim().split(" ");
-    expect({ args, code: await runGuide(args) }).toEqual({
-      args: ["--repo", "/home/ada/notes"],
-      code: 0,
-    });
-  });
-
-  test("the zambil-save skill tells the agent to look for a note that covers it already", () => {
-    const skill = saveSkillText({ repoRoot: "/home/ada/notes" });
-    const steps = [
-      'zambil search "<what the note is about>" --repo /home/ada/notes',
-      "zambil list <word> --repo /home/ada/notes",
-    ];
-    expect(steps.filter((step) => !skill.includes(step))).toEqual([]);
+  test("accepts --repo", async () => {
+    expect(await runGuide(["--repo", "/home/ada/notes"])).toBe(0);
   });
 
   test("prints the rules for writing a note", async () => {

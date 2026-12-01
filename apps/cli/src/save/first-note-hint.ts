@@ -14,6 +14,6 @@ export function firstNoteHint(options: FirstNoteHintOptions): string {
     `The repo ${options.root} has no notes yet. A note is a Markdown file in that folder.`,
     "To create the first one, write the file in your editor, or run:",
     `  printf '%s\\n' ${text} | zambil save code-review --no-expires${repo}`,
-    "Then type z:code-review in a Claude Code prompt to add the note to it.",
+    "To add it with z:code-review in a Claude Code prompt, give a note `hooks: [UserPromptSubmit]`, then run zambil install.",
   ].join("\n");
 }

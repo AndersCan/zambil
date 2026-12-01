@@ -16,7 +16,7 @@ const gettingStarted = [
   "Get started:",
   "  1. Run `zambil init` to create your configuration repo and connect it to Claude Code.",
   "  2. Run `zambil list` to see your notes.",
-  "  3. In Claude Code, type z:<name> in a prompt to add the note <name> to it.",
+  "  3. When a note names UserPromptSubmit in `hooks`, type z:<name> in a Claude Code prompt to add the note <name> to it.",
 ];
 
 interface WordOptions {

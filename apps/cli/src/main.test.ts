@@ -70,7 +70,7 @@ describe("zambil", () => {
     const home = realpathSync(mkdtempSync(join(tmpdir(), "zambil-home-")));
     mkdirSync(join(home, "bin"));
     symlinkSync(main, join(home, "bin", "zambil"));
-    const claude = join(home, ".claude");
+    const claude = join(home, "own-claude");
     const bin = join(home, "bin");
     const nodeFolder = dirname(process.execPath);
     const env = { HOME: home, PATH: `${bin}${delimiter}${nodeFolder}`, CLAUDE_CONFIG_DIR: claude };
@@ -82,14 +82,15 @@ describe("zambil", () => {
     ]);
     const files = {
       settings: existsSync(join(claude, "settings.json")),
-      skill: existsSync(join(claude, "skills", "zambil-save", "SKILL.md")),
+      skills: existsSync(join(claude, "skills")),
+      homeClaude: existsSync(join(home, ".claude")),
       userConfig: existsSync(join(home, ".config", "zambil", "config.json")),
     };
     rmSync(home, { recursive: true });
     expect({ code, stderr, files }).toEqual({
       code: 0,
       stderr: "",
-      files: { settings: true, skill: true, userConfig: true },
+      files: { settings: true, skills: false, homeClaude: false, userConfig: true },
     });
   });
 });

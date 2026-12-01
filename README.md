@@ -71,7 +71,7 @@ A note reaches the agent in three ways:
 - The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [SessionStart]`, the note reaches the agent at the start of each session, like the starter note, and each subagent that it starts.
 - The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. Claude Code asks you to allow it.
 
-After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. Apart from `SessionStart`, `SubagentStart` and `UserPromptSubmit`, zambil connects only the hooks that your notes name. Then start a new Claude Code session.
+After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `UserPromptSubmit` is always connected, and zambil connects the other hooks only when a note names them. Then start a new Claude Code session.
 
 `zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil load <name>` prints the content of a note. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
@@ -163,7 +163,7 @@ To disconnect zambil from Claude Code, run:
 zambil uninstall
 ```
 
-It removes the zambil hooks from `~/.claude/settings.json` and the `zambil-save` skill from `~/.claude/skills/zambil-save`. The rest of the file, your own hooks too, stays as it is. If `zambil init` made `settings.json`, the file stays with `{}` in it. Start a new Claude Code session to stop the hooks.
+It removes the zambil hooks from `~/.claude/settings.json`, and the unedited `zambil-save` skill of an earlier version from `~/.claude/skills/zambil-save`. The rest of the file, your own hooks too, stays as it is. If `zambil init` made `settings.json`, the file stays with `{}` in it. Start a new Claude Code session to stop the hooks.
 
 `zambil uninstall` never changes your notes. It also leaves these files in place:
 

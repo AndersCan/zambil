@@ -11,7 +11,7 @@ const hookList = {
 };
 
 describe("checkHookNames", () => {
-  test("warns about a hook that cannot add context and a name that is not a hook", async () => {
+  test("warns about a hook that cannot add context, and reports a name that is not a hook as an error", async () => {
     const root = await writeTestRepo({
       "good.md": "---\nhooks: [SessionStart, UserPromptSubmit]\n---\n",
       "quiet.md": "---\nhooks: [Notification]\n---\n",
@@ -27,13 +27,13 @@ describe("checkHookNames", () => {
           '`hooks` names "Notification", but that Claude Code hook cannot add context, so the note never shows there',
       },
       {
-        severity: "warning",
+        severity: "error",
         path: "typo.md",
         message:
           '`hooks` names "sessionstart", but the Claude Code hooks reference of 2026-11-27 has no such hook. Names compare exactly: write "SessionStart"',
       },
       {
-        severity: "warning",
+        severity: "error",
         path: "typo.md",
         message:
           '`hooks` names "SessionBegin", but the Claude Code hooks reference of 2026-11-27 has no such hook',

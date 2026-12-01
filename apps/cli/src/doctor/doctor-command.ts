@@ -6,7 +6,6 @@ import { checkNode } from "./check-node.ts";
 import { checkNotes } from "./check-notes.ts";
 import { checkNotesFolder } from "./check-notes-folder.ts";
 import { checkSimilar } from "./check-similar.ts";
-import { checkSkill } from "./check-skill.ts";
 import { checkUserConfig } from "./check-user-config.ts";
 import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
@@ -39,10 +38,9 @@ export async function runChecks(
     repo === undefined
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
-  const [link, hooks, skill, similar] = await Promise.all([
+  const [link, hooks, similar] = await Promise.all([
     checkZambilLink(zambilPath),
     checkHooks({ config, repo, zambilPath, hookList: list, repoFlag }),
-    checkSkill({ config, repo, repoFlag }),
     similarCheck,
   ]);
   return [
@@ -52,7 +50,6 @@ export async function runChecks(
     folder.result,
     notes,
     hooks,
-    skill,
     similar,
   ];
 }
@@ -123,8 +120,8 @@ export const doctorCommand: Command = {
   usage: "Usage: zambil doctor [--repo <path>]",
   options: [repoOptionHelp],
   details: [
-    "It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the Claude Code hooks and the zambil-save skill, and the model and the index for similar notes.",
-    "It compares the hooks and the skill with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
+    "It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the Claude Code hooks, and the model and the index for similar notes.",
+    "It compares the hooks with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
     "It changes nothing and needs no network. It exits with 1 when something needs a fix.",
   ].join("\n"),
   run: runDoctor,

@@ -9,8 +9,8 @@ export interface SaveSkillOptions {
 }
 
 /**
- * The `SKILL.md` that tells the agent how to write a note. Claude Code shows only the description in
- * each session and loads the rest when the agent uses the skill, so the guide costs little context.
+ * The `SKILL.md` that earlier versions of zambil wrote. zambil writes it no more. It keeps the text to
+ * know which file it can remove.
  */
 export function saveSkillText(options: SaveSkillOptions): string {
   const repo = quoteArgument(options.repoRoot);
@@ -31,4 +31,12 @@ export function saveSkillText(options: SaveSkillOptions): string {
     "If the new note names a hook in `hooks` that the zambil hooks do not run at yet, `zambil save` prints the `zambil install` command that connects it. Pass that command on to the user. Do not tell the user to run `zambil install` for any other note. For other problems with the setup, `zambil doctor` gives the fix.",
     "",
   ].join("\n");
+}
+
+const namedRepo = /zambil configuration repo (?<root>.+)\. zambil never writes a note on its own\./;
+
+/** Whether this is the text that zambil wrote, for any notes folder, with no change by the user. */
+export function isWrittenSaveSkill(text: string): boolean {
+  const repoRoot = namedRepo.exec(text)?.groups?.root;
+  return repoRoot !== undefined && text === saveSkillText({ repoRoot });
 }

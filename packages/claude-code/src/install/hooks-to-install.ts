@@ -7,15 +7,10 @@ export interface HooksToInstallOptions {
 }
 
 /**
- * `UserPromptSubmit`, for `z:<name>` and similar notes, `SessionStart`, for the warning about a broken
- * setup, `SubagentStart`, which gives each subagent the `SessionStart` notes, and each other hook that a
- * note names and that can add context, in the order of the hook list. Each installed hook starts
- * `zambil hook` on every event, so a hook that no note names is left out.
+ * Each hook that a note names and that can add context, in the order of the hook list. zambil connects
+ * no other hook, so when no note names one, Claude Code runs no zambil hook.
  */
 export function hooksToInstall(notes: Note[], options: HooksToInstallOptions): string[] {
-  const named = new Set(["UserPromptSubmit", "SessionStart", "SubagentStart"]);
-  for (const note of notes) {
-    for (const hook of note.hooks) named.add(hook);
-  }
+  const named = new Set(notes.flatMap((note) => note.hooks));
   return options.hookList.contextHooks.filter((hook) => named.has(hook));
 }

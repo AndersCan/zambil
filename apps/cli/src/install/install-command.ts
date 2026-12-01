@@ -40,21 +40,24 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
     flag === undefined ? "unchanged" : await rememberRepo(repo.value.root, { config, output });
   const { list } = loadHookList(config.environment);
   const level = reportProblems(repo.value, { hookList: list, output });
-  output.write(
-    "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.\n",
-  );
+  const nextStep =
+    setUp.value.length === 0
+      ? "Run zambil install again after a note names a hook."
+      : "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.";
+  output.write(`${nextStep}\n`);
   const hasFailed = level === "errors" || remembered === "failed";
   return hasFailed ? 1 : 0;
 }
 
-/** `zambil install`: adds the zambil hooks and the zambil-save skill to the Claude Code settings. */
+/** `zambil install`: adds the hooks that the notes name to the Claude Code settings. */
 export const installCommand: Command = {
-  summary: "Install the zambil hooks and the zambil-save skill in Claude Code.",
+  summary: "Install the hooks that your notes name in Claude Code.",
   usage: "Usage: zambil install [--repo <path>] [--offline]",
   details: [
-    "It adds `zambil hook` at UserPromptSubmit, SessionStart and SubagentStart, and at each other hook that a note names, and keeps every other setting and hook. At PreToolUse, PostToolUse and PostToolUseFailure, when each note there names its tools, the hook runs only for those tools.",
+    "It adds `zambil hook` at each hook that a note names and that can add context, removes it from every other hook, and keeps every other setting and hook. If no note names such a hook, it adds none. At PreToolUse, PostToolUse and PostToolUseFailure, when each note there names its tools, the hook runs only for those tools.",
     "It reads the hook list from the Claude Code docs and indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
+    "It also removes the zambil-save skill of an earlier version, unless someone edited it.",
     "It never changes a note. Run it again after a note names a new hook or changes its tools. `zambil uninstall` removes it.",
   ].join("\n"),
   options: [

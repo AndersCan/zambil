@@ -117,7 +117,7 @@ function nextSteps(options: NextStepsOptions): string {
     "",
     "Next:",
     `  1. ${session}`,
-    '  2. Ask the agent for a note, for example: "Write a zambil note that we use pnpm, never npm."',
+    '  2. Ask the agent for a note, for example: "Run zambil save-guide, then write a zambil note that we use pnpm, never npm."',
     `  3. ${obsidian}`,
   ];
   if (options.level === "errors") {

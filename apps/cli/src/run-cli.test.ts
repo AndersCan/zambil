@@ -180,7 +180,7 @@ describe("runCli", () => {
       `The repo ${root} has no notes yet. A note is a Markdown file in that folder.`,
       "To create the first one, write the file in your editor, or run:",
       `  printf '%s\\n' '---' 'description: How I like my code reviewed.' '---' 'Point out bugs first.' | zambil save code-review --no-expires --repo ${root}`,
-      "Then type z:code-review in a Claude Code prompt to add the note to it.",
+      "To add it with z:code-review in a Claude Code prompt, give a note `hooks: [UserPromptSubmit]`, then run zambil install.",
       "",
     ].join("\n");
     expect(results).toEqual([
@@ -212,7 +212,7 @@ describe("runCli", () => {
         "Get started:",
         "  1. Run `zambil init` to create your configuration repo and connect it to Claude Code.",
         "  2. Run `zambil list` to see your notes.",
-        "  3. In Claude Code, type z:<name> in a prompt to add the note <name> to it.",
+        "  3. When a note names UserPromptSubmit in `hooks`, type z:<name> in a Claude Code prompt to add the note <name> to it.",
       ],
       user: Object.keys(commands).filter((name) => name !== "hook" && name !== "save-guide"),
       agent: ["hook", "save-guide"],
