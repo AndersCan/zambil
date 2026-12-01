@@ -51,7 +51,7 @@ describe("zambil search", () => {
         hookSpecificOutput: {
           hookEventName: "UserPromptSubmit",
           additionalContext: [
-            "zambil reads notes from the user's configuration repo. The description or a trigger of each of these notes is similar to the prompt. The user did not name them, so use one only if it fits the task:",
+            "zambil reads notes from the user's configuration repo. The description, a trigger, the name or an alias of each of these notes is similar to the prompt. The user did not name them, so use one only if it fits the task:",
             "",
             '<note name="for-loops" path="coding/for-loops.md">',
             "Description: How to write for loops in TypeScript.",
@@ -67,7 +67,9 @@ describe("zambil search", () => {
           addsRecall: hookBeforeIndex.stdout.includes('<note name=\\"rebase\\"'),
           stderr: hookBeforeIndex.stderr.replace(freshCache, "<cache>"),
         },
-        indexed: indexed.stdout.startsWith("Indexed 50 descriptions and triggers, 50 of them new"),
+        indexed: indexed.stdout.startsWith(
+          "Indexed 111 descriptions, triggers and names, 111 of them new",
+        ),
         found,
         expired,
         searchIterating,

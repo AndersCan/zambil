@@ -56,11 +56,13 @@ describe("indexNotes", () => {
       other,
       deploy: await readFile(join(root, "deploy.md"), "utf8"),
     }).toEqual({
-      first: [2, 2],
-      second: [2, 1],
+      first: [4, 4],
+      second: [4, 1],
       indexed: [
         ["How to deploy.", [14, 1]],
+        ["deploy", [6, 1]],
         ["How to use git.", [15, 1]],
+        ["git", [3, 1]],
       ],
       other: 0,
       deploy,
@@ -96,6 +98,15 @@ describe("indexNotes", () => {
       "Note 5.",
       "Note 6.",
       "Note 7.",
+      "base",
+      "note 0",
+      "note 1",
+      "note 2",
+      "note 3",
+      "note 4",
+      "note 5",
+      "note 6",
+      "note 7",
     ]);
   });
 
@@ -124,8 +135,8 @@ describe("indexNotes", () => {
     await rm(join(root, "b.md"));
     await index("drop");
     expect({ kept, dropped: indexed() }).toEqual({
-      kept: ["Base.", "Note A.", "Note B."],
-      dropped: ["Base.", "Note A."],
+      kept: ["Base.", "Note A.", "Note B.", "a", "b", "base"],
+      dropped: ["Base.", "Note A.", "a", "base"],
     });
   });
 
@@ -152,6 +163,6 @@ describe("indexNotes", () => {
       saveMeanwhile(),
     ]);
     const vectors = readNoteIndex(root, { cacheFolder, modelKey: "length@1" }).vectors;
-    expect([...vectors.keys()].toSorted()).toEqual(["Base.", "Saved meanwhile."]);
+    expect([...vectors.keys()].toSorted()).toEqual(["Base.", "Saved meanwhile.", "base", "saved"]);
   });
 });

@@ -71,9 +71,9 @@ async function runSearch(options: CommandRunOptions): Promise<ExitCode> {
   return 0;
 }
 
-/** `zambil search <text>`: the current notes whose description or a trigger is similar to the text, best first. */
+/** `zambil search <text>`: the current notes whose description, a trigger, a name or an alias is similar to the text, best first. */
 export const searchCommand: Command = {
-  summary: "Find the notes whose description or a trigger is similar to a text.",
+  summary: "Find the notes whose description, a trigger, a name or an alias is similar to a text.",
   details: `It prints at most ${matchLimit} notes, best first, and leaves out expired notes. Only a score of ${minimumScore} or more, out of 1, is a match.`,
   usage: "Usage: zambil search <text> [--repo <path>]",
   options: [repoOptionHelp],

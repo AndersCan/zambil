@@ -13,7 +13,7 @@ export interface UpdateIndexOptions {
 }
 
 /**
- * Embeds the descriptions and triggers that the index of the repo lacks, so that a saved note is a similar note at
+ * Embeds the descriptions, triggers, names and aliases that the index of the repo lacks, so that a saved note is a similar note at
  * once. It loads the model only when the model is in the cache, so a save never waits for a download.
  */
 export async function updateIndex(

@@ -46,7 +46,7 @@ If no note has the name, or more than one note has it, the agent gets a warning.
 
 ## Similar notes
 
-At `UserPromptSubmit`, the hook finds the notes whose `description` or one of whose `triggers` is similar to the prompt, with the model of `packages/embed`. It adds at most 3 notes that score 0.38 or more, best first. A question about iterating finds a note about for loops. `packages/embed/README.md` says how the model and the threshold were chosen.
+At `UserPromptSubmit`, the hook finds the notes whose `description`, one of whose `triggers`, or whose name or one of whose `aliases` is similar to the prompt, with the model of `packages/embed`. It adds at most 3 notes that score 0.38 or more, best first. A question about iterating finds a note about for loops. `packages/embed/README.md` says how the model and the threshold were chosen.
 
 Run `zambil install` or `zambil index` once before you use the hook. Each downloads the model, about 23 MB, and embeds the descriptions ahead of time. `zambil save` adds the description of each note that it writes to the index. Run `zambil index` again after you change descriptions in your editor.
 
@@ -57,7 +57,7 @@ A note that another note names in `when-expired`, and that names no hook itself,
 The hook never blocks or slows a prompt for long:
 
 - If the model is not in the cache, the hook adds no similar notes. It does not download the model. It prints a message on standard error that tells you to run `zambil index`. With the model in the cache, the hook needs no network.
-- If the index is missing or stale, the hook embeds at most 10 of the descriptions and triggers that are not in the index. It does not score the others. It prints on standard error how many it did not score. The hook never writes the index or a note.
+- If the index is missing or stale, the hook embeds at most 10 of the texts that are not in the index, descriptions and triggers before names. It does not score the others. It prints on standard error how many it did not score. The hook never writes the index or a note.
 - If the embedder cannot load or fails, the hook prints a message on standard error and still adds the other notes.
 - A slash command, such as `/compact`, and a prompt with no letter get no search. The hook does not load the model for them.
 - A very long prompt is cut: the model reads its first 256 tokens. A short reply such as "yes" or "continue" scores under the threshold.

@@ -46,9 +46,9 @@ describe("scoreNotes", () => {
     expect({ before: names(before), after: names(after) }).toEqual({
       before: [
         ["for-loops", "1.00"],
-        ["loop-style", "0.71"],
+        ["loop-style", "1.00"],
       ],
-      after: [["loop-style", "0.71"]],
+      after: [["loop-style", "1.00"]],
     });
   });
 
@@ -70,7 +70,7 @@ describe("scoreNotes", () => {
         ["release", "1.00"],
         ["loops", "0.00"],
       ],
-      unindexed: 3,
+      unindexed: 5,
     });
   });
 
@@ -84,7 +84,7 @@ describe("scoreNotes", () => {
     const scores = scored.ok ? scored.value.scores.map((score) => score.score) : [];
     expect({ scores, unindexed: scored.ok ? scored.value.unindexed : -1 }).toEqual({
       scores: [1],
-      unindexed: 1,
+      unindexed: 2,
     });
   });
 
@@ -104,8 +104,88 @@ describe("scoreNotes", () => {
     const names = scores.map((score) => score.note.name);
     expect({ names, unindexed, skipped }).toEqual({
       names: ["deploy-checks", "deploy"],
-      unindexed: 3,
-      skipped: 1,
+      unindexed: 6,
+      skipped: 4,
     });
+  });
+
+  test("leaves out the names before any description when unindexedLimit is reached", async () => {
+    const root = await writeTestRepo({
+      "deploy.md": "---\ndescription: Steps.\n---\n",
+      "git.md": "---\ndescription: Rules.\n---\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const options = { text: "deploy it", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const scored = await scoreNotes(repo.value, { ...options, unindexedLimit: 2 });
+    if (!scored.ok) throw new Error(scored.error);
+    const scores = scored.value.scores.map((score) => [score.note.name, score.score.toFixed(2)]);
+    expect({ scores, skipped: scored.value.skipped }).toEqual({
+      scores: [
+        ["deploy", "0.00"],
+        ["git", "0.00"],
+      ],
+      skipped: 2,
+    });
+  });
+});
+
+/** Whether names and aliases score, which is the default. */
+interface NameOptions {
+  matchNames?: boolean;
+}
+
+describe("scoreNotes and names", () => {
+  async function scoresOf(text: string, extra: NameOptions = {}) {
+    const root = await writeTestRepo({
+      "deploy-it.md": "---\ndescription: Steps.\n---\n",
+      "ship.md": "---\ndescription: Rules.\naliases: [deploy]\n---\n",
+      "other.md": "---\ndescription: Notes.\n---\n",
+      "git-deploy-loop.md": "---\ndescription: Many.\n---\n",
+      "no-description.md": "Deploy.\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const options = { text, embedder: topicEmbedder, cacheFolder, now: new Date(), ...extra };
+    const scored = await scoreNotes(repo.value, options);
+    if (!scored.ok) throw new Error(scored.error);
+    return scored.value.scores.map((score) => [score.note.name, score.score.toFixed(2)]);
+  }
+
+  test("a name or an alias scores from minimumNameScore, a lower name score is left out, and a note with no description is not scored by its name", async () => {
+    expect(await scoresOf("deploy")).toEqual([
+      ["deploy-it", "1.00"],
+      ["ship", "1.00"],
+      ["git-deploy-loop", "0.00"],
+      ["other", "0.00"],
+    ]);
+  });
+
+  test("scores no name or alias with matchNames: false", async () => {
+    const scores = await scoresOf("deploy", { matchNames: false });
+    expect(
+      scores.toSorted((first, second) => (first[0] ?? "").localeCompare(second[0] ?? "")),
+    ).toEqual([
+      ["deploy-it", "0.00"],
+      ["git-deploy-loop", "0.00"],
+      ["other", "0.00"],
+      ["ship", "0.00"],
+    ]);
+  });
+
+  test("a note keeps the score of its description when its name scores lower", async () => {
+    const root = await writeTestRepo({
+      "git-deploy.md": "---\ndescription: How to deploy.\n---\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const scored = await scoreNotes(repo.value, options);
+    expect(scored.ok ? scored.value.scores.map(({ score }) => score.toFixed(2)) : []).toEqual([
+      "1.00",
+    ]);
   });
 });

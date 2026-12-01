@@ -197,7 +197,7 @@ describe("zambil doctor", () => {
     );
     const written = await writeTestSearchFiles(setup.config.environment, {
       root: setup.repo,
-      descriptions: ["Pay with a card."],
+      texts: ["Pay with a card.", "card"],
     });
     if (!written.ok) throw new Error(written.error);
     const indexed = await doctor(setup.config);
@@ -210,13 +210,13 @@ describe("zambil doctor", () => {
       indexed: {
         code: 0,
         lines: [
-          "ok    The model and the index for similar notes are ready: 1 description or trigger.",
+          "ok    The model and the index for similar notes are ready: 2 descriptions, triggers and names.",
         ],
       },
       stale: {
         code: 1,
         lines: [
-          `fail  1 of 2 descriptions and triggers are not in the index ${written.value}.`,
+          `fail  2 of 4 descriptions, triggers and names are not in the index ${written.value}.`,
           "      The hook embeds them on each prompt, which makes it slower.",
           "      Fix: zambil index",
         ],

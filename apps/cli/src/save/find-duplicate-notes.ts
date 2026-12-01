@@ -20,8 +20,7 @@ export interface FindDuplicateNotesOptions {
 
 /**
  * The current notes whose description scores `duplicateScore` or more against the description, best
- * first. Triggers are left out, and a description on more than one line counts as one line, because
- * the score was measured between two whole descriptions. It loads the model only when the model is in the cache, so a save never waits for a download.
+ * first. Triggers, names and aliases are left out, and a description on more than one line counts as one, as measured. It loads the model only when the model is in the cache, so a save never waits for a download.
  * When the model does not load, or the search fails or throws, it finds no notes and the save goes on.
  */
 export async function findDuplicateNotes(
@@ -45,7 +44,9 @@ export async function findDuplicateNotes(
     notes: repo.notes.map((note) => ({ ...note, triggers: [] })),
   };
   const text = description.replaceAll(/\s+/g, " ");
-  const searched = await wrap(noteSearch.value.search(descriptionsOnly, { text, now }));
+  const searched = await wrap(
+    noteSearch.value.search(descriptionsOnly, { text, now, matchNames: false }),
+  );
   const result = searched.ok ? searched.value : searched;
   if (!result.ok) return [];
   return result.value.matches.filter((match) => match.score >= duplicateScore);

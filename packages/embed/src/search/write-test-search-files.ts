@@ -8,10 +8,10 @@ import { searchModel } from "../model/search-model.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 import { writeNoteIndex } from "../index/note-index-file.ts";
 
-/** The repo whose index to write, and the descriptions that the index holds. */
+/** The repo whose index to write, and the texts that the index holds. */
 export interface WriteTestSearchFilesOptions {
   root: string;
-  descriptions: string[];
+  texts: string[];
 }
 
 /**
@@ -33,8 +33,8 @@ export async function writeTestSearchFiles(
     }),
   );
   const vectors = new Map<string, Float32Array>();
-  for (const description of options.descriptions) {
-    vectors.set(description, new Float32Array([1, 0]));
+  for (const text of options.texts) {
+    vectors.set(text, new Float32Array([1, 0]));
   }
   const index = { modelKey: modelKeyOf(searchModel), root: options.root, vectors };
   return writeNoteIndex(index, { cacheFolder: folder });

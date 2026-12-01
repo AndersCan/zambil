@@ -18,13 +18,15 @@ export interface OpenNoteSearchOptions {
 }
 
 /**
- * The text to match, the moment that decides which notes are expired, and the most texts (descriptions or triggers) that
- * are not in the index to embed now. Without a limit, each one is embedded.
+ * The text to match, the moment that decides which notes are expired, and the most search texts that
+ * are not in the index to embed now. Without a limit, each one is embedded. With `matchNames: false`,
+ * names and aliases do not score.
  */
 export interface NoteSearchOptions {
   text: string;
   now: Date;
   unindexedLimit?: number;
+  matchNames?: boolean;
 }
 
 /** What happens to the texts of notes that are not in the repo. */
