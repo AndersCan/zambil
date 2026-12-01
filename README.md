@@ -73,7 +73,7 @@ A note reaches the agent in three ways:
 
 After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. Apart from `SessionStart`, `SubagentStart` and `UserPromptSubmit`, zambil connects only the hooks that your notes name. Then start a new Claude Code session.
 
-`zambil list` lists your notes, and `zambil show <name>` prints a note as the agent gets it. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, links and embeds.
+`zambil list` lists your notes, and `zambil show <name>` prints a note as the agent gets it. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
 ## Use an Obsidian vault that you have
 
@@ -185,7 +185,7 @@ Other programs can share the files of ONNX Runtime, so these commands keep them.
 
 ## Learn more
 
-- [`docs/notes.md`](docs/notes.md) describes the note format: every property, expiry, skills, scripts, links and embeds.
+- [`docs/notes.md`](docs/notes.md) describes the note format: every property, expiry, skills, scripts, agents, links and embeds.
 - [`apps/cli/README.md`](apps/cli/README.md) describes every command and its exit codes.
 - [`packages/claude-code/README.md`](packages/claude-code/README.md) describes what the hooks add, and what `zambil install` writes.
 - [`docs/obsidian.md`](docs/obsidian.md) tells you how to search the notes in Obsidian.

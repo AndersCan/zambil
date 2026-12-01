@@ -124,4 +124,99 @@ describe("parseNote", () => {
       "`run-with` has no effect without `script`",
     ]);
   });
+
+  test("makes a note with `agent: true` an agent, and leaves the properties of Claude Code alone", () => {
+    const text = [
+      "---",
+      "agent: true",
+      "name: deploy",
+      "description: Deploys.",
+      "tools: Read, Grep",
+      "model: haiku",
+      "skills: [release]",
+      "hooks:",
+      "  PreToolUse:",
+      "    - matcher: Bash",
+      "---",
+      "You deploy.",
+    ].join("\n");
+    const parsed = parseNote(text, { file: noteFile });
+    expect(parsed).toMatchObject({
+      note: { kind: "agent", name: "deploy", hooks: [], tools: [] },
+      problems: [],
+    });
+  });
+
+  test("gives no shape finding for `tools` or `hooks` of any shape in an agent", () => {
+    const text = "---\nagent: true\ndescription: D.\ntools: {a: 1}\nhooks: [{b: 2}]\n---\n";
+    expect(parseNote(text, { file: noteFile }).problems).toEqual([]);
+  });
+
+  test.each(["false", "", "null"])(
+    "keeps a note plain, with its hooks, at `agent: %s`",
+    (written) => {
+      const text = `---\nagent: ${written}\nhooks: [SessionStart]\ntools: Bash\n---\n`;
+      expect(parseNote(text, { file: noteFile })).toMatchObject({
+        note: { kind: "note", hooks: ["SessionStart"], tools: ["Bash"] },
+        problems: [],
+      });
+    },
+  );
+
+  test.each(["yes", "1", "[true]", "{a: 1}"])(
+    "reports `agent: %s` and does not make an agent",
+    (written) => {
+      const text = `---\nagent: ${written}\nhooks: [SessionStart]\nscript: run.sh\n---\n`;
+      const parsed = parseNote(text, { file: noteFile });
+      expect({
+        kind: parsed.note.kind,
+        hooks: parsed.note.hooks,
+        messages: parsed.problems.map((problem) => `${problem.severity}: ${problem.message}`),
+      }).toEqual({
+        kind: "note",
+        hooks: ["SessionStart"],
+        messages: ["error: `agent` must be true or false"],
+      });
+    },
+  );
+
+  test("reports what an agent cannot have, and a missing description", () => {
+    const text = "---\nagent: true\nname: ship\nscript: run.sh\nrun-with: bash\n---\n";
+    const parsed = parseNote(text, { file: noteFile });
+    expect({
+      kind: parsed.note.kind,
+      messages: parsed.problems.map((problem) => `${problem.severity}: ${problem.message}`),
+    }).toEqual({
+      kind: "agent",
+      messages: [
+        'error: `name` is "ship", but an agent takes its filename: "deploy"',
+        "error: an agent cannot have `script`",
+        "warning: an agent needs a `description`, so that the main agent knows when to start it",
+      ],
+    });
+  });
+
+  test("warns that `run-with` has no effect in an agent without a script", () => {
+    const text = "---\nagent: true\ndescription: D.\nrun-with: bash\n---\n";
+    expect(parseNote(text, { file: noteFile }).problems).toEqual([
+      {
+        severity: "warning",
+        path: "ops/deploy.md",
+        message: "`run-with` has no effect without `script`",
+      },
+    ]);
+  });
+
+  test("reports `agent` in a SKILL.md, which stays a skill with its own hooks", () => {
+    const text = "---\nagent: true\ndescription: D.\nhooks: [SessionStart]\n---\n";
+    expect(parseNote(text, { file: skillFile })).toMatchObject({
+      note: { kind: "skill", hooks: ["SessionStart"] },
+      problems: [{ severity: "error", message: "a skill cannot have `agent`" }],
+    });
+  });
+
+  test("allows `agent: false` in a SKILL.md", () => {
+    const text = "---\nagent: false\ndescription: D.\n---\n";
+    expect(parseNote(text, { file: skillFile }).problems).toEqual([]);
+  });
 });

@@ -251,4 +251,32 @@ describe("renderNote", () => {
       '<note name="host" path="host.md">\n`[[nope]]` and\n```\n![[nope]]\n```\n</note>',
     );
   });
+
+  test("offers an agent by name and description only, in a block, an embed and a link", async () => {
+    const files = {
+      "agents/reviewer.md":
+        "---\nagent: true\ndescription: Reviews a change.\n---\nSECRET INSTRUCTIONS [[host]]\n",
+      "host.md": "[[reviewer]]\n![[reviewer#Nope]]\n![[reviewer]]\n",
+    };
+    const agent = await render(files, { target: "reviewer" });
+    const host = await render(files, { target: "host" });
+    const block = [
+      '<agent name="reviewer" path="agents/reviewer.md">',
+      "Description: Reviews a change.",
+      "</agent>",
+    ];
+    expect([agent.text, host.text]).toEqual([
+      block.join("\n"),
+      [
+        '<note name="host" path="host.md">',
+        "[[reviewer]]",
+        'Warning: zambil cannot show ![[reviewer#Nope]], because [[reviewer]] has no heading "Nope".',
+        ...block,
+        "",
+        "Links:",
+        "- [[reviewer]] (agent): Reviews a change.",
+        "</note>",
+      ].join("\n"),
+    ]);
+  });
 });

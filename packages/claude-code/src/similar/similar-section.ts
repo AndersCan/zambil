@@ -44,6 +44,7 @@ function recalledNotes(repo: SectionRepo, options: RecalledOptions): Set<string>
 function introduce(note: Note): string {
   switch (note.kind) {
     case "note":
+    case "agent":
       return "";
     case "skill":
       return `The skill "${note.name}" matched the prompt. The user did not opt in to it, so load it only if it fits the task.\n`;

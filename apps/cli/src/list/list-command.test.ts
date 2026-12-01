@@ -120,4 +120,10 @@ describe("listCommand", () => {
       ].join("\n"),
     });
   });
+
+  test("lists the kind of an agent", async () => {
+    const root = await writeTestRepo({ "ux.md": "---\nagent: true\ndescription: D.\n---\n" });
+    const result = await run(["--repo", root]);
+    expect(lines(result.stdout)[1]).toBe("ux    agent  ux.md  D.");
+  });
 });
