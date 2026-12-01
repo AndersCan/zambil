@@ -7,9 +7,11 @@ that feeds an agent the right notes at the right time. You keep your notes,
 skills, agents, instructions and scripts in your own private configuration
 repo. The bag can hold anything, but nothing comes out of it without a reason.
 
-There are two reasons, and no others. What you type is similar to a note, so
+Nothing is injected by default. What you type can be similar to a note, so
 zambil offers the note and the agent decides. Or you type `z:<name>`, so zambil
-adds that note. In this file, a note can also be a skill, an agent or a script.
+adds that note. And a note that must always be there can opt in to a moment,
+such as the start of a session. In this file, a note can also be a skill, an
+agent or a script.
 
 zambil works with any harness (the program that runs the agent, for example
 Claude Code, OpenCode or Pi). Your notes do not say which one you use.
@@ -36,7 +38,7 @@ able to use zambil with the same notes.
 
 ## Goal
 
-A note in a configuration repo reaches the agent in two ways.
+Two things that the user types bring in a note.
 
 1. **A match.** The user types "I want to increase my counter by 5". A note says
    that "counter" means a file in some repository. zambil finds the match and
@@ -46,9 +48,10 @@ A note in a configuration repo reaches the agent in two ways.
 2. **`z:<name>`.** The user names the note in the prompt. zambil adds its
    content, with no choice for the agent to make.
 
-The user does not have to remember or type the name of each note. A match is
-how the right note shows up without it. Both ways are fast enough to run on
-every prompt.
+The user does not have to type the name of each note. A match is how the right
+note shows up without it. A note that must be there at a certain moment names
+that moment in its `hooks` property, and zambil adds its content then. That is
+the opt-in of the user. Each way is fast enough to run on every prompt.
 
 ## Visions
 
@@ -68,9 +71,12 @@ small, visible steps.
 3. **`z:<name>` adds a note.** `z:<name>` works anywhere in a prompt. The prompt
    stays as typed, and zambil adds what `zambil load <name>` prints next to it.
    For an unknown name, the agent gets a clear warning.
-4. **Every harness works the same.** The same notes, offers and `z:<name>` work
-   in Claude Code, OpenCode, Pi and others.
-5. **Notes that make claims expire and say how to verify them.** A note that
+4. **A note can opt in to a moment.** A note names the hooks where zambil adds
+   its content. Examples are session start, subagent start, and the moment
+   before a given tool runs.
+5. **Every harness works the same.** The same notes, offers, hooks and
+   `z:<name>` work in Claude Code, OpenCode, Pi and others.
+6. **Notes that make claims expire and say how to verify them.** A note that
    makes a claim will probably go out of date. Example: a note says how a module works, but
    the code changed since. The note is then false and confuses the agent. So
    a note can have an `expires` date and a "when expired" note. The "when
@@ -82,7 +88,7 @@ small, visible steps.
    so the agent knows the day without work. An expiry warning can offer an
    update. The agent saves a change, a new `expires` date included, only
    when the user asks.
-6. **The repo opens in Obsidian.** A user opens their configuration repo in
+7. **The repo opens in Obsidian.** A user opens their configuration repo in
    Obsidian and gets its features. They search their notes, see the
    properties, and follow links.
 
@@ -90,28 +96,34 @@ small, visible steps.
 
 Not trade-offs. Nothing is traded against them.
 
-**zambil is lazy.** A harness knows nothing about zambil until there is a match
-or a `z:<name>`. Before that, zambil adds nothing to a session: no
-instructions, no list of notes, no skill. zambil looks at each prompt, and when
-nothing matches it stays silent. An offer tells the agent all that it needs to
-load the note, so the agent does not have to know zambil.
+**zambil is lazy.** A harness knows nothing about zambil until there is a
+reason. By default, zambil adds nothing to a session: no instructions, no list
+of notes, no skill. zambil looks at each prompt, and it stays silent when
+nothing matches. It connects to another moment only when a note names it. An
+offer tells the agent all that it needs to load the note, so the agent does not
+have to know zambil.
 
-**A match offers, and the agent decides.** A match never adds the content of a
-note, and it never forces a note on the agent. Only `z:<name>` adds content,
-because the user asked for it. A note cannot add itself to a session.
+**A match offers, and the agent decides.** A match adds the name and the
+description of a note, never its content. Only the user's choice adds content:
+a `z:<name>`, or the `hooks` property of the note.
+
+**Each note has a clear start and end.** Everything that zambil adds is between
+tags, in the style of XML, with one block for each note. The tag gives the name
+of the note and the reason why it is there. Text in a note can never close the
+block of that note or open another one. So two notes never read as one.
 
 **No harness is hard-coded.** The core, the note format and the commands work
-the same for every harness. Only an adapter knows how its harness tells zambil
-about a prompt, how text gets into the context, and how to connect to it. A new
-harness needs a new adapter. It needs no change to the core, to a note or to
-another adapter.
+the same for every harness. Notes use zambil's own hook names, never the names
+of one harness. Only an adapter knows what its harness calls a hook, how to
+connect to it, and what its input and output look like. A new harness needs a
+new adapter. It needs no change to the core, to a note or to another adapter.
 
 **Names are unique.** The filename is the note's name. No two notes share a
 name, an alias or a mix of both, in any folder. This is a stated exception to
 the Obsidian rule below. Obsidian allows the same name in two folders.
 
 **Expired content is never shown as current.** An expired note is left out of
-search and of offers. A link, an embed or a
+search, offers and hooks. A link, an embed or a
 `z:<name>` that points to it gives a warning in place of the content. The
 agent can read it anyway or skip it. A note can have a "when expired" note
 that tells how to update or verify it. Then the warning links to it.
@@ -154,9 +166,10 @@ Ranked for trade-offs, highest first. For a design review, use these.
 3. **Neutral core, thin adapters.** What harnesses can share is in the core. An
    adapter only translates.
    _A feature that only one harness has goes in its adapter, or is left out._
+   Example: a moment that only one harness offers does not get a hook name.
 4. **Plain properties before smart ones.** A note's properties tell zambil
-   where the note applies: `description`, `triggers`, `projects`, `paths`,
-   `expires`. Search matches the description and the triggers. A second description for the LLM can come later.
+   where the note applies: `description`, `triggers`, `hooks`, `tools`,
+   `projects`, `paths`, `expires`. Search matches the description and the triggers. A second description for the LLM can come later.
    _If this conflicts with match quality, a test decides._ A new property
    comes only after the plain description fails that test.
 
@@ -170,12 +183,33 @@ Ranked for trade-offs, highest first. For a design review, use these.
 - A note's "when expired" link points to the note that tells how to update it
   or verify its claims.
 
-## What an adapter does
+## Hooks
 
-zambil needs one moment from a harness: the user sends a prompt. The adapter
-connects zambil to that moment, gives it the text of the prompt and the folder
-where the agent works, and adds zambil's answer to the context. It does not
-change the prompt. In Claude Code, that moment is the `UserPromptSubmit` hook.
+A hook is a moment in a session when zambil can add notes. zambil has its own
+names for these moments:
+
+| Hook             | The moment                       |
+| ---------------- | -------------------------------- |
+| `session-start`  | A session starts.                |
+| `prompt`         | The user sends a prompt.         |
+| `before-tool`    | A tool is about to run.          |
+| `after-tool`     | A tool has run.                  |
+| `subagent-start` | A subagent starts.               |
+| `turn-end`       | The agent is done with its turn. |
+
+Each adapter maps these names to what its harness has. For example, the Claude
+Code adapter maps `prompt` to `UserPromptSubmit`. Harnesses differ: one can
+lack a moment, and another can have it but give no way to add text there. If
+the adapter can get the same result at another moment, it does. Example: a
+harness that cannot add text at the start of a session can add it at the first
+prompt. Otherwise zambil warns that the note does not reach that harness. The
+note still reaches the others.
+
+A name joins the list only when more than one harness has the moment.
+
+zambil always connects to `prompt`, because it needs the text of the prompt for
+matches and for `z:<name>`. It does not change the prompt, it adds text next to
+it. It connects to each other hook only when a note names it.
 
 ## Direction of travel / success
 
@@ -189,8 +223,10 @@ change the prompt. In Claude Code, that moment is the `UserPromptSubmit` hook.
   for loops. A code embedder is not chosen without this test.
 - The same notes work in a second harness. It gets an adapter, with no change to
   the core or to a note.
-- A session with no match and no `z:<name>` looks the same as a session without
-  zambil.
+- A session with no match, no `z:<name>` and no note for its hooks looks the
+  same as a session without zambil.
+- "I want to increase my counter by 5" finds the note that says what "counter"
+  means, also when the note has no trigger.
 
 ## Relationship to the others
 
