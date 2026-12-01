@@ -126,4 +126,50 @@ describe("listCommand", () => {
     const result = await run(["--repo", root]);
     expect(lines(result.stdout)[1]).toBe("ux    agent  ux.md  D.");
   });
+
+  test("finds notes by a whole tag or a nested tag, from the properties and the text", async () => {
+    const root = await writeTestRepo({
+      "agreed.md": "---\ntags: [JIRA-1234, plan]\n---\nText.\n",
+      "review.md": "Found in review of #jira-1234.\n",
+      "other.md": "---\ntags: [JIRA-12345]\n---\nText.\n",
+      "nested.md": "---\ntags: [jira/web]\nexpires: 2026-01-01\n---\nText.\n",
+    });
+    const names = async (args: string[]) => {
+      const { stdout } = await run([...args, "--repo", root]);
+      return lines(stdout)
+        .slice(1)
+        .map((line) => line.split(" ")[0]);
+    };
+    expect({
+      whole: await names(["--tag", "#Jira-1234"]),
+      prefix: (await run(["--tag", "JIRA-123", "--repo", root])).stdout,
+      nested: (await run(["--tag", "jira", "--repo", root])).stdout,
+      both: await names(["--tag", "JIRA-1234", "--tag", "plan"]),
+      withText: await names(["review", "--tag", "JIRA-1234"]),
+      empty: (await run(["--tag", "#", "--repo", root])).code,
+    }).toEqual({
+      whole: ["agreed", "review"],
+      prefix: "No note has #JIRA-123.\n",
+      nested: [
+        "NAME    KIND  PATH       DESCRIPTION",
+        "nested  note  nested.md  (expired)",
+        "",
+      ].join("\n"),
+      both: ["agreed"],
+      withText: ["review"],
+      empty: 2,
+    });
+  });
+
+  test("says how many tagged notes it left out", async () => {
+    const files: Record<string, string> = {};
+    for (let number = 100; number < 205; number += 1) {
+      files[`note-${number}.md`] = "#JIRA-1234\n";
+    }
+    const root = await writeTestRepo(files);
+    const { stderr } = await run(["--tag", "JIRA-1234", "--repo", root]);
+    expect(stderr).toBe(
+      "zambil listed 100 of the 105 notes that have #JIRA-1234.\nTo list every match, add --all.\n",
+    );
+  });
 });

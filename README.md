@@ -73,7 +73,7 @@ A note reaches the agent in three ways:
 
 After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. Apart from `SessionStart`, `SubagentStart` and `UserPromptSubmit`, zambil connects only the hooks that your notes name. Then start a new Claude Code session.
 
-`zambil list` lists your notes, and `zambil show <name>` prints a note as the agent gets it. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
+`zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil show <name>` prints a note as the agent gets it. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
 ## Use an Obsidian vault that you have
 

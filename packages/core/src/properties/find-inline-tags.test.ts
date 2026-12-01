@@ -22,4 +22,13 @@ describe("findInlineTags", () => {
     ].join("\n");
     expect(findInlineTags(content)).toEqual(["kept"]);
   });
+
+  test("skips tags in Obsidian comments, which can span lines, and keeps a comment mark in code", () => {
+    const content = ["A %%#hidden%% #shown", "%%", "#also hidden", "%%", "`%%` #kept"].join("\n");
+    expect(findInlineTags(content)).toEqual(["shown", "kept"]);
+  });
+
+  test("does not let a fence inside a comment hide the tags after it", () => {
+    expect(findInlineTags("%%\n```\n%%\n#after\n")).toEqual(["after"]);
+  });
 });

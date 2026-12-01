@@ -19,7 +19,7 @@ export interface SimilarSectionOptions {
   wording: RenderWording;
 }
 
-type SectionRepo = Pick<ConfigurationRepo, "root" | "names">;
+type SectionRepo = Pick<ConfigurationRepo, "root" | "names" | "notes">;
 
 /** A note of this hook is in the context for the whole session, so a match does not add it again. */
 const sessionHook = "SessionStart";

@@ -72,7 +72,7 @@ function recallKey(recall: Recall, options: IntroOptions): string {
 
 /** Renders each `z:<name>` of the prompt. The prompt stays as typed, and this text goes next to it. */
 export function recallSection(
-  repo: Pick<ConfigurationRepo, "root" | "names">,
+  repo: Pick<ConfigurationRepo, "root" | "names" | "notes">,
   options: RecallSectionOptions,
 ): ContextSection {
   const { now, wording } = options;
