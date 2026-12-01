@@ -7,11 +7,10 @@ that feeds an agent the right notes at the right time. You keep your notes,
 skills, agents, instructions and scripts in your own private configuration
 repo. The bag can hold anything, but nothing comes out of it without a reason.
 
-Nothing is injected by default. What you type can be similar to a note, so
-zambil offers the note and the agent decides. Or you type `z:<name>`, so zambil
-adds that note. And a note that must always be there can opt in to a moment,
-such as the start of a session. In this file, a note can also be a skill, an
-agent or a script.
+Nothing is injected by default. A note comes out in three ways. It matches what
+you type, so zambil offers it. You invoke it with `z:<name>`. Or you said, in
+the note, that it is injected at a certain hook. In this file, a note can also
+be a skill, an agent or a script.
 
 zambil works with any harness (the program that runs the agent, for example
 Claude Code, OpenCode or Pi). Your notes do not say which one you use.
@@ -38,7 +37,7 @@ able to use zambil with the same notes.
 
 ## Goal
 
-Two things that the user types bring in a note.
+A note in a configuration repo reaches the agent in three ways, and no others.
 
 1. **A match.** The user types "I want to increase my counter by 5". A note says
    that "counter" means a file in some repository. zambil finds the match and
@@ -48,10 +47,11 @@ Two things that the user types bring in a note.
 2. **`z:<name>`.** The user names the note in the prompt. zambil adds its
    content, with no choice for the agent to make.
 
-The user does not have to type the name of each note. A match is how the right
-note shows up without it. A note that must be there at a certain moment names
-that moment in its `hooks` property, and zambil adds its content then. That is
-the opt-in of the user. Each way is fast enough to run on every prompt.
+3. **A hook.** The user said, in the `hooks` property, that a note or a skill is
+   injected at a certain hook. zambil adds its content then.
+
+Nobody wants to type the name of each note. A match is how the right note shows
+up without it. Each way is fast enough to run on every prompt.
 
 ## Visions
 
