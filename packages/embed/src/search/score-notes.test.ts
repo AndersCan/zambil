@@ -174,4 +174,18 @@ describe("scoreNotes and names", () => {
       ["ship", "0.00"],
     ]);
   });
+
+  test("a note keeps the score of its description when its name scores lower", async () => {
+    const root = await writeTestRepo({
+      "git-deploy.md": "---\ndescription: How to deploy.\n---\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const scored = await scoreNotes(repo.value, options);
+    expect(scored.ok ? scored.value.scores.map(({ score }) => score.toFixed(2)) : []).toEqual([
+      "1.00",
+    ]);
+  });
 });

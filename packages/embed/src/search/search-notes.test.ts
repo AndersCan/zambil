@@ -51,7 +51,8 @@ describe("searchNotes", () => {
       expect({
         found: found.length,
         findsIterating: found.includes("iterating"),
-        falseMatches,
+        // two notes of one prompt score 0.0005 apart, and their order differs between machines
+        falseMatches: falseMatches.toSorted(),
       }).toEqual({
         found: 65,
         findsIterating: true,
@@ -84,7 +85,7 @@ describe("searchNotes", () => {
           "Convert this JavaScript file to TypeScript and add the types. -> for-loops",
           "Read the spec in docs/checkout.md and implement the coupon field on the checkout page. Coupons are validated by the existing /coupons endpoint. Show an inline message when a coupon is invalid, and update the total when it is valid. -> input-validation",
           "who designed the lighthouse of Alexandria? -> lighthouse",
-        ],
+        ].toSorted(),
       });
     },
   );

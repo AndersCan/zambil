@@ -59,7 +59,7 @@ So search also scores the name and each alias of a note, as words (`for-loops` i
 - A whole-word match finds each new case. It also matches "book the ferry from Oslo to Kiel", and it needs a second code path beside search.
 - Names as search texts from 0.60 find each new case with one false match, "who designed the lighthouse of Alexandria?". The earlier cases get one more found note and no more false matches. From 0.65 a new case is missed, and at 0.55 and below there are more false matches.
 
-A search scores one more vector for each name and alias. Scoring one prompt against the index of the prose repo takes 1.8 ms with and without names. A name is embedded as a document, so `zambil index` embeds the names that an older index lacks. Before that, the hook embeds at most 10 texts per prompt, descriptions and triggers first, so a name that is not in the index is not scored.
+A search scores one more vector for each name and alias. Scoring one prompt against the index of the prose repo takes 1.8 ms with and without names. A name is embedded as a document, so `zambil index` embeds the names that an older index lacks. Before that, the hook embeds and scores at most 10 unindexed texts per prompt, descriptions and triggers first, and `zambil search` embeds and scores all of them. `zambil doctor` fails until `zambil index` runs.
 
 ## Other languages
 
