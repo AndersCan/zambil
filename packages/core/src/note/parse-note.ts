@@ -93,8 +93,9 @@ function skillFindings(plain: PlainNote, options: KindOptions): void {
       message: "a skill cannot have `script`; describe its scripts in SKILL.md",
     });
   }
-  if (known.agent !== undefined && known.agent !== "false") {
-    findings.push({ severity: "error", message: "a skill cannot have `agent`" });
+  // Any other value is the `agent` field of Claude Code, for a skill with `context: fork`.
+  if (known.agent === "true") {
+    findings.push({ severity: "error", message: "a skill cannot have `agent: true`" });
   }
   if (plain.description === undefined) {
     const message = "a skill needs a `description`, so that the agent knows when to load it";

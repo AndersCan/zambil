@@ -187,9 +187,9 @@ An agent has these rules:
 - If it has a `name` property, it must be the filename.
 - It needs a `description`. Claude Code reads it to decide when it starts the agent. Without one, zambil gives a warning.
 - It cannot have a `script` property.
-- A `SKILL.md` cannot have `agent`, unless its value is `false` or empty.
+- A `SKILL.md` cannot have `agent: true`. Any other `agent` value in a `SKILL.md` belongs to Claude Code, for a skill with `context: fork`, so zambil leaves it alone.
 
-`agent: false`, or an empty `agent`, leaves the note as it is without the property. Any other value is an error, and the note is a plain note.
+In any other file, `agent: false`, or an empty `agent`, leaves the note as it is without the property. Any other value is an error, and the note does not become an agent.
 
 ## Expiry
 
@@ -277,7 +277,7 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 | A skill has a `name` that is not its folder name, or a `script`.   | error   |
 | A `SKILL.md` is in the root of the repo.                           | error   |
 | An agent has a `name` that is not its filename, or a `script`.     | error   |
-| A skill has `agent`, or `agent` is not `true` or `false`.          | error   |
+| A skill has `agent: true`, or a note has another bad `agent`.      | error   |
 | A note cannot be read.                                             | error   |
 | A skill or an agent has no `description`.                          | warning |
 | `when-expired` without `expires`, or `run-with` without `script`.  | warning |

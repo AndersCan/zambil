@@ -207,16 +207,22 @@ describe("parseNote", () => {
     ]);
   });
 
-  test("reports `agent` in a SKILL.md, which stays a skill with its own hooks", () => {
+  test("reports `agent: true` in a SKILL.md, which stays a skill with its own hooks", () => {
     const text = "---\nagent: true\ndescription: D.\nhooks: [SessionStart]\n---\n";
     expect(parseNote(text, { file: skillFile })).toMatchObject({
       note: { kind: "skill", hooks: ["SessionStart"] },
-      problems: [{ severity: "error", message: "a skill cannot have `agent`" }],
+      problems: [{ severity: "error", message: "a skill cannot have `agent: true`" }],
     });
   });
 
-  test("allows `agent: false` in a SKILL.md", () => {
-    const text = "---\nagent: false\ndescription: D.\n---\n";
-    expect(parseNote(text, { file: skillFile }).problems).toEqual([]);
-  });
+  test.each(["false", "", "Explore", "my-agent", "[a]", "{a: 1}"])(
+    "leaves `agent: %s` in a SKILL.md to Claude Code",
+    (written) => {
+      const text = `---\nagent: ${written}\ncontext: fork\ndescription: D.\n---\n`;
+      expect(parseNote(text, { file: skillFile })).toMatchObject({
+        note: { kind: "skill" },
+        problems: [],
+      });
+    },
+  );
 });
