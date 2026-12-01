@@ -73,7 +73,7 @@ zambil reads the properties in the table. The `properties` field of the note hol
 | `description`  | text              | What the note is for. Similarity search matches the prompt against this text.                                                |
 | `triggers`     | list of text      | Prompts that the note is for, as you type them, for example `open a PR`. Similarity search matches each one as well.         |
 | `aliases`      | list of text      | More names for the note.                                                                                                     |
-| `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note.                                                        |
+| `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note, outside comments.                                      |
 | `hooks`        | list of text      | The hooks where the note applies, with the hook names of Claude Code, for example `SessionStart` or `PreToolUse`.            |
 | `tools`        | list of text      | The tools that a tool hook applies to, for example `Bash` or `Edit`. After you change it, run `zambil install` again.        |
 | `projects`     | list of text      | The projects where the note applies: the name of a git repo or of a folder, for example `webshop`. See [Scope](#scope).      |
@@ -301,6 +301,8 @@ Links and embeds work as in Obsidian:
 - `![[name#^id]]` adds the block that ends with `^id`: a paragraph, or a list item with the items under it. An `^id` alone on a line points to the block above it.
 - `[[#Heading]]` and `![[#Heading]]` point to the note that holds them.
 - A link in a code block or in inline code is plain text.
+- A Markdown link to a note works the same way: `[text](deploy.md)`, `[text](ops/My%20note.md#Steps)`, and the embed `![text](deploy.md)`. Only a relative path that ends in `.md` counts. The path is read from the folder of the note. A path that is a note means that note, and a `SKILL.md` path means its skill. A path with no note resolves by its name, as an Obsidian link does. A link to a file that is not a note, such as `reference.md` in a skill folder or a file in a folder that zambil skips, stays as written with no warning. zambil does not read such a file. A URL with a scheme and a file that is not `.md` also stay as written.
+- Obsidian comments, `%%text%%`, are not shown. A comment can be on one line or span many lines. A link, an embed, a heading, a block id or a `#tag` inside a comment is not used either. A `%%` in inline code or in a code block stays as written. A comment that is never closed hides the rest of the note.
 
 An embed gets a warning in its place when no note has the name, when more than one note has it, or when the note has no such heading or block. It also gets a warning when it embeds itself, directly or through other notes. A link with one of these problems gets the same warning in the `Links:` list.
 

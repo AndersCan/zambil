@@ -1,0 +1,82 @@
+import { codeSpans, isInSpan } from "./code-spans.ts";
+
+/** Where a line of a fenced code block is: its opening fence, the code, or its closing fence. */
+export type FencePart = "open" | "inside" | "close";
+
+/**
+ * One line of a note as Obsidian shows it. A `text` line has its Obsidian comments removed, so it holds
+ * only what a reader sees. A `code` line is kept as written, because a comment mark in code is code.
+ */
+export type VisibleLine =
+  | { kind: "text"; text: string }
+  | { kind: "code"; text: string; fence: FencePart };
+
+const fencePattern = /^ {0,3}(?<fence>`{3,}|~{3,})/;
+const commentMark = "%%";
+
+function closesFence(text: string, fence: string): boolean {
+  const match = fencePattern.exec(text)?.groups?.fence;
+  const isSameFence = match !== undefined && match[0] === fence[0] && match.length >= fence.length;
+  return isSameFence && text.trim() === match;
+}
+
+interface CommentState {
+  inComment: boolean;
+}
+
+interface HiddenLine {
+  visible: string;
+  inComment: boolean;
+}
+
+/**
+ * Removes the Obsidian comments from one line that is not in a code block. A `%%` mark inside an inline
+ * code span does not count. A comment can start on one line and end on a later one, so the state of
+ * the line before and after is passed in and out.
+ */
+function hideComments(text: string, state: CommentState): HiddenLine {
+  const spans = codeSpans(text);
+  let visible = "";
+  let inComment = state.inComment;
+  let index = 0;
+  while (index < text.length) {
+    const isMark = text.startsWith(commentMark, index) && !isInSpan(spans, index);
+    if (isMark) {
+      inComment = !inComment;
+      index += commentMark.length;
+      continue;
+    }
+    if (!inComment) visible += text.charAt(index);
+    index += 1;
+  }
+  return { visible, inComment };
+}
+
+/**
+ * Splits the text of a note into lines as Obsidian shows them: fenced code blocks are kept as written,
+ * and the `%%` comments are removed from the other lines. A comment that is not closed hides the rest of
+ * the note. Inside a comment, a fence does not open a code block.
+ */
+export function scanVisibleLines(content: string): VisibleLine[] {
+  const lines: VisibleLine[] = [];
+  let openFence: string | undefined = undefined;
+  const state: CommentState = { inComment: false };
+  for (const text of content.split(/\r?\n/)) {
+    if (openFence !== undefined) {
+      const isClosing = closesFence(text, openFence);
+      lines.push({ kind: "code", text, fence: isClosing ? "close" : "inside" });
+      if (isClosing) openFence = undefined;
+      continue;
+    }
+    const fence = state.inComment ? undefined : fencePattern.exec(text)?.groups?.fence;
+    if (fence !== undefined) {
+      openFence = fence;
+      lines.push({ kind: "code", text, fence: "open" });
+      continue;
+    }
+    const hidden = hideComments(text, state);
+    state.inComment = hidden.inComment;
+    lines.push({ kind: "text", text: hidden.visible });
+  }
+  return lines;
+}

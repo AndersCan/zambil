@@ -6,6 +6,7 @@ import type { RenderWording, SkillOffer } from "./render-wording.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { expiredPhrase } from "./describe-expiry.ts";
 import { findTarget } from "./find-target.ts";
+import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { findWikilinks } from "./find-wikilinks.ts";
 import { formatMoment } from "./describe-expiry.ts";
 import { isFile } from "../repo/is-file.ts";
@@ -197,6 +198,20 @@ interface RenderedContent {
   links: WikilinkTarget[];
 }
 
+interface LinksOptions {
+  notePath: string;
+  repo: RenderContext["repo"];
+}
+
+/** The `[[links]]` and the Markdown links to notes in a line. A Markdown link inside a `[[link]]` is not one. */
+function linksInLine(source: string, options: LinksOptions): Wikilink[] {
+  const wikilinks = findWikilinks(source);
+  const markdown = findMarkdownLinks(source, options).filter(
+    (link) => !wikilinks.some((wiki) => link.start < wiki.end && wiki.start < link.end),
+  );
+  return [...wikilinks, ...markdown].sort((first, second) => first.start - second.start);
+}
+
 function renderContent(note: Note, options: ContentOptions): RenderedContent {
   const output: string[] = [];
   const links = new Map<string, WikilinkTarget>();
@@ -208,7 +223,8 @@ function renderContent(note: Note, options: ContentOptions): RenderedContent {
     const source = removeBlockId(line.text);
     let text = "";
     let cursor = 0;
-    for (const link of findWikilinks(source)) {
+    const found = linksInLine(source, { notePath: note.path, repo: options.context.repo });
+    for (const link of found) {
       text += source.slice(cursor, link.start);
       cursor = link.end;
       if (link.kind === "embed") {
@@ -301,7 +317,7 @@ function renderLookup(lookup: TargetLookup, options: LookupOptions): string {
  * warning in place of its content unless `expired` is `show`. Skills, scripts and agents are offers.
  */
 export function renderNote(
-  repo: Pick<ConfigurationRepo, "root" | "names">,
+  repo: Pick<ConfigurationRepo, "root" | "names" | "notes">,
   options: RenderNoteOptions,
 ): RenderedNote {
   const target = parseWikilinkTarget(options.target);
