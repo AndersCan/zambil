@@ -38,6 +38,7 @@ able to use zambil with the same notes.
 ## Goal
 
 A note in a configuration repo reaches the agent in three ways, and no others.
+An embed or a link comes with the note that holds it.
 
 1. **A match.** The user types "I want to increase my counter by 5". A note says
    that "counter" means a file in some repository. zambil finds the match and
@@ -108,8 +109,9 @@ a `z:<name>`, or the `hooks` property of the note.
 
 **Each note has a clear start and end.** Everything that zambil adds is between
 tags, in the style of XML, with one block for each note. The tag gives the name
-of the note and the reason why it is there. Text in a note can never close the
-block of that note or open another one. So two notes never read as one.
+of the note and the reason why it is there. Tags written in the text of a note can
+never close its block or open another one. An embedded note gets its own block
+inside. So two notes never read as one.
 
 **No harness is hard-coded.** The core, the note format and the commands work
 the same for every harness. Notes use zambil's own hook names, never the names
