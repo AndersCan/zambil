@@ -148,6 +148,7 @@ function skillOffer(note: Note, options: BlockOptions): SkillOffer {
 function offerLine(note: Note, options: BlockOptions): string {
   switch (note.kind) {
     case "note":
+    case "agent":
       return "";
     case "skill":
       return options.context.wording.loadSkill(skillOffer(note, options));
@@ -254,7 +255,8 @@ function shownBlock(note: Note, options: ShownOptions): string {
   if (lookup.expiry === "expired") head.push(...readAnywayLines(note, inner));
   else head.push(verifySentence(note, inner));
   head.push(offerLine(note, inner));
-  if (note.kind === "skill") return wrap(note, { ...inner, parts: [joinLines(head)] });
+  const isOffer = note.kind === "skill" || note.kind === "agent";
+  if (isOffer) return wrap(note, { ...inner, parts: [joinLines(head)] });
   const content = renderContent(note, { lines: lookup.lines, context });
   const links = linksSection(content.links, inner);
   return wrap(note, { ...inner, parts: [joinLines(head), content.text, links] });
@@ -296,7 +298,7 @@ function renderLookup(lookup: TargetLookup, options: LookupOptions): string {
 /**
  * Turns a link target, such as `deploy`, `deploy#Steps` or `deploy#^intro`, into the text an agent
  * gets. Embeds are filled in, links bring in only a name and a description, and an expired note gets a
- * warning in place of its content unless `expired` is `show`. Skills and scripts are offers.
+ * warning in place of its content unless `expired` is `show`. Skills, scripts and agents are offers.
  */
 export function renderNote(
   repo: Pick<ConfigurationRepo, "root" | "names">,

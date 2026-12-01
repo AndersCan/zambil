@@ -37,6 +37,8 @@ function kindLabel(note: Note): string {
       return " (skill)";
     case "script":
       return " (script)";
+    case "agent":
+      return " (agent)";
     default:
       return isNever(note);
   }
@@ -57,12 +59,14 @@ export function describeLink(target: WikilinkTarget, options: DescribeLinkOption
       const { note } = lookup;
       const label = kindLabel(note);
       const description = oneLineDescription(note);
+      const line = `${link}${label}: ${description}`;
+      if (note.kind === "agent") return line;
       const path = join(options.context.repo.root, note.path);
       const open =
         note.kind === "skill"
           ? wording.loadSkill({ name: note.name, path })
           : wording.openNote(target.text);
-      return `${link}${label}: ${description} ${open}`;
+      return `${line} ${open}`;
     }
     case "expired": {
       const { note } = lookup;

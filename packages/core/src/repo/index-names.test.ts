@@ -55,4 +55,14 @@ describe("indexNames", () => {
       "ambiguous",
     ]);
   });
+
+  test("reports a name that an agent and a skill share", () => {
+    const agent = note("agents/ux.md", { text: "---\nagent: true\n---\n" });
+    const messages = indexNames([agent, note("skills/ux/SKILL.md")]).problems.map(
+      (problem) => problem.message,
+    );
+    expect(messages).toEqual([
+      'the name "ux" is used by 2 notes: agents/ux.md, skills/ux/SKILL.md',
+    ]);
+  });
 });

@@ -1,8 +1,8 @@
-import type { Expiry, Note, PlainNote } from "./note.ts";
+import type { AgentNote, Expiry, Note, PlainNote } from "./note.ts";
+import type { KnownProperties, PropertyReading } from "../properties/read-properties.ts";
 import type { NoteProblem, ProblemSeverity } from "./note-problem.ts";
 import { findInlineTags } from "../properties/find-inline-tags.ts";
 import { isScopePath } from "../scope/applies-in-place.ts";
-import type { KnownProperties } from "../properties/read-properties.ts";
 import type { NoteFile } from "./note-file.ts";
 import { parseExpires } from "../expiry/parse-expires.ts";
 import { parseFrontmatter } from "../properties/parse-frontmatter.ts";
@@ -93,10 +93,37 @@ function skillFindings(plain: PlainNote, options: KindOptions): void {
       message: "a skill cannot have `script`; describe its scripts in SKILL.md",
     });
   }
+  // Any other value is the `agent` field of Claude Code, for a skill with `context: fork`.
+  if (known.agent === "true") {
+    findings.push({ severity: "error", message: "a skill cannot have `agent: true`" });
+  }
   if (plain.description === undefined) {
     const message = "a skill needs a `description`, so that the agent knows when to load it";
     findings.push({ severity: "warning", message });
   }
+}
+
+function runWithFindings(options: KindOptions): void {
+  const { known, findings } = options;
+  if (known.script !== undefined || known.runWith === undefined) return;
+  findings.push({ severity: "warning", message: "`run-with` has no effect without `script`" });
+}
+
+function asAgent(plain: PlainNote, options: KindOptions): AgentNote {
+  const { known, findings } = options;
+  if (known.name !== undefined && known.name !== plain.name) {
+    const message = `\`name\` is "${known.name}", but an agent takes its filename: "${plain.name}"`;
+    findings.push({ severity: "error", message });
+  }
+  if (known.script !== undefined) {
+    findings.push({ severity: "error", message: "an agent cannot have `script`" });
+  }
+  runWithFindings(options);
+  if (plain.description === undefined) {
+    const message = "an agent needs a `description`, so that the main agent knows when to start it";
+    findings.push({ severity: "warning", message });
+  }
+  return { ...plain, kind: "agent" };
 }
 
 function withKind(plain: PlainNote, options: KindOptions): Note {
@@ -105,10 +132,13 @@ function withKind(plain: PlainNote, options: KindOptions): Note {
     skillFindings(plain, options);
     return { ...plain, kind: "skill" };
   }
+  if (known.agent === "true") return asAgent(plain, options);
+  if (known.agent !== undefined && known.agent !== "false") {
+    findings.push({ severity: "error", message: "`agent` must be true or false" });
+    return plain;
+  }
   if (known.script === undefined) {
-    if (known.runWith !== undefined) {
-      findings.push({ severity: "warning", message: "`run-with` has no effect without `script`" });
-    }
+    runWithFindings(options);
     return plain;
   }
   const path = scriptPath(options);
@@ -153,6 +183,20 @@ function propertyFindings(plain: PlainNote, options: KindOptions): void {
   }
 }
 
+interface ReadOptions {
+  file: NoteFile;
+}
+
+/** In an agent file, `hooks` and `tools` belong to the agent tool, so zambil does not read them. */
+function readOwnProperties(
+  properties: Record<string, unknown>,
+  options: ReadOptions,
+): PropertyReading {
+  const reading = readProperties(properties);
+  const isAgent = options.file.kind === "note" && reading.known.agent === "true";
+  return isAgent ? readProperties({ ...properties, hooks: undefined, tools: undefined }) : reading;
+}
+
 /**
  * Reads one note file. The note always comes back, so that a broken note still has a name. Each
  * property with the wrong shape is left out and reported.
@@ -165,7 +209,7 @@ export function parseNote(text: string, options: ParseNoteOptions): ParsedNote {
   if (parsed?.ok === false) findings.push({ severity: "error", message: parsed.error });
   const parsedProperties = parsed?.ok === false ? undefined : (parsed?.value ?? {});
   const properties = parsedProperties ?? {};
-  const reading = readProperties(properties);
+  const reading = readOwnProperties(properties, { file });
   for (const message of reading.problems) findings.push({ severity: "error", message });
   const known = reading.known;
 

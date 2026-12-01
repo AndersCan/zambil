@@ -1,5 +1,5 @@
-/** How zambil treats a note: plain text, a skill the agent can load, or a script the agent can run. */
-export type NoteKind = "note" | "skill" | "script";
+/** How zambil treats a note: plain text, a skill the agent can load, a script it can run, or an agent. */
+export type NoteKind = "note" | "skill" | "script" | "agent";
 
 /** When a note stops being current. An unreadable `expires` value counts as expired. */
 export type Expiry =
@@ -46,7 +46,15 @@ export interface ScriptNote extends NoteFields {
 }
 
 /**
+ * A note with `agent: true`: an agent file of the agent tool. Its `tools` and `hooks` belong to that
+ * tool, so both lists are empty here.
+ */
+export interface AgentNote extends NoteFields {
+  kind: "agent";
+}
+
+/**
  * One Markdown note of a configuration repo. `path` is relative to the repo root and uses `/`. The text
  * of the note is not here: rendering reads it from the file when it shows the note.
  */
-export type Note = PlainNote | SkillNote | ScriptNote;
+export type Note = PlainNote | SkillNote | ScriptNote | AgentNote;

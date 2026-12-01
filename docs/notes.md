@@ -82,7 +82,8 @@ zambil reads the properties in the table. The `properties` field of the note hol
 | `when-expired` | link or name      | The note that tells how to update this note or verify its claims, for example `"[[refresh-today]]"`.                         |
 | `script`       | path              | Makes the note a script note. The path of the script, relative to the folder of the note. See [Scripts](#scripts).           |
 | `run-with`     | text              | The program that runs the script, for example `bash`, `node` or `uv run`. Without it, the agent runs the script file itself. |
-| `name`         | text              | Only in a `SKILL.md`. Claude Code reads it. It must be the name of the skill folder.                                         |
+| `name`         | text              | Only in a `SKILL.md` or an agent. Claude Code reads it. It must be the name of the skill folder, or the filename.            |
+| `agent`        | `true` or `false` | `true` makes the note an agent note. See [Agents](#agents).                                                                  |
 
 The model for similarity search knows English only. If you write prompts in another language, write the `triggers` in that language. `packages/embed/README.md` has the numbers.
 
@@ -116,13 +117,14 @@ projects: [webshop]
 
 ## Note kinds
 
-zambil knows three kinds of note. The place of the file and the `script` property set the kind.
+zambil knows four kinds of note. The place of the file and the `script` and `agent` properties set the kind.
 
 | Kind     | How you make one                 | What the agent gets                                      |
 | -------- | -------------------------------- | -------------------------------------------------------- |
 | `note`   | Any other Markdown file.         | The text of the note.                                    |
 | `skill`  | A `SKILL.md` file in a folder.   | The name, the description, and how to load the skill.    |
 | `script` | A note with a `script` property. | The description, where the script is, and how to run it. |
+| `agent`  | A note with `agent: true`.       | The name and the description.                            |
 
 ### Skills
 
@@ -162,6 +164,32 @@ Give the folder for the tar file as the first argument.
 The path in `script` is relative to the folder of the note, and it must stay inside the repo. zambil stores it relative to the repo root, in `note.script.path`. The text of the note tells the agent what the script does and which arguments it takes.
 
 zambil never reads the script, and the source of the script never goes into the context. A link or an embed resolves only to a note. zambil never reads a file that is not a note, so `![[backup.sh]]` does not add the script. `zambil check` makes sure that a file is at the path, with `stat` only. A match adds the text of the note to the context. It never runs the script.
+
+### Agents
+
+An agent note is a [Claude Code agent file](https://code.claude.com/docs/en/sub-agents). `agent: true` makes a note an agent note.
+
+```markdown
+---
+agent: true
+name: reviewer
+description: Reviews a change before you push it.
+tools: Read, Grep
+---
+
+You review the change.
+```
+
+In an agent note, Claude Code owns `tools`, `hooks`, `skills` and `model`. zambil does not read or check them, so the `hooks` of an agent never add the note at a hook. The text of an agent note is the instructions of that agent, so zambil does not add it to the context. A match, a link or an embed gives only the name and the description.
+
+An agent has these rules:
+
+- If it has a `name` property, it must be the filename.
+- It needs a `description`. Claude Code reads it to decide when it starts the agent. Without one, zambil gives a warning.
+- It cannot have a `script` property.
+- A `SKILL.md` cannot have `agent: true`. Any other `agent` value in a `SKILL.md` belongs to Claude Code, for a skill with `context: fork`, so zambil leaves it alone.
+
+In any other file, `agent: false`, or an empty `agent`, leaves the note as it is without the property. Any other value is an error, and the note does not become an agent.
 
 ## Expiry
 
@@ -248,8 +276,10 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 | `script` points outside the repo, or to a missing file.            | error   |
 | A skill has a `name` that is not its folder name, or a `script`.   | error   |
 | A `SKILL.md` is in the root of the repo.                           | error   |
+| An agent has a `name` that is not its filename, or a `script`.     | error   |
+| A skill has `agent: true`, or a note has another bad `agent`.      | error   |
 | A note cannot be read.                                             | error   |
-| A skill has no `description`.                                      | warning |
+| A skill or an agent has no `description`.                          | warning |
 | `when-expired` without `expires`, or `run-with` without `script`.  | warning |
 | A path in `paths` is not a full path and does not start with `~/`. | warning |
 | A name in `projects` holds a `/`.                                  | warning |
@@ -261,7 +291,7 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 
 `renderNote` turns a note into the text that an agent gets. `zambil show <name>` prints the same text. The name can also point to a part of a note, the same way as in a link: `deploy#Steps` is the section under the heading `Steps`, and `deploy#^intro` is the block with the id `intro`.
 
-Each note is a block between two tags, for example `<note name="deploy" path="ops/deploy.md">` and `</note>`. A skill uses `<skill>`, and a script note uses `<script>`. The block starts with the description of the note.
+Each note is a block between two tags, for example `<note name="deploy" path="ops/deploy.md">` and `</note>`. A skill uses `<skill>`, a script note uses `<script>`, and an agent note uses `<agent>`. The block starts with the description of the note.
 
 Links and embeds work as in Obsidian:
 
@@ -281,9 +311,10 @@ Expired notes follow the rules in [Expiry](#expiry):
 - A link to an expired note gives its description with a warning, and names its `when-expired` note with the warning of that note too.
 - A current note that has `when-expired` names that note as the way to verify its claims, because a note can be wrong before its date. If the `when-expired` note expired too, it gets the expiry warning.
 
-Skills and scripts are offers:
+Skills, scripts and agents are offers:
 
 - A skill gives its name, its description and how to load it. The text of its `SKILL.md` is not added. `zambil show` tells the agent to read the `SKILL.md` at its full path.
+- An agent note gives its name and its description. The text of the file is not added. A link to a current agent note says nothing about how to open it.
 - A script note gives its description, the full path of the script, the command that runs it, and the text of the note. zambil never reads the script. If no file is at the path, a warning stands in place of the command.
 
 The core names no agent tool. The caller passes a `RenderWording` with three functions: how to open a note, how to read an expired note anyway, and how to load a skill from its name and the full path of its `SKILL.md`. `zambil show` passes wording that runs `zambil show`. An adapter for an agent tool passes its own wording.

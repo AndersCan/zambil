@@ -485,4 +485,21 @@ describe("saveNote with frontmatter that it cannot edit line by line", () => {
       text: flow,
     });
   });
+
+  test("keeps an agent an agent in a rewrite, with its Claude Code properties", async () => {
+    const root = await writeTestRepo({
+      "reviewer.md": "---\nagent: true\ndescription: D.\nhooks:\n  Stop: []\n---\n\nOld.\n",
+    });
+    const request: SaveRequest = {
+      mode: "rewrite",
+      name: "reviewer",
+      text: "New.\n",
+      expiry: { kind: "none" },
+    };
+    const { summary } = await save(request, { root });
+    expect([summary, await read(root, { path: "reviewer.md" })]).toEqual([
+      { saved: "reviewer.md", mode: "rewrite", warnings: [] },
+      "---\nagent: true\ndescription: D.\nhooks:\n  Stop: []\n---\n\nNew.\n",
+    ]);
+  });
 });

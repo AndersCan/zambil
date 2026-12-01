@@ -26,6 +26,10 @@ const notes = {
   "backup.sh": "echo SCRIPT-SOURCE\n",
   "a/twin.md": "One twin.\n",
   "b/twin.md": "Other twin.\n",
+  "agents/reviewer.md":
+    "---\nagent: true\ndescription: Reviews.\nhooks:\n  SessionStart: []\n  PreToolUse: []\ntools: Read\n---\nAGENT-BODY\n",
+  "agents/listed.md":
+    "---\nagent: true\ndescription: Listed.\nhooks: [SessionStart, SubagentStart, PreToolUse]\n---\nAGENT-BODY\n",
   "finish.md": "---\ndescription: Finish.\nhooks: Stop\n---\nSay done.\n",
   "subagents.md": "---\nhooks: SubagentStart\n---\nReport in short lines.\n",
   "rebase.md":
@@ -65,7 +69,7 @@ async function namesAt(
 
 function namesIn(stdout: string): string[] {
   const names: string[] = [];
-  for (const match of stdout.matchAll(/<(?:note|skill|script) name=\\"(?<name>[^\\]+)\\"/g)) {
+  for (const match of stdout.matchAll(/<(?:note|skill|script|agent) name=\\"(?<name>[^\\]+)\\"/g)) {
     names.push(match.groups?.name ?? "");
   }
   return names;
@@ -321,5 +325,41 @@ describe("answerHook", () => {
       againShown: ["rebase"],
       afterChange: ["rebase", "language"],
     });
+  });
+
+  test("never adds an agent at a hook, whatever its `hooks` of Claude Code name", async () => {
+    const payloads = [
+      hookPayload("SessionStart", { source: "startup" }),
+      hookPayload("SubagentStart", {}),
+      preToolUse("Read"),
+    ];
+    const names = await Promise.all(payloads.map((payload) => namesAt(payload)));
+    const hasAgent = names.map((atHook) =>
+      atHook.some((name) => name === "reviewer" || name === "listed"),
+    );
+    expect(hasAgent).toEqual([false, false, false]);
+  });
+
+  test.each([
+    {
+      how: "a `z:<name>`",
+      prompt: "Ask z:reviewer",
+      similar: [],
+      intro: "This is the note that it names:\\n",
+    },
+    {
+      how: "a similar match",
+      prompt: "Look at my change",
+      similar: ["reviewer"],
+      intro: "use one only if it fits the task:\\n\\n",
+    },
+  ])("offers an agent by name and description at $how", async ({ prompt, similar, intro }) => {
+    const payload = hookPayload("UserPromptSubmit", { prompt });
+    const { stdout } = await answer(payload, { similar });
+    expect({
+      hasBlock: stdout.includes("Description: Reviews.\\n</agent>"),
+      hasPlainIntro: stdout.includes(`${intro}<agent name=\\"reviewer`),
+      hasBody: stdout.includes("AGENT-BODY"),
+    }).toEqual({ hasBlock: true, hasPlainIntro: true, hasBody: false });
   });
 });
