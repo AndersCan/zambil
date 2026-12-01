@@ -460,12 +460,41 @@ export const fiftyNoteNoMatchCases: ProseCase[] = [
   { query: "What is the difference between let and const?", expected: [] },
 ];
 
+/** A word of the user's own, which a note in `words/` explains, in a prompt about a task. */
+export const userWordMatchCases: ProseCase[] = [
+  { query: "I want to increase my counter by 5", expected: ["counter"] },
+  { query: "increase the counter", expected: ["counter"] },
+  { query: "where is my counter?", expected: ["counter"] },
+  { query: "reset the counter after each run", expected: ["counter"] },
+  { query: "the lighthouse shows the wrong colour, fix it", expected: ["lighthouse"] },
+  { query: "add a new check to the lighthouse", expected: ["lighthouse"] },
+  { query: "the ferry skipped two orders last night", expected: ["ferry"] },
+  { query: "make the ferry retry when it fails", expected: ["ferry"] },
+  { query: "put a sample invoice into the pantry", expected: ["pantry"] },
+  { query: "clean up the larder", expected: ["pantry"] },
+  { query: "make the gatekeeper stricter", expected: ["gatekeeper"] },
+  { query: "why did the gatekeeper reject my change?", expected: ["gatekeeper"] },
+];
+
+/** Near misses of `userWordMatchCases`: the word in another sense, or only a part of it. */
+export const userWordNoMatchCases: ProseCase[] = [
+  { query: "use a counterexample to show the claim is wrong", expected: [] },
+  { query: "what are your arguments to counter that offer?", expected: [] },
+  { query: "explain how a Geiger counter works", expected: [] },
+  { query: "book the ferry from Oslo to Kiel", expected: [] },
+  { query: "who designed the lighthouse of Alexandria?", expected: [] },
+  { query: "how long can rice stay in a pantry?", expected: [] },
+  { query: "the gate is stuck, call the janitor", expected: [] },
+  { query: "write a story about a keeper of bees", expected: [] },
+];
+
 /** Every case that must find a note. */
 export const matchCases: ProseCase[] = [
   ...shortMatchCases,
   ...taskMatchCases,
   ...laterMatchCases,
   ...fiftyNoteMatchCases,
+  ...userWordMatchCases,
 ];
 
 /** Every case that must find no note. */
@@ -474,4 +503,5 @@ export const noMatchCases: ProseCase[] = [
   ...taskNoMatchCases,
   ...laterNoMatchCases,
   ...fiftyNoteNoMatchCases,
+  ...userWordNoMatchCases,
 ];

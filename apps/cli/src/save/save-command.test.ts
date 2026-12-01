@@ -191,7 +191,7 @@ describe("saveCommand and the index for similar notes", () => {
         result: { code: 0, stdout: "Created deploy.md.\n", stderr: "" },
         check: {
           level: "ok",
-          text: "The model and the index for similar notes are ready: 2 descriptions and triggers.",
+          text: "The model and the index for similar notes are ready: 4 descriptions, triggers and names.",
         },
       });
     },
@@ -200,7 +200,7 @@ describe("saveCommand and the index for similar notes", () => {
   test("saves the note when the model does not load, and says how to index", async () => {
     const config = await testMachine();
     const root = await writeTestRepo({});
-    const written = await writeTestSearchFiles(config.environment, { root, descriptions: [] });
+    const written = await writeTestSearchFiles(config.environment, { root, texts: [] });
     if (!written.ok) throw new Error(written.error);
     const result = await run(["deploy", "--repo", root, "--no-expires"], { input: note, config });
     expect({ result, isSaved: existsSync(join(root, "deploy.md")) }).toEqual({
@@ -311,6 +311,24 @@ describe("saveCommand and notes with a similar description", () => {
         config,
       });
       expect(saved).toEqual({ code: 0, stdout: "Created commit-messages.md.\n", stderr: "" });
+    },
+  );
+});
+
+describe("saveCommand and the name of another note", () => {
+  test(
+    "does not refuse a new note whose description repeats the name of another note",
+    { timeout: 120_000 },
+    async () => {
+      const config = await machineWithModel();
+      const rotate = "---\ndescription: How to rotate the API keys.\n---\nRotate.\n";
+      const root = await writeTestRepo({ "ops/deploy-blog.md": rotate });
+      const input = "---\ndescription: Deploy blog.\n---\nRun `make blog`.\n";
+      const saved = await run(["publish-blog", "--repo", root, "--no-expires"], {
+        input,
+        config,
+      });
+      expect(saved).toEqual({ code: 0, stdout: "Created publish-blog.md.\n", stderr: "" });
     },
   );
 });

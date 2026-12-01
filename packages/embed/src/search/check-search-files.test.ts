@@ -22,7 +22,7 @@ describe("checkSearchFiles", () => {
     const before = await checkSearchFiles(repo.value, { environment });
     const written = await writeTestSearchFiles(environment, {
       root,
-      descriptions: ["Pay with a card"],
+      texts: ["Pay with a card", "a"],
     });
     if (!written.ok) throw new Error(written.error);
     const indexPath = written.value;
@@ -30,10 +30,10 @@ describe("checkSearchFiles", () => {
     const cacheFolder = join(cacheHome, "zambil");
     const weights = modelFilePath(searchModel, { file: searchModel.weights, cacheFolder });
     const modelFolder = join(weights, "..");
-    const shared = { modelFolder, indexPath, texts: 2 };
+    const shared = { modelFolder, indexPath, texts: 4 };
     expect({ before, after }).toEqual({
-      before: { ...shared, model: "missing", unindexed: 2 },
-      after: { ...shared, model: "ready", unindexed: 1 },
+      before: { ...shared, model: "missing", unindexed: 4 },
+      after: { ...shared, model: "ready", unindexed: 2 },
     });
   });
 });

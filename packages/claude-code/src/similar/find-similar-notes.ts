@@ -42,7 +42,7 @@ export interface SimilarNotesError {
 export type PromptKind = "text" | "command" | "no-text";
 
 /**
- * The most descriptions and triggers that are not in the index to embed on one prompt. Each takes a few
+ * The most search texts that are not in the index to embed on one prompt. Each takes a few
  * milliseconds, so a few new notes still match before the next `zambil index`, and a repo that was
  * never indexed does not stall the prompt.
  */
@@ -109,7 +109,7 @@ function failed(message: string): Either<SimilarNotesError, never> {
 }
 
 /**
- * Finds the current notes whose description or a trigger is similar to the prompt. It never downloads the model,
+ * Finds the current notes whose description, a trigger, a name or an alias is similar to the prompt. It never downloads the model,
  * so a missing model is an error. Every failure, a thrown one too, is an error value, so that the hook
  * still adds its other notes. It writes nothing. It loads the embedder only for a prompt with text, in
  * a repo with at least one description or trigger. It searches only the `searchableNotes`.

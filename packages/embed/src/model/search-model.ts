@@ -32,5 +32,12 @@ export const searchModel: EmbeddingModel = {
  */
 export const minimumScore = 0.38;
 
+/**
+ * The lowest score at which a name or an alias of a note counts. A name is one or two words, so it is
+ * close to any text with such a word, and it needs more than `minimumScore`. `measurements.md` holds
+ * the numbers that picked it.
+ */
+export const minimumNameScore = 0.6;
+
 /** The most notes that one search returns. */
 export const matchLimit = 3;

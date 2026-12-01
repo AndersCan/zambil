@@ -13,10 +13,15 @@ import {
   shortNoMatchCases,
   taskMatchCases,
   taskNoMatchCases,
+  userWordMatchCases,
+  userWordNoMatchCases,
 } from "./prose-cases.ts";
+import { compareWays } from "./compare-ways.ts";
+import { scoreNotes } from "../search/score-notes.ts";
+import { indexNotes } from "../index/index-notes.ts";
 import { dirname, join } from "node:path";
 import { left, right } from "@zambil/core/either";
-import { minimumScore, searchModel } from "../model/search-model.ts";
+import { minimumNameScore, minimumScore, searchModel } from "../model/search-model.ts";
 import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
 import { cacheFolder } from "../model/cache-folder.ts";
 import { candidateModels } from "./candidate-models.ts";
@@ -306,7 +311,72 @@ const caseGroups: CaseGroup[] = [
   { label: "Task prompts", cases: [...taskMatchCases, ...taskNoMatchCases] },
   { label: "Later cases", cases: [...laterMatchCases, ...laterNoMatchCases] },
   { label: "Cases on 50 notes", cases: [...fiftyNoteMatchCases, ...fiftyNoteNoMatchCases] },
+  { label: "The user's own words", cases: [...userWordMatchCases, ...userWordNoMatchCases] },
 ];
+
+/** The two kinds of cases that `compareWays` counts apart. */
+const wayGroups = [
+  {
+    label: "Earlier cases",
+    cases: [
+      ...shortMatchCases,
+      ...shortNoMatchCases,
+      ...taskMatchCases,
+      ...taskNoMatchCases,
+      ...laterMatchCases,
+      ...laterNoMatchCases,
+      ...fiftyNoteMatchCases,
+      ...fiftyNoteNoMatchCases,
+    ],
+  },
+  { label: "The user's own words", cases: [...userWordMatchCases, ...userWordNoMatchCases] },
+];
+
+/** The table of `compareWays`, and the time to score one prompt with a full index, without and with names. */
+interface Ways {
+  rows: string[][];
+  topicTime: number;
+  nameTime: number;
+}
+
+async function measureWays(options: MeasureOptions): Promise<Either<string, Ways>> {
+  const repo = loadRepo(proseRepo);
+  if (!repo.ok) return left(repo.error.message);
+  const embedder = await openEmbedder(searchModel, {
+    cacheFolder: options.folder,
+    report: () => {},
+    download: "allow",
+  });
+  if (!embedder.ok) return embedder;
+  const cacheHome = mkdtempSync(join(tmpdir(), "zambil-measure-ways-"));
+  const shared = { embedder: embedder.value, now: options.now, cacheFolder: cacheHome };
+  const compared = await compareWays(repo.value, { ...shared, groups: wayGroups });
+  if (!compared.ok) return compared;
+  const indexed = await indexNotes(repo.value, { ...shared, removedTexts: "drop" });
+  if (!indexed.ok) return indexed;
+  const prompt = { ...shared, text: "I want to increase my counter by 5" };
+  const topicTime = await timeFastest(() =>
+    scoreNotes(repo.value, { ...prompt, matchNames: false }),
+  );
+  const nameTime = await timeFastest(() => scoreNotes(repo.value, prompt));
+  return right({ rows: compared.value, topicTime, nameTime });
+}
+
+function formatWays(ways: Ways): string[] {
+  const header = ["Way", ...wayGroups.map((group) => group.label)];
+  const topic = ways.topicTime.toFixed(1);
+  const names = ways.nameTime.toFixed(1);
+  return [
+    "## Ways to find a word of the user's own",
+    "",
+    `${searchModel.id}, with no trigger. Except in the first four rows, a description matches from ${minimumScore}.`,
+    "",
+    ...table(header, { rows: ways.rows }),
+    "",
+    `Time to score one prompt with a full index, the fastest of ${timedRuns} runs: ${topic} ms without names, ${names} ms with names.`,
+    "",
+  ];
+}
 
 function formatGroups(measurement: ModelMeasurement): string[] {
   const rows: string[][] = [];
@@ -416,7 +486,7 @@ const hookCases: HookCase[] = [
     cache: "indexed",
   },
   {
-    label: '"iterating", with no index. The hook embeds 10 of the 50 descriptions.',
+    label: '"iterating", with no index. The hook embeds 10 of the descriptions.',
     prompt: "iterating",
     cache: "unindexed",
   },
@@ -496,7 +566,13 @@ function formatHooks(timings: Timings): string[] {
   return table(["Case", "Whole hook", "Added by the search"], { rows });
 }
 
-function formatReport(measurements: ModelMeasurement[], timings: Timings): string {
+interface ReportOptions {
+  timings: Timings;
+  ways: Ways;
+}
+
+function formatReport(measurements: ModelMeasurement[], options: ReportOptions): string {
+  const { timings, ways } = options;
   const matchCount = matchCases.length;
   const caseCounts = `${matchCount} texts that must find one note, and ${noMatchCases.length} texts that must find none`;
   const current = measurements.find((measurement) => measurement.model.id === searchModel.id);
@@ -512,7 +588,7 @@ function formatReport(measurements: ModelMeasurement[], timings: Timings): strin
     "The columns:",
     "",
     "- Top note right: for how many match cases the best note is the expected note.",
-    `- Best threshold: the score, in steps of 0.01, where the found notes minus ${falseMatchCost} times the false matches is highest. A search returns at most 3 notes that score at least that much.`,
+    `- Best threshold: the score, in steps of 0.01, where the found notes minus ${falseMatchCost} times the false matches is highest. A search returns at most 3 notes that score at least that much. A name or an alias counts only from ${minimumNameScore}.`,
     "- Found, False matches: at that threshold, the expected notes that a search returns, and the notes that it returns but must not.",
     '- "iterating": the score of the for-loops note for "iterating", and whether it is the best note.',
     `- Cold start: a new Node process loads the code and the model and embeds one query. The fastest of ${timedRuns} runs. The runs go in rounds, one run of each model per round, so that a busy moment slows each model.`,
@@ -523,7 +599,7 @@ function formatReport(measurements: ModelMeasurement[], timings: Timings): strin
     "",
     ...formatSummary(measurements, timings),
     "",
-    `The whole \`zambil search\` command, with ${searchModel.id}, the index in the cache and the 50 notes of the prose repo, takes ${milliseconds(timings.cliSearch)} from the start of the process to its exit. The fastest of ${timedRuns} runs.`,
+    `The whole \`zambil search\` command, with ${searchModel.id}, the index in the cache and the notes of the prose repo, takes ${milliseconds(timings.cliSearch)} from the start of the process to its exit. The fastest of ${timedRuns} runs.`,
     "",
     "## Thresholds",
     "",
@@ -531,7 +607,7 @@ function formatReport(measurements: ModelMeasurement[], timings: Timings): strin
     "",
     ...formatSweep(measurements),
     "",
-    `${searchModel.id} at ${minimumScore}, by group of cases. The later cases were written after the threshold was chosen, and the cases on 50 notes when the repo grew from 20 notes:`,
+    `${searchModel.id} at ${minimumScore}, by group of cases. The later cases were written after the threshold was chosen, the cases on 50 notes when the repo grew from 20 notes, and the user's own words with the five notes in \`words/\`:`,
     "",
     ...(current === undefined ? [] : formatGroups(current)),
     "",
@@ -539,6 +615,7 @@ function formatReport(measurements: ModelMeasurement[], timings: Timings): strin
     "",
     ...(current === undefined ? [] : formatFalseMatches(current)),
     "",
+    ...formatWays(ways),
     "## The hook on each prompt",
     "",
     `\`zambil hook\` at \`UserPromptSubmit\`, as Claude Code runs it: a new Node process with \`NODE_COMPILE_CACHE\`, the prose repo, and the payload on standard input. The fastest of ${timedRuns} runs. "Added by the search" is the time over the slash command, which loads the repo but not the model.`,
@@ -569,7 +646,12 @@ async function main(): Promise<void> {
   process.stderr.write("Timing the cold starts and the hook\n");
   const timings = measureTimings(candidateModels, { folder });
   if (!timings.ok) throw new Error(timings.error);
-  writeFileSync(reportPath, formatReport(measurements, timings.value));
+  const ways = await measureWays({ folder, now });
+  if (!ways.ok) throw new Error(ways.error);
+  writeFileSync(
+    reportPath,
+    formatReport(measurements, { timings: timings.value, ways: ways.value }),
+  );
   process.stderr.write(`Wrote ${reportPath}\n`);
 }
 

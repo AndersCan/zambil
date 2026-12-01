@@ -37,9 +37,10 @@ async function runIndex(options: CommandRunOptions): Promise<ExitCode> {
   return 0;
 }
 
-/** `zambil index`: embeds the note descriptions and triggers ahead of time, so that `zambil search` is fast. */
+/** `zambil index`: embeds the note descriptions, triggers, names and aliases ahead of time, so that `zambil search` is fast. */
 export const indexCommand: Command = {
-  summary: "Embed the note descriptions and triggers ahead of time, so that search is fast.",
+  summary:
+    "Embed the note descriptions, triggers, names and aliases ahead of time, so that search is fast.",
   details:
     "The index and the model are in $XDG_CACHE_HOME/zambil, or ~/.cache/zambil. The first run downloads the model, about 23 MB. zambil hook finds similar notes only after that run, because it never downloads the model. zambil never changes a note.",
   usage: "Usage: zambil index [--repo <path>]",

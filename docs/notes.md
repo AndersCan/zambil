@@ -68,22 +68,22 @@ zambil reads the YAML with the YAML 1.2 core schema. Dates stay text, so `expire
 
 zambil reads the properties in the table. The `properties` field of the note holds every raw frontmatter value, the known ones too. zambil does not use the other properties.
 
-| Property       | Value             | Meaning                                                                                                                      |
-| -------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `description`  | text              | What the note is for. Similarity search matches the prompt against this text.                                                |
-| `triggers`     | list of text      | Prompts that the note is for, as you type them, for example `open a PR`. Similarity search matches each one as well.         |
-| `aliases`      | list of text      | More names for the note.                                                                                                     |
-| `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note, outside comments.                                      |
-| `hooks`        | list of text      | The hooks where the note applies, with the hook names of Claude Code, for example `SessionStart` or `PreToolUse`.            |
-| `tools`        | list of text      | The tools that a tool hook applies to, for example `Bash` or `Edit`. After you change it, run `zambil install` again.        |
-| `projects`     | list of text      | The projects where the note applies: the name of a git repo or of a folder, for example `webshop`. See [Scope](#scope).      |
-| `paths`        | list of text      | The folders where the note applies, as full paths or paths that start with `~/`, for example `"~/git/webshop"`.              |
-| `expires`      | date or date-time | The claims of the note hold until this moment. See [Expiry](#expiry).                                                        |
-| `when-expired` | link or name      | The note that tells how to update this note or verify its claims, for example `"[[refresh-today]]"`.                         |
-| `script`       | path              | Makes the note a script note. The path of the script, relative to the folder of the note. See [Scripts](#scripts).           |
-| `run-with`     | text              | The program that runs the script, for example `bash`, `node` or `uv run`. Without it, the agent runs the script file itself. |
-| `name`         | text              | Only in a `SKILL.md` or an agent. Claude Code reads it. It must be the name of the skill folder, or the filename.            |
-| `agent`        | `true` or `false` | `true` makes the note an agent note. See [Agents](#agents).                                                                  |
+| Property       | Value             | Meaning                                                                                                                                                                                                                                               |
+| -------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `description`  | text              | What the note is for. Similarity search matches the prompt against this text.                                                                                                                                                                         |
+| `triggers`     | list of text      | Prompts that the note is for, as you type them, for example `open a PR`. Similarity search matches each one as well. It also matches the name and each alias, from a higher score, so a prompt that uses the name of a note finds it with no trigger. |
+| `aliases`      | list of text      | More names for the note.                                                                                                                                                                                                                              |
+| `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note, outside comments.                                                                                                                                                               |
+| `hooks`        | list of text      | The hooks where the note applies, with the hook names of Claude Code, for example `SessionStart` or `PreToolUse`.                                                                                                                                     |
+| `tools`        | list of text      | The tools that a tool hook applies to, for example `Bash` or `Edit`. After you change it, run `zambil install` again.                                                                                                                                 |
+| `projects`     | list of text      | The projects where the note applies: the name of a git repo or of a folder, for example `webshop`. See [Scope](#scope).                                                                                                                               |
+| `paths`        | list of text      | The folders where the note applies, as full paths or paths that start with `~/`, for example `"~/git/webshop"`.                                                                                                                                       |
+| `expires`      | date or date-time | The claims of the note hold until this moment. See [Expiry](#expiry).                                                                                                                                                                                 |
+| `when-expired` | link or name      | The note that tells how to update this note or verify its claims, for example `"[[refresh-today]]"`.                                                                                                                                                  |
+| `script`       | path              | Makes the note a script note. The path of the script, relative to the folder of the note. See [Scripts](#scripts).                                                                                                                                    |
+| `run-with`     | text              | The program that runs the script, for example `bash`, `node` or `uv run`. Without it, the agent runs the script file itself.                                                                                                                          |
+| `name`         | text              | Only in a `SKILL.md` or an agent. Claude Code reads it. It must be the name of the skill folder, or the filename.                                                                                                                                     |
+| `agent`        | `true` or `false` | `true` makes the note an agent note. See [Agents](#agents).                                                                                                                                                                                           |
 
 The model for similarity search knows English only. If you write prompts in another language, write the `triggers` in that language. `packages/embed/README.md` has the numbers.
 
@@ -260,7 +260,7 @@ zambil refuses to save, and changes no file, in these cases:
 
 A refusal exits with 1. A wrong usage, such as no choice about expiry, exits with 2.
 
-After a save, zambil adds the descriptions and triggers that are new to the index for similar notes. It does this only when the model is in the cache, so a save never downloads the model. If the index update fails, zambil prints a warning with the `zambil index` command, and the save still exits with 0. The zambil hooks in the Claude Code settings read one repo. If they read this repo, and the note names a hook where they do not run yet, zambil prints the `zambil install` command that connects it.
+After a save, zambil adds the descriptions, triggers, names and aliases that are new to the index for similar notes. It does this only when the model is in the cache, so a save never downloads the model. If the index update fails, zambil prints a warning with the `zambil index` command, and the save still exits with 0. The zambil hooks in the Claude Code settings read one repo. If they read this repo, and the note names a hook where they do not run yet, zambil prints the `zambil install` command that connects it.
 
 ## Problems
 

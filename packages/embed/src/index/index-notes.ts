@@ -63,7 +63,7 @@ function mergeVectors(texts: string[], options: MergeOptions): Map<string, Float
 }
 
 /**
- * Embeds the description and the triggers of every note ahead of time and writes the vectors to the cache. It
+ * Embeds the description, triggers, name and aliases of every note ahead of time and writes the vectors to the cache. It
  * reuses the vectors of texts that did not change. It embeds outside the lock of the index, and
  * reads the index again under the lock before it writes. It never writes to the repo.
  */

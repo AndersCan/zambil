@@ -1,8 +1,8 @@
 # @zambil/embed
 
-Similarity search for zambil. An embedder is a model that turns a text into a vector, so that texts with a similar meaning get vectors that are close. This package matches a text, such as a prompt, against the `description` and the `triggers` of each note. It runs the model on your machine with ONNX Runtime.
+Similarity search for zambil. An embedder is a model that turns a text into a vector, so that texts with a similar meaning get vectors that are close. This package matches a text, such as a prompt, against the `description`, the `triggers`, the name and the `aliases` of each note. It runs the model on your machine with ONNX Runtime.
 
-The `zambil index` and `zambil search <text>` commands in `apps/cli` use it. So does `zambil hook` at `UserPromptSubmit`, through `packages/claude-code`. If the model is in the cache, `zambil save` uses it to add a new description or trigger to the index. It never downloads the model.
+The `zambil index` and `zambil search <text>` commands in `apps/cli` use it. So does `zambil hook` at `UserPromptSubmit`, through `packages/claude-code`. If the model is in the cache, `zambil save` uses it to add the description, triggers, name and aliases of a new note to the index. It never downloads the model.
 
 ## The model
 
@@ -18,11 +18,11 @@ The `onnxruntime-node` package has prebuilt binaries for Linux (x64, arm64), mac
 
 ## Index and search
 
-`zambil index` embeds the description and each trigger of every note and writes the vectors to `$XDG_CACHE_HOME/zambil/index/<hash of the repo path>.index`. It never writes to the repo. A second run embeds only the texts that changed. The index belongs to one model. After a change of model, the old index is not used, and the next `zambil index` embeds every text again. The file is a short JSON header with the texts, then one block of 32-bit floats. A search reads the vectors from that block without a parse, so the index of 20,000 notes (32 MB) loads in about 20 ms. An index of an older zambil, in a `.json` file, is not read. Run `zambil index` once to write the new file.
+`zambil index` embeds the description, each trigger, the name and each alias of every note and writes the vectors to `$XDG_CACHE_HOME/zambil/index/<hash of the repo path>.index`. It never writes to the repo. A second run embeds only the texts that changed. The index belongs to one model. After a change of model, the old index is not used, and the next `zambil index` embeds every text again. The file is a short JSON header with the texts, then one block of 32-bit floats. A search reads the vectors from that block without a parse, so the index of 20,000 notes (32 MB) loads in about 20 ms. An index of an older zambil, in a `.json` file, is not read. Run `zambil index` once to write the new file.
 
 Two runs can write the index at the same time, for example two `zambil save` commands, or a save and `zambil index`. They take turns through a lock file next to the index, `<hash>.index.lock`. Each run embeds its texts first. Then it takes the lock, reads the index again, keeps the texts that another run added, and writes the file. A run waits up to 10 seconds for the lock. A lock file older than 5 seconds was left by a process that stopped, so a run removes it. Only `zambil index` and `zambil install` remove the texts of notes that are gone. A save keeps them, because it can see the repo before another save writes its note. `zambil index` can still drop a text that a save adds while `zambil index` loads the model. The next save or `zambil index` adds it again.
 
-`zambil search` loads the repo, leaves out each expired note, and scores the description and each trigger of each other note against the text. A note takes its best score. The score is the cosine similarity, from -1 to 1. It returns at most 3 notes that score 0.38 or more, best first. It checks expiry each time it runs, never in the index, so a note that expires after `zambil index` is left out at once. If a description or a trigger is not in the index, search embeds it at query time. The result is the same, only slower, and the command tells you to run `zambil index`. The hook embeds at most 10 such texts on each prompt. It does not score the other texts, so a repo with no index does not slow down each prompt.
+`zambil search` loads the repo, leaves out each expired note, and scores the description and each trigger of each other note against the text, and its name and each alias too, as [Names](#names) says. A note takes its best score. The score is the cosine similarity, from -1 to 1. It returns at most 3 notes that score 0.38 or more, best first. It checks expiry each time it runs, never in the index, so a note that expires after `zambil index` is left out at once. If a text of a note is not in the index, search embeds it at query time. The result is the same, only slower, and the command tells you to run `zambil index`. The hook embeds at most 10 such texts on each prompt. It does not score the other texts, so a repo with no index does not slow down each prompt.
 
 The model reads the first 256 tokens of a text. A token is a word or a part of a word. zambil reads at most 100 characters per token before it splits the text, so a pasted file of megabytes does not slow down the hook.
 
@@ -38,6 +38,28 @@ The model embeds one text at a time. The 8-bit model scales its numbers over a w
 A note can list `triggers`: prompts that the note is for, as you type them. Search embeds each trigger as its own text, and the note takes its best score. A trigger raises the score of the prompts that are like it, and the threshold stays the same for all notes. Example: for "open a PR for this", the description "How to open a pull request and write its description." scores 0.32, under the threshold. The trigger "open a PR" scores 0.90. `src/search/search-notes.test.ts` checks this case with the real model.
 
 A short trigger matches more prompts than a long one. So write a trigger with the words of a real prompt, not one word.
+
+## Names
+
+A word of the user's own, such as "counter" for the file `src/tally.ts`, is explained in a note, and the user then uses it in a prompt about a task: "I want to increase my counter by 5". The description of that note, `What "counter" means, the file src/tally.ts in the repository xyz.`, scores 0.33 against that prompt, under the threshold. The name `counter` scores 0.67.
+
+So search also scores the name and each alias of a note, as words (`for-loops` is "for loops"). A name or alias counts only from 0.60, `minimumNameScore` in `src/model/search-model.ts`, and a note takes its best score. A name is one or two words, so a plain 0.38 matches too many texts that only share a word with it. Only a note with a description or a trigger is searched, so a name never makes a note that has neither a match.
+
+`measurements.md`, "Ways to find a word of the user's own", compares three ways on the 150 earlier cases, 95 of which must find a note, and 20 new cases. The new ones are a word of the user's own, explained in one of five notes in `fixtures/prose-repo/words`, used in a prompt about a task, and eight near misses such as "explain how a Geiger counter works". The notes have no trigger. These are the numbers, with the notes found and the false matches:
+
+| Way                                                   | Earlier cases   | The user's own words |
+| ----------------------------------------------------- | --------------- | -------------------- |
+| Threshold 0.38 (before)                               | 52/95, 27 false | 9/12, 0 false        |
+| Threshold 0.32                                        | 67/95, 70 false | 11/12, 4 false       |
+| Whole-word match of a name or alias                   | 53/95, 31 false | 12/12, 5 false       |
+| Names and aliases as search texts, from 0.38          | 57/95, 40 false | 12/12, 5 false       |
+| Names and aliases as search texts, from 0.60 (in use) | 53/95, 27 false | 12/12, 1 false       |
+
+- A lower threshold finds the new cases only when it gives many more false matches, on the earlier cases too.
+- A whole-word match finds each new case. It also matches "book the ferry from Oslo to Kiel", and it needs a second code path beside search.
+- Names as search texts from 0.60 find each new case with one false match, "who designed the lighthouse of Alexandria?". The earlier cases get one more found note and no more false matches. From 0.65 a new case is missed, and at 0.55 and below there are more false matches.
+
+A search scores one more vector for each name and alias. Scoring one prompt against the index of the prose repo takes 1.8 ms with and without names. A name is embedded as a document, so `zambil index` embeds the names that an older index lacks. Before that, the hook embeds at most 10 texts per prompt, descriptions and triggers first, so a name that is not in the index is not scored.
 
 ## Other languages
 
@@ -61,7 +83,7 @@ const result = await noteSearch.value.search(repo, {
 });
 ```
 
-`environment` is the `UserEnvironment` from `@zambil/core/locate-repo`, and `repo` comes from `loadRepo`. `result.value.matches` holds each matching note with its score. `report` gets a message before each download. With `download: "never"`, a model that is not in the cache is an error, and nothing is downloaded. `unindexedLimit` is the most descriptions and triggers that are not in the index to embed now. Without it, search embeds each one. `result.value.skipped` counts the texts that the limit left out. `noteSearch.value.index(repo)` does what `zambil index` does. `openNoteSearch` uses the model, the threshold and the cache folder that belong together, so a caller cannot mix them.
+`environment` is the `UserEnvironment` from `@zambil/core/locate-repo`, and `repo` comes from `loadRepo`. `result.value.matches` holds each matching note with its score. `report` gets a message before each download. With `download: "never"`, a model that is not in the cache is an error, and nothing is downloaded. `unindexedLimit` is the most texts that are not in the index to embed now, descriptions and triggers before names. Without it, search embeds each one. `result.value.skipped` counts the texts that the limit left out. `noteSearch.value.index(repo)` does what `zambil index` does. `openNoteSearch` uses the model, the threshold and the cache folder that belong together, so a caller cannot mix them.
 
 ## How the model and the threshold were chosen
 

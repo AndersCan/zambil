@@ -14,7 +14,7 @@ import { wrap } from "@zambil/core/either";
 /** `ready`: each file of the search model is in the cache with its pinned size. */
 export type ModelState = "ready" | "missing";
 
-/** The state of the model and of the index of one repo, where they are, and how many descriptions and triggers the index lacks. */
+/** The state of the model and of the index of one repo, where they are, and how many search texts the index lacks. */
 export interface SearchFiles {
   model: ModelState;
   modelFolder: string;
@@ -46,7 +46,7 @@ export async function checkModel(options: CheckSearchFilesOptions): Promise<Mode
 }
 
 /**
- * Whether similar notes can work: the model is in the cache, and how many descriptions and triggers
+ * Whether similar notes can work: the model is in the cache, and how many search texts
  * the index lacks. It reads two file sizes and the index, and never loads the model.
  */
 export async function checkSearchFiles(
