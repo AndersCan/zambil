@@ -10,7 +10,7 @@ const commonFields = {
 /** The fields that each hook adds, as the harness sent them. */
 export type PayloadFields = Record<string, unknown>;
 
-/** A hook payload as JSON text, in the shape of a recorded Claude Code session, for tests. */
+/** A hook payload as JSON text, in the shape of a recorded harness session, for tests. */
 export function hookPayload(hookEventName: string, fields: PayloadFields): string {
   return JSON.stringify({ ...commonFields, hook_event_name: hookEventName, ...fields });
 }
