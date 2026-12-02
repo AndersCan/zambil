@@ -1,11 +1,11 @@
-import { claudeCodeWording, listNotes } from "./context/claude-code-wording.ts";
+import { claudeCodeWording, listNotes } from "@zambil/claude-code/claude-code-wording";
 import { defaultBudget, fitContext } from "./context/fit-context.ts";
-import { formatHookOutput, formatSystemMessage } from "./context/format-hook-output.ts";
+import { formatHookOutput, formatSystemMessage } from "@zambil/claude-code/format-hook-output";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "./context/fit-context.ts";
-import type { FormatHookOutputOptions } from "./context/format-hook-output.ts";
+import type { FormatHookOutputOptions } from "@zambil/claude-code/format-hook-output";
 import { hookBlocks } from "./hook-notes/hook-blocks.ts";
-import type { HookInput } from "./hook-input/parse-hook-input.ts";
+import type { HookInput } from "@zambil/claude-code/parse-hook-input";
 import { isNever } from "@zambil/core/is-never";
 import type { Note } from "@zambil/core/note";
 import { offerKey } from "./session/shown-notes.ts";

@@ -1,7 +1,7 @@
 import { appliesInPlace } from "@zambil/core/applies-in-place";
-import type { HookInput } from "../hook-input/parse-hook-input.ts";
+import type { HookInput } from "@zambil/claude-code/parse-hook-input";
 import { isExpired } from "@zambil/core/is-expired";
-import { nameOf } from "../hook-names/hook-names.ts";
+import { nameOf } from "@zambil/claude-code/hook-names";
 import type { Note } from "@zambil/core/note";
 import type { ProjectPlace } from "@zambil/core/project-place";
 

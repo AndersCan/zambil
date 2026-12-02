@@ -3,7 +3,7 @@ import { formatSessionFile, parseSessionFile } from "./parse-session-file.ts";
 import { left, right, wrap } from "@zambil/core/either";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { Either } from "@zambil/core/either";
-import type { HookSession } from "../hook-input/parse-hook-input.ts";
+import type { HookSession } from "@zambil/claude-code/parse-hook-input";
 import type { ShownNotes } from "./shown-notes.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 

@@ -1,5 +1,5 @@
 import { appliesInPlace, isScoped } from "@zambil/core/applies-in-place";
-import { claudeCodeWording } from "../context/claude-code-wording.ts";
+import { claudeCodeWording } from "@zambil/claude-code/claude-code-wording";
 import { left, right, wrap } from "@zambil/core/either";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";

@@ -2,7 +2,7 @@ import type { CheckResult } from "./check-result.ts";
 import { checkSearchFiles } from "@zambil/embed/check-search-files";
 import { countSearchTexts } from "../index/count-search-texts.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { unindexedLimit } from "@zambil/claude-code/find-similar-notes";
+import { unindexedLimit } from "../hook-engine/similar/find-similar-notes.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 import { zambilCommand } from "./zambil-command.ts";
 
