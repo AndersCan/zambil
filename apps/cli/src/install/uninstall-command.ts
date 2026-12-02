@@ -25,14 +25,14 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
   output.write(`${message}\n`);
   await removeSaveSkill(options);
   const advice =
-    saved.value === "changed" ? " Start a new Claude Code session to stop the hooks." : "";
+    saved.value === "changed" ? ` Start a new ${harness.name} session to stop the hooks.` : "";
   output.write(`zambil changed no note.${advice}\n`);
   return 0;
 }
 
-/** `zambil uninstall`: removes what `zambil install` added to Claude Code, and nothing else. */
+/** `zambil uninstall`: removes what `zambil install` added to the harness, and nothing else. */
 export const uninstallCommand: Command = {
-  summary: "Remove the zambil hooks from Claude Code.",
+  summary: `Remove the zambil hooks from ${harness.name}.`,
   usage: "Usage: zambil uninstall [--repo <path>]",
   details:
     "It removes every hook that runs `zambil hook` and keeps every other setting and hook. It also removes the zambil-save skill of an earlier version, unless someone edited it. It never changes a note.",

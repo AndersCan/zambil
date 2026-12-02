@@ -146,7 +146,7 @@ async function indexStep(repo: ConfigurationRepo, options: SetUpClaudeCodeOption
 }
 
 /**
- * Adds the hooks that the notes name to Claude Code, and removes the zambil-save skill of an earlier
+ * Adds the hooks that the notes name to the harness, and removes the zambil-save skill of an earlier
  * version. Online, it indexes the notes last. It never changes a note. A failed index is reported, not
  * an error.
  */

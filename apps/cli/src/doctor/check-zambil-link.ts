@@ -1,6 +1,7 @@
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { readFile, realpath } from "node:fs/promises";
 import type { CheckResult } from "./check-result.ts";
+import { harness } from "../harness.ts";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
 import { wrap } from "@zambil/core/either";
 /** The line that ends a launcher script of pnpm, with the file that it runs. */
@@ -22,7 +23,7 @@ export async function checkZambilLink(zambilPath: string | undefined): Promise<C
   if (zambilPath === undefined) {
     return {
       level: "fail",
-      text: "zambil is not on your PATH. Claude Code and the agent run zambil by name.",
+      text: `zambil is not on your PATH. ${harness.name} and the agent run zambil by name.`,
       details: [npmPathAdvice],
       fixes: [npmInstallCommand],
     };

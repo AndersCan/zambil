@@ -40,7 +40,7 @@ export interface SimilarNotesError {
   message: string;
 }
 
-/** What a prompt holds: text to match, a slash command for Claude Code, or no letter at all. */
+/** What a prompt holds: text to match, a slash command for the harness, or no letter at all. */
 export type PromptKind = "text" | "command" | "no-text";
 
 /**
@@ -55,7 +55,7 @@ const letter = /\p{L}/u;
 /** A first word such as `/compact` or `/review:pr`. A path such as `/work/app.ts` has a second `/`. */
 const slashCommand = /^\/[^\s/]+(?:\s|$)/u;
 
-/** A slash command is for Claude Code, not a question for the notes, and a prompt with no letter carries no topic. */
+/** A slash command is for the harness, not a question for the notes, and a prompt with no letter carries no topic. */
 export function readPrompt(prompt: string): PromptKind {
   const trimmed = prompt.trim();
   if (slashCommand.test(trimmed)) return "command";

@@ -84,7 +84,7 @@ function isSessionStart(input: HookInput): boolean {
   return isStart && input.source !== "compact";
 }
 
-/** The short warning that Claude Code shows to the user at the start of a session. */
+/** The short warning that the harness shows to the user at the start of a session. */
 function sessionWarning(problems: string[]): string {
   const text = problems.join(" ");
   return `zambil: ${text} Run zambil doctor to see the fix.`;
@@ -111,9 +111,9 @@ async function setupWarning(
 }
 
 /**
- * Claude Code reads exit code 2 as a blocking error, so every path exits with 0. A problem goes to
- * standard error, which Claude Code keeps out of the context. At the start of a session, a broken
- * setup also gets a short warning that Claude Code shows to the user.
+ * The harness reads exit code 2 as a blocking error, so every path exits with 0. A problem goes to
+ * standard error, which the harness keeps out of the context. At the start of a session, a broken
+ * setup also gets a short warning that the harness shows to the user.
  */
 async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
@@ -176,14 +176,14 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   return 0;
 }
 
-/** `zambil hook`: the command that a Claude Code hook runs. It reads the hook JSON on standard input. */
+/** `zambil hook`: the command that a harness hook runs. It reads the hook JSON on standard input. */
 export const hookCommand: Command = {
-  summary: "Add the matching notes to Claude Code's context. A Claude Code hook runs it.",
+  summary: `Add the matching notes to ${harness.name}'s context. A ${harness.name} hook runs it.`,
   usage: "Usage: zambil hook [--repo <path>] < hook-input.json",
   audience: "agent",
   options: [repoOptionHelp],
   details: [
-    "It reads the JSON that Claude Code sends to a hook on standard input, and prints the notes that apply.",
+    `It reads the JSON that ${harness.name} sends to a hook on standard input, and prints the notes that apply.`,
     "At `prompt` it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
     "It adds or offers each note once in a session or subagent, again when the note changes, and keeps the list in $XDG_CACHE_HOME/zambil/sessions/ or ~/.cache/zambil/sessions/. A note that the prompt names with z:<name> comes each time.",
     "After a rewind, a note that a prompt after the rewind point added stays out until a clear, a compact or a new session. Name it with z:<name> to get it back.",

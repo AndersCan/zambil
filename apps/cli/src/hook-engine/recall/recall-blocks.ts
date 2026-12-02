@@ -10,7 +10,7 @@ import { noteOffer } from "@zambil/core/note-tags";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 import type { Recall } from "./find-recalls.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
-/** The prompt as typed, the clock, and the wording for Claude Code. */
+/** The prompt as typed, the clock, and the wording for the harness. */
 export interface RecallBlocksOptions {
   prompt: string;
   now: Date;

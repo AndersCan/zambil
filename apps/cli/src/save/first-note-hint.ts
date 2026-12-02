@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
 
 /** The repo as zambil read it, and the `--repo` flag as the user typed it, if any. */
@@ -14,6 +15,6 @@ export function firstNoteHint(options: FirstNoteHintOptions): string {
     `The repo ${options.root} has no notes yet. A note is a Markdown file in that folder.`,
     "To create the first one, write the file in your editor, or run:",
     `  printf '%s\\n' ${text} | zambil save code-review --no-expires${repo}`,
-    "To add it with z:code-review in a Claude Code prompt, run zambil install once, then type z:code-review in that prompt.",
+    `To add it with z:code-review in a ${harness.name} prompt, run zambil install once, then type z:code-review in that prompt.`,
   ].join("\n");
 }

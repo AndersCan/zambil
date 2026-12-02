@@ -43,6 +43,6 @@ export async function installHint(
   return [
     `The note names ${names}, but the zambil hooks in ${path} do not run there yet for this note.`,
     `To connect it, the user runs: ${install}`,
-    "Then the note reaches the agent from the next Claude Code session on.",
+    `Then the note reaches the agent from the next ${harness.name} session on.`,
   ].join("\n");
 }

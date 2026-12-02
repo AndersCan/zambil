@@ -15,7 +15,7 @@ export interface ContextBlock {
 }
 
 /**
- * Claude Code saves a hook text over 10,000 characters to a file and shows only a preview, so zambil
+ * The harness saves a hook text over 10,000 characters to a file and shows only a preview, so zambil
  * stays below it. Full notes take up to `full`, and the list of the notes that did not fit up to `total`.
  */
 export interface ContextBudget {

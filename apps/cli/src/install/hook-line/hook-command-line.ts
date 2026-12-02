@@ -21,7 +21,7 @@ function pathPrefix(nodeFolders: string[]): string {
 
 /**
  * Prints a warning for the user when the `zambil` program is gone, for example after it was removed.
- * Claude Code shows a `systemMessage` in full, and exit code 0 keeps the session going.
+ * The harness shows a `systemMessage` in full, and exit code 0 keeps the session going.
  */
 function missingProgramGuard(zambil: string): string {
   const systemMessage = `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}`;
@@ -30,8 +30,8 @@ function missingProgramGuard(zambil: string): string {
 }
 
 /**
- * The shell command that each hook runs. Claude Code can start without `node` on its `PATH`, so the
- * node folders go first. If a version manager removes one, the `PATH` of Claude Code still applies.
+ * The shell command that each hook runs. the harness can start without `node` on its `PATH`, so the
+ * node folders go first. If a version manager removes one, the `PATH` of the harness still applies.
  * `NODE_COMPILE_CACHE` saves compile time. `--repo` comes after `hook`, because a flag before the
  * command is a usage error.
  */
