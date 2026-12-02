@@ -10,7 +10,7 @@ zambil uses multi-qa-MiniLM-L6-cos-v1, quantized to 8 bits (23 MB), from the `Xe
 
 zambil downloads the model the first time that `zambil index` or `zambil search` needs it. It does not use a model that is already on the machine. The files go to `$XDG_CACHE_HOME/zambil/models/`. If `XDG_CACHE_HOME` is not set, the folder is `~/.cache/zambil/models/`. A download is written to a temporary file first. zambil gives it its final name only after the size and the SHA-256 match the pins. So a file in the cache is always complete. If a download fails, the command stops with an error and keeps no file.
 
-The agent hook never downloads the model. If the model is not in the cache, the hook adds no similar notes and tells you on standard error to run `zambil index`.
+The agent hook never downloads the model. If the model is not in the cache, the hook offers no similar notes and tells you on standard error to run `zambil index`.
 
 ONNX Runtime also writes a small `Microsoft/DeveloperTools` folder in `$XDG_CACHE_HOME`, outside the `zambil` folder.
 

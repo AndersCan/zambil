@@ -69,11 +69,11 @@ A note reaches the agent in three ways:
 
 - You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.
 - The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [SessionStart]`, the note reaches the agent at the start of each session, like the starter note, and each subagent that it starts.
-- The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it.
+- The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. Claude Code asks you to allow it.
 
 After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. Apart from `SessionStart`, `SubagentStart` and `UserPromptSubmit`, zambil connects only the hooks that your notes name. Then start a new Claude Code session.
 
-`zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil show <name>` prints a note as the agent gets it. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
+`zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil load <name>` prints the content of a note. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
 ## Use an Obsidian vault that you have
 

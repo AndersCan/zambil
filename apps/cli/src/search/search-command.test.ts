@@ -50,21 +50,13 @@ describe("zambil search", () => {
       const context = JSON.stringify({
         hookSpecificOutput: {
           hookEventName: "UserPromptSubmit",
-          additionalContext: [
-            "zambil reads notes from the user's configuration repo. The description, a trigger, the name or an alias of each of these notes is similar to the prompt. The user did not name them, so use one only if it fits the task:",
-            "",
-            '<note name="for-loops" path="coding/for-loops.md">',
-            "Description: How to write for loops in TypeScript.",
-            "",
-            "Use for...of over arrays. Use entries() when you need the position.",
-            "</note>",
-          ].join("\n"),
+          additionalContext: `<zambil-offer name="for-loops" kind="note" reason="match" load="zambil load for-loops --repo ${proseRepo}">How to write for loops in TypeScript.</zambil-offer>`,
         },
       });
       expect({
         hookBeforeIndex: {
           code: hookBeforeIndex.code,
-          addsRecall: hookBeforeIndex.stdout.includes('<note name=\\"rebase\\"'),
+          addsRecall: hookBeforeIndex.stdout.includes('<zambil-note name=\\"rebase\\"'),
           stderr: hookBeforeIndex.stderr.replace(freshCache, "<cache>"),
         },
         indexed: indexed.stdout.startsWith(

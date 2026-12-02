@@ -7,38 +7,38 @@ interface BlockOptions {
 
 function block(name: string, options: BlockOptions) {
   const filler = "x".repeat(options.size);
-  return { key: name, text: `${name}:${filler}`, pointer: `Read ${name}.`, version: "v1" };
+  return {
+    key: name,
+    form: "content" as const,
+    text: `${name}:${filler}`,
+    pointer: `Read ${name}.`,
+    version: "v1",
+  };
 }
 
 const findMore = "Run zambil list.";
 
 describe("fitContext", () => {
   test("adds each note once, in order, and puts a pointer in place of each note that does not fit", () => {
-    const sections = [
-      { heading: "Named:", blocks: [block("a", { size: 10 }), block("b", { size: 500 })] },
-      {
-        heading: "Hook:",
-        blocks: [block("a", { size: 10 }), block("c", { size: 10 }), block("d", { size: 10 })],
-      },
+    const blocks = [
+      block("a", { size: 10 }),
+      block("b", { size: 500 }),
+      block("a", { size: 10 }),
+      block("c", { size: 10 }),
+      block("d", { size: 10 }),
     ];
-    const fitted = fitContext(sections, { budget: { full: 50, total: 435 }, findMore });
+    const fitted = fitContext(blocks, { budget: { full: 30, total: 349 }, findMore });
     const shown = fitted.shown.map((shownBlock) => shownBlock.key);
     expect({ lines: fitted.text.split("\n"), shown }).toEqual({
       shown: ["a", "c"],
-      lines: [
-        "Named:",
-        "",
-        "a:xxxxxxxxxx",
-        "",
-        "Hook:",
-        "",
-        "c:xxxxxxxxxx",
-        "",
-        "These notes match too, but zambil left them out to keep the context short:",
-        "- Read b.",
-        "- 1 more notes are not listed. Run zambil list.",
-      ],
+      lines: ["a:xxxxxxxxxx", "", "c:xxxxxxxxxx", "", "Read b.", "Read d."],
     });
+    const tight = fitContext(blocks, { budget: { full: 30, total: 336 }, findMore });
+    const none = fitContext(blocks, { budget: { full: 5, total: 300 }, findMore });
+    expect([tight.text.split("\n").slice(4), none.text]).toEqual([
+      ["Read b.", "<zambil-more>1 more note is not listed. Run zambil list.</zambil-more>"],
+      "<zambil-more>4 more notes are not listed. Run zambil list.</zambil-more>",
+    ]);
   });
 
   test("stays under the 10,000 characters that Claude Code shows in full, and is empty for no notes", () => {
@@ -46,11 +46,11 @@ describe("fitContext", () => {
     for (let index = 0; index < 200; index += 1) {
       blocks.push(block(`note-${index}`, { size: 1500 }));
     }
-    const { text } = fitContext([{ heading: "Hook:", blocks }], {
+    const { text } = fitContext(blocks, {
       budget: defaultBudget,
       findMore,
     });
-    const empty = fitContext([{ heading: "Hook:", blocks: [] }], {
+    const empty = fitContext([], {
       budget: defaultBudget,
       findMore,
     });
