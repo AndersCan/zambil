@@ -1,12 +1,12 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
+import { dirname, join } from "node:path";
 import type { CliConfig } from "../config.ts";
 import type { Command } from "../command.ts";
 import { existsSync } from "node:fs";
 import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
 import { installCommand } from "./install-command.ts";
 import { saveSkillText } from "@zambil/claude-code/save-skill";
-import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -139,7 +139,7 @@ describe("zambil install and zambil uninstall", () => {
         code: 0,
         stdout: [
           "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart, PreToolUse (Bash)) in ${settings}.`,
+          `Installed the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
           "Skipped Notification, because zambil never answers there.",
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
@@ -158,13 +158,14 @@ describe("zambil install and zambil uninstall", () => {
         hooks: {
           PreToolUse: [userSettings.hooks.PreToolUse[0], { matcher: "Bash", hooks: [handler] }],
           SessionStart: [{ hooks: [handler] }],
+          UserPromptSubmit: [{ hooks: [handler] }],
         },
       },
       hasSkillFolder: false,
       second: {
         code: 0,
         stdout: expect.stringContaining(
-          `In ${settings}, the zambil hooks (SessionStart, PreToolUse (Bash)) are up to date.`,
+          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) are up to date.`,
         ),
         stderr: expect.stringContaining("Checked 2 notes: 0 errors and 1 warning."),
       },
@@ -240,7 +241,7 @@ describe("zambil install and zambil uninstall", () => {
         "Run zambil check after a fix to see the problems that are left.",
         "",
       ],
-      hooks: ["PreToolUse"],
+      hooks: ["PreToolUse", "UserPromptSubmit"],
     });
   });
 
@@ -259,31 +260,33 @@ describe("zambil install and zambil uninstall", () => {
       one: Object.keys(one),
       foreign: one.PreToolUse,
       dropped: dropped.stdout.split("\n"),
-      none: JSON.parse(none),
+      none: Object.keys(JSON.parse(none).hooks),
       again: again.stdout.split("\n").slice(1),
       isSame: (await readFile(settings, "utf8")) === none,
     }).toEqual({
-      one: ["PreToolUse", "SessionStart"],
+      one: ["PreToolUse", "SessionStart", "UserPromptSubmit"],
       foreign: userSettings.hooks.PreToolUse,
       dropped: [
         "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-        `Removed the zambil hooks from ${settings}, because no note names a hook that can add context.`,
+        `Installed the zambil hooks (UserPromptSubmit) in ${settings}.`,
+        `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Run zambil install again after a note names a hook.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
         "",
       ],
-      none: userSettings,
+      none: ["PreToolUse", "UserPromptSubmit"],
       again: [
-        `No note names a hook that can add context, so zambil added no hook to ${settings}.`,
+        `In ${settings}, the zambil hooks (UserPromptSubmit) are up to date.`,
+        `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Run zambil install again after a note names a hook.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
         "",
       ],
       isSame: true,
     });
   });
 
-  test("install writes no settings file when no note names a hook and there is none", async () => {
+  test("install connects only the prompt hook when no note names a hook, and no skill", async () => {
     const machine = await testMachine();
     await rm(machine.settings);
     const repo = await writeTestRepo({ "a.md": "A.\n" });
@@ -291,10 +294,13 @@ describe("zambil install and zambil uninstall", () => {
       config: machine.config,
       args: ["--repo", repo, "--offline"],
     });
-    expect({ code: result.code, hasSettings: existsSync(machine.settings) }).toEqual({
-      code: 0,
-      hasSettings: false,
-    });
+    const hooks = JSON.parse(await readFile(machine.settings, "utf8")).hooks;
+    expect({
+      code: result.code,
+      hooks: Object.keys(hooks),
+      handlers: hooks.UserPromptSubmit.flatMap((entry: { hooks: unknown[] }) => entry.hooks).length,
+      hasSkill: existsSync(machine.skill),
+    }).toEqual({ code: 0, hooks: ["UserPromptSubmit"], handlers: 1, hasSkill: false });
   });
 
   test("install and uninstall remove the zambil-save skill that zambil wrote, for any notes folder", async () => {

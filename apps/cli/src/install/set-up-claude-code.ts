@@ -1,7 +1,7 @@
 import { downloadText, refreshHookList } from "@zambil/claude-code/refresh-hook-list";
 import { left, right, wrap } from "@zambil/core/either";
-import { readOptionalText } from "./text-file.ts";
 import { rm, rmdir } from "node:fs/promises";
+import { readOptionalText } from "./text-file.ts";
 import { dirname } from "node:path";
 import { saveSkillPath, settingsPath } from "./claude-paths.ts";
 import { changeSettings } from "./settings-file.ts";
@@ -159,23 +159,15 @@ async function installHandlers(
     change: (settings) => installHooks(settings, { command, hookNames, matchers }),
   });
   if (!saved.ok) return left(`zambil changed nothing in ${path}: ${saved.error}`);
-  if (hookNames.length === 0) {
-    const noHooksMessage = describeSave(saved.value, {
-      changed: `Removed the zambil hooks from ${path}, because no note names a hook that can add context.`,
-      unchanged: `No note names a hook that can add context, so zambil added no hook to ${path}.`,
-    });
-    output.write(`${noHooksMessage}\n`);
-  } else {
-    const described = hookNames.map((hook) => describeHook(hook, { matchers }));
-    const hookText = described.join(", ");
-    const hooks = `the zambil hooks (${hookText})`;
-    const hooksMessage = describeSave(saved.value, {
-      changed: `Installed ${hooks} in ${path}.`,
-      unchanged: `In ${path}, ${hooks} are up to date.`,
-    });
-    output.write(`${hooksMessage}\n`);
-    output.write(`The hooks read the configuration repo ${repo.root}.\n`);
-  }
+  const described = hookNames.map((hook) => describeHook(hook, { matchers }));
+  const hookText = described.join(", ");
+  const hooks = `the zambil hooks (${hookText})`;
+  const hooksMessage = describeSave(saved.value, {
+    changed: `Installed ${hooks} in ${path}.`,
+    unchanged: `In ${path}, ${hooks} are up to date.`,
+  });
+  output.write(`${hooksMessage}\n`);
+  output.write(`The hooks read the configuration repo ${repo.root}.\n`);
   const skipped = skippedHooks(repo.notes, { hookNames });
   if (skipped.length > 0) {
     const names = skipped.join(", ");

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:f
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
 import { installCommand } from "../install/install-command.ts";
+import { uninstallCommand } from "../install/uninstall-command.ts";
 import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
 import { join } from "node:path";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
@@ -177,19 +178,20 @@ describe("zambil doctor", () => {
         `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
         "      zambil hook runs at PreToolUse for Bash, but zambil install now writes it for Bash, Edit, Write.",
       ],
-      fixed: `ok    hooks for SessionStart, PreToolUse are wired in ${setup.settings}.`,
+      fixed: `ok    hooks for SessionStart, UserPromptSubmit, PreToolUse are wired in ${setup.settings}.`,
     });
   });
 
-  test("needs no hook when no note names one, fails once a note does, and says ok after install", async () => {
+  test("needs only the prompt hook when no note names one, fails once a note does, and says ok after install", async () => {
     const setup = await installedSetup();
     const args = ["--repo", setup.repo, "--offline"];
-    const install = () =>
-      installCommand.run({ args, config: setup.config, input, output: silent, now });
-    const hooksResult = async (config = setup.config) => {
+    function install() {
+      return installCommand.run({ args, config: setup.config, input, output: silent, now });
+    }
+    async function hooksResult(config = setup.config) {
       const results = await runChecks(config, { repoFlag: undefined, nodeVersion: "24.1.0" });
       return results[5];
-    };
+    }
     await writeFile(join(setup.repo, "welcome.md"), "Hello.\n");
     const stale = await hooksResult();
     await install();
@@ -202,6 +204,8 @@ describe("zambil doctor", () => {
     await install();
     const wired = await hooksResult();
     const unlinked = await hooksResult({ ...setup.config, searchPath: [] });
+    await uninstallCommand.run({ args: [], config: setup.config, input, output: silent, now });
+    const uninstalled = await hooksResult();
     const mismatch = `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`;
     expect({ stale, none, unknown, missing, wired, unlinked }).toEqual({
       stale: {
@@ -212,11 +216,13 @@ describe("zambil doctor", () => {
       },
       none: {
         level: "ok",
-        text: `No note names a hook that can add context, and ${setup.settings} has no zambil hook.`,
+        text: `hooks for UserPromptSubmit are wired in ${setup.settings}.`,
       },
       unknown: {
-        level: "skip",
-        text: `${setup.settings} has no zambil hook. zambil cannot tell if your notes need one without the notes folder.`,
+        level: "fail",
+        text: mismatch,
+        details: [`The hooks read the notes folder ${setup.repo}, which does not exist.`],
+        fixes: ["zambil install"],
       },
       missing: {
         level: "fail",
@@ -224,11 +230,23 @@ describe("zambil doctor", () => {
         details: ["SessionStart has no zambil hook, but the note welcome.md names it."],
         fixes: ["zambil install"],
       },
-      wired: { level: "ok", text: `hooks for SessionStart are wired in ${setup.settings}.` },
+      wired: {
+        level: "ok",
+        text: `hooks for UserPromptSubmit, SessionStart are wired in ${setup.settings}.`,
+      },
       unlinked: {
         level: "skip",
-        text: `The zambil hooks in ${setup.settings} run at SessionStart. zambil cannot compare them with what install writes until the problems above are fixed.`,
+        text: `The zambil hooks in ${setup.settings} run at UserPromptSubmit, SessionStart. zambil cannot compare them with what install writes until the problems above are fixed.`,
       },
+    });
+    expect(uninstalled).toEqual({
+      level: "fail",
+      text: mismatch,
+      details: [
+        "SessionStart has no zambil hook, but the note welcome.md names it.",
+        "UserPromptSubmit has no zambil hook, but zambil install adds it.",
+      ],
+      fixes: ["zambil install"],
     });
   });
 

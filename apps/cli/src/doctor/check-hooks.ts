@@ -40,8 +40,10 @@ function eventProblems(events: string[], options: EventProblemsOptions): string[
   const problems: string[] = [];
   for (const hook of expected) {
     if (events.includes(hook)) continue;
-    const paths = repo.notes.filter((note) => note.hooks.includes(hook)).map((note) => note.path);
-    problems.push(`${hook} has no zambil hook, but the note ${paths[0]} names it.`);
+    const naming = repo.notes.find((note) => note.hooks.includes(hook));
+    const reason =
+      naming === undefined ? "zambil install adds it" : `the note ${naming.path} names it`;
+    problems.push(`${hook} has no zambil hook, but ${reason}.`);
   }
   for (const hook of events) {
     if (expected.includes(hook)) continue;
@@ -127,10 +129,6 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
       details: [...problems],
       fixes: [install],
     };
-  }
-  if (repo !== undefined && events.length === 0) {
-    const text = `No note names a hook that can add context, and ${path} has no zambil hook.`;
-    return { level: "ok", text };
   }
   if (events.length === 0) {
     const text = `${path} has no zambil hook. zambil cannot tell if your notes need one without the notes folder.`;

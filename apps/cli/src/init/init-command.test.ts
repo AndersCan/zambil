@@ -95,7 +95,7 @@ describe("zambil init", () => {
           `Wrote the starter note zambil-welcome.md in ${notes}.`,
           `Saved the configuration repo ${notes} in ${machine.userConfig}.`,
           "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart) in ${machine.settings}.`,
+          `Installed the zambil hooks (SessionStart, UserPromptSubmit) in ${machine.settings}.`,
           `The hooks read the configuration repo ${notes}.`,
           "Checked 1 note: no problems.",
           "",
@@ -113,7 +113,7 @@ describe("zambil init", () => {
       files: ["zambil-welcome.md"],
       note: starterNoteText,
       userConfig: { repo: notes },
-      hooks: ["SessionStart"],
+      hooks: ["SessionStart", "UserPromptSubmit"],
       second: {
         code: 0,
         stdout: expect.arrayContaining([
