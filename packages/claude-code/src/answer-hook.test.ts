@@ -302,6 +302,12 @@ describe("answerHook", () => {
     });
   });
 
+  test("gives an empty output for a prompt that matches and names no note", async () => {
+    const { repo } = await loadFiles({ "a.md": "---\ndescription: A.\n---\nOne.\n" });
+    const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "What is the capital?" }));
+    expect(answerHook(repo, { input, now })).toEqual({ output: "", shown: {} });
+  });
+
   test("offers a note once in each version, and then still adds it for a z:<name>", async () => {
     const { repo } = await loadFiles(notes);
     const asked = inputOf(hookPayload("UserPromptSubmit", { prompt: "rebase it" }));
