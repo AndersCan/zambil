@@ -383,4 +383,15 @@ describe("saveCommand and zambil install", () => {
       inOtherRepo: { code: 0, stdout: "Created shell.md.\n", stderr: "" },
     });
   });
+
+  test("gives no install hint for a note that names an old Claude Code hook name", async () => {
+    const config = await testMachine();
+    const claude = config.claudeConfigFolder ?? "";
+    const root = await writeTestRepo({});
+    await mkdir(claude, { recursive: true });
+    await writeFile(join(claude, "settings.json"), "{}");
+    const oldNote = "---\ndescription: Greet.\nhooks: [SessionStart]\n---\nHello.\n";
+    const saved = await run(["greet", "--repo", root, "--no-expires"], { input: oldNote, config });
+    expect(saved).toEqual({ code: 0, stdout: "Created greet.md.\n", stderr: "" });
+  });
 });

@@ -141,7 +141,6 @@ describe("zambil install and zambil uninstall", () => {
           "Skipped the model, because of --offline. Run this command again when you are online.",
           `Installed the zambil hooks (SessionStart, UserPromptSubmit, SubagentStart) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
-          "Skipped Notification, because zambil never answers there.",
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
           "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
           "",
@@ -373,6 +372,29 @@ describe("zambil install and zambil uninstall", () => {
       locked: expect.stringContaining(`zambil cannot remove ${skill}: `),
       saysRemoved: false,
       isThere: true,
+    });
+  });
+});
+
+describe("zambil install with an old hook name", () => {
+  test("does not say that zambil never answers at a hook that it installs", async () => {
+    const machine = await testMachine();
+    await writeFile(
+      join(machine.repo, "old.md"),
+      "---\ndescription: Old.\nhooks: [SessionStart]\n---\nOld.\n",
+    );
+    const result = await run(installCommand, {
+      config: machine.config,
+      args: ["--repo", machine.repo, "--offline"],
+    });
+    const lines = result.stdout.split("\n");
+    const installed = lines.filter((line) => line.startsWith("Installed the zambil hooks"));
+    const neverAnswered = lines.filter(
+      (line) => line.includes("never answers") && line.includes("SessionStart"),
+    );
+    expect({ installed: installed.length, neverAnswered }).toEqual({
+      installed: 1,
+      neverAnswered: [],
     });
   });
 });

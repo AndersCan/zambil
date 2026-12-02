@@ -8,12 +8,10 @@ import type { CommandRunOptions } from "../command.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { countSearchTexts } from "../index/count-search-texts.ts";
 import type { Either } from "@zambil/core/either";
-import { eventOf } from "@zambil/claude-code/hook-names";
 import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
 import { installHookCommand } from "./install-hook-command.ts";
 import { installHooks } from "@zambil/claude-code/settings-hooks";
 import { isNever } from "@zambil/core/is-never";
-import type { Note } from "@zambil/core/note";
 import type { SaveResult } from "./settings-file.ts";
 import { isWrittenSaveSkill } from "@zambil/claude-code/save-skill";
 
@@ -91,17 +89,6 @@ function describeSave(result: SaveResult, options: DescribeSaveOptions): string 
   return result === "changed" ? options.changed : options.unchanged;
 }
 
-/** The hook names in the notes that zambil does not know, so install leaves them out. */
-function skippedHooks(notes: Note[]): string[] {
-  const skipped = new Set<string>();
-  for (const note of notes) {
-    for (const hook of note.hooks) {
-      if (eventOf(hook) === undefined) skipped.add(hook);
-    }
-  }
-  return [...skipped];
-}
-
 interface InstallHandlersOptions {
   zambilPath: string;
   run: CommandRunOptions;
@@ -128,11 +115,6 @@ async function installHandlers(
   });
   output.write(`${hooksMessage}\n`);
   output.write(`The hooks read the configuration repo ${repo.root}.\n`);
-  const skipped = skippedHooks(repo.notes);
-  if (skipped.length > 0) {
-    const names = skipped.join(", ");
-    output.write(`Skipped ${names}, because zambil never answers there.\n`);
-  }
   return right(undefined);
 }
 

@@ -60,4 +60,26 @@ describe("checkCommand", () => {
       ].join("\n"),
     });
   });
+
+  test("reports a hook name that is an Object.prototype key", async () => {
+    const root = await writeTestRepo({ "proto.md": "---\nhooks: [toString]\n---\n" });
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const code = await checkCommand.run({
+      args: ["--repo", root],
+      config: { environment: { home: "/home/ada", workingFolder: "/" } },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 1,
+      printed: expect.stringContaining(
+        'proto.md: error: `hooks` names "toString", but zambil has no such hook.',
+      ),
+    });
+  });
 });

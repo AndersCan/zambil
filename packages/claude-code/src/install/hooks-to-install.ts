@@ -1,4 +1,4 @@
-import { eventOf, hookEvents } from "../hook-names/hook-names.ts";
+import { hookEvents } from "../hook-names/hook-names.ts";
 import type { Note } from "@zambil/core/note";
 
 /**
@@ -12,9 +12,8 @@ export function hooksToInstall(notes: Note[]): string[] {
     for (const hook of note.hooks) named.add(hook);
   }
   const events: string[] = [];
-  for (const name of Object.keys(hookEvents)) {
-    const event = eventOf(name);
-    if (named.has(name) && event !== undefined) events.push(event);
+  for (const [name, event] of Object.entries(hookEvents)) {
+    if (named.has(name)) events.push(event);
   }
   return events;
 }

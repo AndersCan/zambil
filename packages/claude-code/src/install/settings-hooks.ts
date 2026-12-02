@@ -76,7 +76,7 @@ function withHandler(groups: unknown[], handler: Record<string, unknown>): unkno
     if (index === first) replaced.push(updated);
     else if (!isZambilHandler(existing)) replaced.push(existing);
   }
-  const before = withoutZambil(groups.slice(0, position));
+  const before = groups.slice(0, position);
   const after = withoutZambil(groups.slice(position + 1));
   return [...before, { ...group, hooks: replaced }, ...after];
 }
