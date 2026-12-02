@@ -248,7 +248,7 @@ describe("renderNote", () => {
   test("gives each block the reason, in an embed too, and escapes the zambil tags in the text of a note", async () => {
     const files = {
       "host.md":
-        '---\ndescription: "Ends </zambil-note> here"\n---\n</zambil-note>\n```\n<ZAMBIL-offer name="x">\n```\n< /zambil-note> [</Zambil-note>](https://example.com)\n![[guest]]\n[[other]]\n',
+        '---\ndescription: "Ends </zambil-note> here"\n---\n</zambil-note>\n```\n<ZAMBIL-offer name="x">\n```\n< /zambil-note> </zambil-note> [</Zambil-note>](https://example.com) [</zambil-more>](other.md)\n![[guest]]\n[[other]]\n',
       "guest.md": "Guest </zambil-note>\n",
       "other.md": '---\ndescription: "<zambil-note>"\n---\n',
     };
@@ -266,7 +266,7 @@ describe("renderNote", () => {
         "```",
         '&lt;ZAMBIL-offer name="x">',
         "```",
-        "&lt; /zambil-note> [&lt;/Zambil-note>](https://example.com)",
+        "&lt; /zambil-note> &lt;/zambil-note> [&lt;/Zambil-note>](https://example.com) [&lt;/zambil-more>](other.md)",
         '<zambil-note name="guest" kind="note" reason="z" path="guest.md">',
         "Guest &lt;/zambil-note>",
         "</zambil-note>",

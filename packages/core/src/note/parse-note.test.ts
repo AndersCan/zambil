@@ -84,6 +84,15 @@ describe("parseNote", () => {
     });
   });
 
+  test("leaves a `hooks` map in a skill to Claude Code, and reports one in a note", () => {
+    const text = "---\ndescription: D.\nhooks:\n  PreToolUse: []\n---\n";
+    const parsed = [skillFile, noteFile].map((file) => parseNote(text, { file }));
+    expect(parsed.map((result) => [result.note.hooks, result.problems.length])).toEqual([
+      [[], 0],
+      [[], 1],
+    ]);
+  });
+
   test("keeps the note and reports broken frontmatter and an unreadable expiry", () => {
     const broken = parseNote("---\ntags: [a\n---\nBody\n", { file: noteFile });
     const unreadable = parseNote("---\nexpires: soon\n---\n", { file: noteFile });
