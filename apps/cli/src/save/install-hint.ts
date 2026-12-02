@@ -1,9 +1,8 @@
-import { listZambilHooks, listZambilMatchers } from "@zambil/claude-code/settings-hooks";
+import { listZambilHooks } from "@zambil/claude-code/settings-hooks";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { eventOf } from "@zambil/claude-code/hook-names";
 import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
-import { matcherCovers } from "@zambil/claude-code/tool-matchers";
 import type { Note } from "@zambil/core/note";
 import { parseHookCommand } from "../doctor/parse-hook-command.ts";
 import { readSettings } from "../install/settings-file.ts";
@@ -27,8 +26,7 @@ export async function installHint(
   options: InstallHintOptions,
 ): Promise<string | undefined> {
   const { repo, config } = options;
-  const { list } = loadHookList(config.environment);
-  const expected = hooksToInstall(repo.notes, { hookList: list });
+  const expected = hooksToInstall(repo.notes);
   const path = settingsPath(config);
   const settings = await readSettings(path);
   const installed = settings.ok ? listZambilHooks(settings.value) : settings;
@@ -36,15 +34,11 @@ export async function installHint(
   const commands = Object.values(installed.value).flat();
   const readsRepo = commands.some((command) => parseHookCommand(command).repoRoot === repo.root);
   if (commands.length > 0 && !readsRepo) return undefined;
-  const listed = settings.ok ? listZambilMatchers(settings.value) : settings;
-  const matchers = listed.ok ? listed.value : {};
-  const needed = note.tools.length === 0 ? undefined : note.tools.join("|");
   const missing: string[] = [];
   for (const hook of note.hooks) {
-    const isInstalled = Object.hasOwn(installed.value, hook);
-    const isNarrow = isInstalled && !matcherCovers(matchers[hook], { needed });
-    const isMissing = expected.includes(hook) && (!isInstalled || isNarrow);
-    if (isMissing) missing.push(hook);
+    const event = eventOf(hook);
+    if (event === undefined) continue;
+    if (expected.includes(event) && !Object.hasOwn(installed.value, event)) missing.push(hook);
   }
   if (missing.length === 0) return undefined;
   const names = missing.join(", ");

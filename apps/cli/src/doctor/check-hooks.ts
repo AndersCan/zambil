@@ -1,10 +1,9 @@
-import { isMatchedHook, sameTools, toolMatchers } from "@zambil/claude-code/tool-matchers";
-import { listZambilHooks, listZambilMatchers } from "@zambil/claude-code/settings-hooks";
+import { nameOf } from "@zambil/claude-code/hook-names";
+import { listZambilHooks } from "@zambil/claude-code/settings-hooks";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { existsSync } from "node:fs";
-import type { HookList } from "@zambil/claude-code/hook-list";
 import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
 import { installHookCommand } from "../install/install-hook-command.ts";
 import { isAbsolute } from "node:path";
@@ -13,52 +12,34 @@ import { readSettings } from "../install/settings-file.ts";
 import { settingsPath } from "../install/claude-paths.ts";
 import { zambilCommand } from "./zambil-command.ts";
 
-/** What the hooks must match: the repo, `zambil` on the `PATH` and the hook list, when they are known. */
+/** What the hooks must match: the repo and `zambil` on the `PATH`, when they are known. */
 export interface CheckHooksOptions {
   config: CliConfig;
   repo: ConfigurationRepo | undefined;
   zambilPath: string | undefined;
-  hookList: HookList;
   repoFlag: string | undefined;
 }
 
 interface EventProblemsOptions {
   repo: ConfigurationRepo;
-  hookList: HookList;
-  matchers: Record<string, string | undefined>;
-}
-
-/** The tools of a matcher, for a message. */
-function describeTools(matcher: string | undefined): string {
-  return matcher === undefined ? "every tool" : matcher.split("|").join(", ");
 }
 
 /** The hooks that install would add or remove now, for example after a note names a new hook. */
 function eventProblems(events: string[], options: EventProblemsOptions): string[] {
-  const { repo, hookList } = options;
-  const expected = hooksToInstall(repo.notes, { hookList });
+  const { repo } = options;
+  const expected = hooksToInstall(repo.notes);
   const problems: string[] = [];
   for (const hook of expected) {
     if (events.includes(hook)) continue;
-    const naming = repo.notes.find((note) => note.hooks.includes(hook));
+    const name = nameOf(hook) ?? hook;
+    const naming = repo.notes.find((note) => note.hooks.includes(name));
     const reason =
       naming === undefined ? "zambil install adds it" : `the note ${naming.path} names it`;
-    problems.push(`${hook} has no zambil hook, but ${reason}.`);
+    problems.push(`${name} has no zambil hook, but ${reason}.`);
   }
   for (const hook of events) {
     if (expected.includes(hook)) continue;
     problems.push(`zambil hook runs at ${hook}, but zambil install no longer adds it there.`);
-  }
-  const needed = toolMatchers(repo.notes, { hookNames: expected });
-  for (const hook of events) {
-    const isSame = sameTools(options.matchers[hook], { other: needed[hook] });
-    const isStale = isMatchedHook(hook) && expected.includes(hook) && !isSame;
-    if (!isStale) continue;
-    const now = describeTools(options.matchers[hook]);
-    const tools = describeTools(needed[hook]);
-    problems.push(
-      `zambil hook runs at ${hook} for ${now}, but zambil install now writes it for ${tools}.`,
-    );
   }
   return problems;
 }
@@ -100,7 +81,7 @@ function expectedCommand(options: CheckHooksOptions): Promise<string | undefined
 
 /** Whether the zambil hooks in the Claude Code settings point at paths that exist and match what install writes now. */
 export async function checkHooks(options: CheckHooksOptions): Promise<CheckResult> {
-  const { config, repo, hookList } = options;
+  const { config, repo } = options;
   const path = settingsPath(config);
   const install = zambilCommand("install", options);
   const settings = await readSettings(path);
@@ -117,11 +98,7 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
     return { level: "fail", text, fixes: [install] };
   }
   const expected = await expectedCommand(options);
-  const listed = settings.ok ? listZambilMatchers(settings.value) : settings;
-  const matchers = listed.ok ? listed.value : {};
-  const problems = new Set(
-    repo === undefined ? [] : eventProblems(events, { repo, hookList, matchers }),
-  );
+  const problems = new Set(repo === undefined ? [] : eventProblems(events, { repo }));
   for (const command of new Set(Object.values(hooks.value).flat())) {
     for (const problem of commandProblems(command, { repo, expected })) problems.add(problem);
   }

@@ -32,7 +32,7 @@ async function installedSetup(): Promise<Setup> {
   const link = join(bin, "zambil");
   await symlink(mainPath(), link);
   const claude = join(home, ".claude");
-  const repo = await writeTestRepo({ "welcome.md": "---\nhooks: SessionStart\n---\nHello.\n" });
+  const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
   const config = { environment, claudeConfigFolder: claude, searchPath: [bin] };
   const args = ["--repo", repo, "--offline"];
@@ -54,11 +54,6 @@ async function doctor(config: CliConfig) {
   };
   const code = await doctorCommand.run({ args: [], config, input, output, now });
   return { code, ...printed };
-}
-
-function hookLines(stdout: string): string[] {
-  const lines = stdout.split("\n");
-  return lines.filter((line) => line.includes("hook") && !line.includes("on your PATH"));
 }
 
 /** The lines about similar notes, and the lines under a failed check. */
@@ -129,8 +124,7 @@ describe("zambil doctor", () => {
 
   test("reports a note that names a new hook and a missing model, and exits with 1", async () => {
     const setup = await installedSetup();
-    const note =
-      "---\ndescription: Quote the paths in a shell command.\nhooks: PreToolUse\n---\nQuote.\n";
+    const note = "---\ndescription: Shell.\nhooks: subagent-start\n---\nQuote.\n";
     await writeFile(join(setup.repo, "shell.md"), note);
     const { code, stdout } = await doctor(setup.config);
     const lines = stdout.split("\n").filter((line) => !line.startsWith("ok "));
@@ -141,7 +135,7 @@ describe("zambil doctor", () => {
         "zambil doctor checks your setup. It changes nothing.",
         "",
         `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
-        "      PreToolUse has no zambil hook, but the note shell.md names it.",
+        "      subagent-start has no zambil hook, but the note shell.md names it.",
         "      Fix: zambil install",
         expect.stringMatching(
           `^fail  The model for similar notes is not in ${modelFolder}/\\w+, so the hook adds no similar notes\\.$`,
@@ -151,34 +145,6 @@ describe("zambil doctor", () => {
         "2 problems to fix. Fix them from the top down, because a later problem can come from an earlier one. Then run zambil doctor again.",
         "",
       ],
-    });
-  });
-
-  test("reports a matcher that is too wide or too narrow after a note changed, and says ok after install runs again", async () => {
-    const setup = await installedSetup();
-    const args = ["--repo", setup.repo, "--offline"];
-    await writeFile(join(setup.repo, "shell.md"), "---\nhooks: PreToolUse\n---\nQuote.\n");
-    await installCommand.run({ args, config: setup.config, input, output: silent, now });
-    const shell = "---\nhooks: PreToolUse\ntools: Bash\n---\nQuote.\n";
-    await writeFile(join(setup.repo, "shell.md"), shell);
-    const wide = await doctor(setup.config);
-    await installCommand.run({ args, config: setup.config, input, output: silent, now });
-    const style = "---\nhooks: PreToolUse\ntools: [Edit, Write]\n---\nStyle.\n";
-    await writeFile(join(setup.repo, "style.md"), style);
-    const stale = await doctor(setup.config);
-    await installCommand.run({ args, config: setup.config, input, output: silent, now });
-    const fixed = await doctor(setup.config);
-    expect({
-      wide: hookLines(wide.stdout)[1],
-      stale: hookLines(stale.stdout).slice(0, 2),
-      fixed: hookLines(fixed.stdout)[0],
-    }).toEqual({
-      wide: "      zambil hook runs at PreToolUse for every tool, but zambil install now writes it for Bash.",
-      stale: [
-        `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
-        "      zambil hook runs at PreToolUse for Bash, but zambil install now writes it for Bash, Edit, Write.",
-      ],
-      fixed: `ok    hooks for SessionStart, UserPromptSubmit, PreToolUse are wired in ${setup.settings}.`,
     });
   });
 
@@ -199,7 +165,7 @@ describe("zambil doctor", () => {
     await rename(setup.repo, `${setup.repo}-moved`);
     const unknown = await hooksResult();
     await rename(`${setup.repo}-moved`, setup.repo);
-    await writeFile(join(setup.repo, "welcome.md"), "---\nhooks: SessionStart\n---\nHello.\n");
+    await writeFile(join(setup.repo, "welcome.md"), "---\nhooks: session-start\n---\nHello.\n");
     const missing = await hooksResult();
     await install();
     const wired = await hooksResult();
@@ -227,7 +193,7 @@ describe("zambil doctor", () => {
       missing: {
         level: "fail",
         text: mismatch,
-        details: ["SessionStart has no zambil hook, but the note welcome.md names it."],
+        details: ["session-start has no zambil hook, but the note welcome.md names it."],
         fixes: ["zambil install"],
       },
       wired: {

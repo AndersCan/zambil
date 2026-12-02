@@ -1,7 +1,6 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { findOnPath } from "./find-on-path.ts";
 import { linkHint } from "./link-hint.ts";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
 import { rememberRepo } from "../user-config/remember-repo.ts";
@@ -38,10 +37,9 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
   }
   const remembered =
     flag === undefined ? "unchanged" : await rememberRepo(repo.value.root, { config, output });
-  const { list } = loadHookList(config.environment);
-  const level = reportProblems(repo.value, { hookList: list, output });
+  const level = reportProblems(repo.value, { output });
   output.write(
-    "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.\n",
+    "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.\n",
   );
   const hasFailed = level === "errors" || remembered === "failed";
   return hasFailed ? 1 : 0;
@@ -52,18 +50,18 @@ export const installCommand: Command = {
   summary: "Install the hooks that your notes name in Claude Code.",
   usage: "Usage: zambil install [--repo <path>] [--offline]",
   details: [
-    "It adds `zambil hook` at each hook that a note names and that can add context, removes it from every other hook, and keeps every other setting and hook. It always adds `UserPromptSubmit`, which is silent when no note matches the prompt. At PreToolUse, PostToolUse and PostToolUseFailure, when each note there names its tools, the hook runs only for those tools.",
-    "It reads the hook list from the Claude Code docs and indexes the notes, which downloads the model the first time.",
+    "It adds `zambil hook` at `SessionStart` (`session-start`), `UserPromptSubmit` (`prompt`) and `SubagentStart` (`subagent-start`), and removes it from every other hook. It always adds `UserPromptSubmit`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
+    "It indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
     "It also removes the zambil-save skill of an earlier version, unless someone edited it.",
-    "It never changes a note. Run it again after a note names a new hook or changes its tools. `zambil uninstall` removes it.",
+    "It never changes a note. Run it again after a note names a new hook. `zambil uninstall` removes it.",
   ].join("\n"),
   options: [
     {
       ...repoOptionHelp,
       text: `${repoOptionHelp.text} With it, zambil saves the folder in that file.`,
     },
-    { flag: "--offline", text: "Skip the hook list and the model download." },
+    { flag: "--offline", text: "Skip the model download." },
   ],
   run: runInstall,
 };

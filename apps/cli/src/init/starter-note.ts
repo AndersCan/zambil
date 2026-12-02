@@ -16,7 +16,7 @@ export const starterNoteText = [
   "",
   '- To write a note, ask the agent, for example "Run zambil save-guide, then write a zambil note that we use pnpm, never npm".',
   "- `z:<name>` in a prompt adds the note with that name next to the prompt, for example `z:zambil-welcome`.",
-  "- A note with `hooks: [SessionStart]` reaches the agent at the start of each session. To reach each subagent too, a note must name `SubagentStart`.",
+  "- A note with `hooks: [session-start]` reaches the agent at the start of each session. To reach each subagent too, a note must name `subagent-start`.",
   "- After a note names a new hook, run `zambil install`.",
   "- The notes folder opens in Obsidian, as a vault or as a folder in a vault.",
   "",

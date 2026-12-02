@@ -1,6 +1,6 @@
 ---
 description: What to know at the start of every session.
-hooks: SessionStart
+hooks: session-start
 ---
 
 Read [[typescript-style]] before you write code.

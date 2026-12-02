@@ -204,7 +204,7 @@ function readOwnProperties(
   const own = isHarnessHooks ? { ...properties, hooks: undefined } : properties;
   const reading = readProperties(own);
   const isAgent = options.file.kind === "note" && reading.known.agent === "true";
-  return isAgent ? readProperties({ ...own, hooks: undefined, tools: undefined }) : reading;
+  return isAgent ? readProperties({ ...own, hooks: undefined }) : reading;
 }
 
 /**
@@ -230,7 +230,6 @@ export function parseNote(text: string, options: ParseNoteOptions): ParsedNote {
     aliases: known.aliases,
     tags: uniqueTags([...known.tags, ...findInlineTags(split.content)]),
     hooks: known.hooks,
-    tools: known.tools,
     projects: known.projects,
     paths: known.paths,
     triggers: known.triggers,

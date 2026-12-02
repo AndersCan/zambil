@@ -65,14 +65,14 @@ describe("searchableNotes", () => {
     const root = await writeTestRepo({
       "Deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
       "rebase.md": "---\ndescription: How to rebase.\n---\nRun git rebase.\n",
-      "welcome.md": "---\ndescription: Welcome.\nhooks: SessionStart\n---\nHi.\n",
+      "welcome.md": "---\ndescription: Welcome.\nhooks: session-start\n---\nHi.\n",
       "constructor.md": "---\ndescription: How to build a class.\n---\nUse functions.\n",
       "billing.md":
         '---\ndescription: How billing works.\nexpires: 2026-12-31\nwhen-expired: "[[verify billing]]"\n---\nTaxes.\n',
       "check-billing.md":
         "---\ndescription: How to check the billing note.\naliases: [verify billing]\n---\nRead the code.\n",
       "check-deploy.md":
-        "---\ndescription: How to check the deploy note.\nhooks: UserPromptSubmit\n---\nRun make status.\n",
+        "---\ndescription: How to check the deploy note.\nhooks: prompt\n---\nRun make status.\n",
       "today.md":
         '---\ndescription: The date.\nexpires: 2026-11-28\nwhen-expired: "[[check-deploy]]"\n---\nFriday.\n',
       "deploy-blog.md":
@@ -120,8 +120,8 @@ describe("searchableNotes", () => {
       "deploy-checklist.md":
         "---\ndescription: What to check before any deploy.\n---\nTests pass.\n",
       "blog-start.md":
-        "---\ndescription: The blog setup.\nhooks: SessionStart\nprojects: blog\n---\nHugo.\n",
-      "start.md": "---\ndescription: The general setup.\nhooks: SessionStart\n---\npnpm.\n",
+        "---\ndescription: The blog setup.\nhooks: session-start\nprojects: blog\n---\nHugo.\n",
+      "start.md": "---\ndescription: The general setup.\nhooks: session-start\n---\npnpm.\n",
     });
     const repo = loadRepo(root);
     if (!repo.ok) throw new Error(repo.error.message);

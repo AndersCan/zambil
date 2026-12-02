@@ -10,10 +10,8 @@ import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "@zambil/claude-code/find-similar-notes";
 import type { FindSimilarNotesOptions } from "@zambil/claude-code/find-similar-notes";
 import { formatSystemMessage } from "@zambil/claude-code/format-hook-output";
-import type { HookList } from "@zambil/claude-code/hook-list";
 import { indexHint } from "../index/index-hint.ts";
 import { isScoped } from "@zambil/core/applies-in-place";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
 import type { Note } from "@zambil/core/note";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
@@ -96,7 +94,6 @@ function sessionWarning(problems: string[]): string {
 
 interface SetupWarningOptions {
   config: CliConfig;
-  hookList: HookList;
   hookEventName: string;
 }
 
@@ -127,10 +124,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`zambil hook: ${parsed.error}\n${hookCommand.usage}\n`);
     return 0;
   }
-  const { list } = loadHookList(options.config.environment);
-  const request = parseHookInput(await options.input.readAll(), {
-    contextHooks: list.contextHooks,
-  });
+  const request = parseHookInput(await options.input.readAll());
   if (!request.ok) {
     output.error(`zambil hook: ${request.error}\n`);
     return 0;
@@ -163,10 +157,8 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
           place,
         })
       : [];
-  const { config } = options;
-  const { hookEventName } = input;
   const systemMessage = isStart
-    ? await setupWarning(repo.value, { config, hookList: list, hookEventName })
+    ? await setupWarning(repo.value, { config: options.config, hookEventName: input.hookEventName })
     : undefined;
   const answerOptions: AnswerHookOptions = { input, now: options.now, similarNotes, shown: before };
   if (systemMessage !== undefined) answerOptions.systemMessage = systemMessage;
@@ -191,7 +183,7 @@ export const hookCommand: Command = {
   details: [
     "It reads the JSON that Claude Code sends to a hook on standard input, and prints the notes that apply.",
     "At UserPromptSubmit it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
-    "It adds or offers each note once in a session or subagent, again when the note changes, and keeps the list in $XDG_CACHE_HOME/zambil/sessions/ or ~/.cache/zambil/sessions/. A note that the prompt names with z:<name> comes each time, and so does a note at Stop or SubagentStop.",
+    "It adds or offers each note once in a session or subagent, again when the note changes, and keeps the list in $XDG_CACHE_HOME/zambil/sessions/ or ~/.cache/zambil/sessions/. A note that the prompt names with z:<name> comes each time.",
     "After a rewind, a note that a prompt after the rewind point added stays out until a clear, a compact or a new session. Name it with z:<name> to get it back.",
     "It prints nothing when no note applies, or the context already holds each one, and the setup works, and it always exits with 0, so that it never blocks a session.",
     "A note with projects or paths applies only in that project or under that path, from the cwd of the hook input. Without a cwd, such a note does not apply.",

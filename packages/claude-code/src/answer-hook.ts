@@ -67,15 +67,9 @@ function promptBlocks(repo: HookRepo, options: PromptBlocksOptions): ContextBloc
   return [...recallBlocks(repo, options), ...fresh];
 }
 
-/**
- * A note at `Stop` or `SubagentStop` makes the agent continue so that it acts on the note, at each stop.
- * At every other hook, a note that the context holds is left out.
- */
-const everyTimeHooks = new Set(["Stop", "SubagentStop"]);
-
+/** At a hook, a note that the context holds is left out. */
 function hookNotes(repo: HookRepo, options: BlocksOptions): ContextBlock[] {
   const blocks = hookBlocks(repo, options);
-  if (everyTimeHooks.has(options.input.hookEventName)) return blocks;
   return blocks.filter((block) => isNew(block, options));
 }
 
@@ -85,7 +79,6 @@ function contextBlocks(repo: HookRepo, options: BlocksOptions): ContextBlock[] {
     case "prompt":
       return promptBlocks(repo, { ...options, prompt: input.prompt });
     case "plain":
-    case "tool":
       return hookNotes(repo, options);
     default:
       return isNever(input);

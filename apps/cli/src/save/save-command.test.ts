@@ -146,7 +146,7 @@ describe("saveCommand", () => {
   });
 });
 
-const welcome = "---\ndescription: Shows that zambil works.\nhooks: [SessionStart]\n---\nHello.\n";
+const welcome = "---\ndescription: Shows that zambil works.\nhooks: [session-start]\n---\nHello.\n";
 
 /** A machine with its own home and cache folder, and the config that reads them. */
 async function testMachine(): Promise<CliConfig> {
@@ -347,8 +347,8 @@ describe("saveCommand and zambil install", () => {
     };
     await mkdir(claude, { recursive: true });
     await writeFile(settings, JSON.stringify({ hooks }));
-    const startNote = "---\ndescription: Greet.\nhooks: [SessionStart]\n---\nHello.\n";
-    const toolNote = "---\ndescription: Shell.\nhooks: [PreToolUse]\n---\nUse bash.\n";
+    const startNote = "---\ndescription: Greet.\nhooks: [session-start]\n---\nHello.\n";
+    const toolNote = "---\ndescription: Shell.\nhooks: [subagent-start]\n---\nUse bash.\n";
     const atStart = await run(["greet", "--repo", root, "--no-expires"], {
       input: startNote,
       config,
@@ -368,13 +368,13 @@ describe("saveCommand and zambil install", () => {
     });
     const atNoHooks = withoutHooks.stderr.split("\n")[0];
     expect({ atStart, atTool, inOtherRepo, atNoHooks }).toEqual({
-      atNoHooks: `The note names PreToolUse, but the zambil hooks in ${settings} do not run there yet for this note.`,
+      atNoHooks: `The note names subagent-start, but the zambil hooks in ${settings} do not run there yet for this note.`,
       atStart: { code: 0, stdout: "Created greet.md.\n", stderr: "" },
       atTool: {
         code: 0,
         stdout: "Created shell.md.\n",
         stderr: [
-          `The note names PreToolUse, but the zambil hooks in ${settings} do not run there yet for this note.`,
+          `The note names subagent-start, but the zambil hooks in ${settings} do not run there yet for this note.`,
           `To connect it, the user runs: zambil install --repo ${root}`,
           "Then the note reaches the agent from the next Claude Code session on.",
           "",

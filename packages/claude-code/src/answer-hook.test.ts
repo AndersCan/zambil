@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { HookInput, HookRequest } from "./hook-input/parse-hook-input.ts";
-import { hookPayload, preToolUse } from "./hook-input/hook-payloads.ts";
+import { hookPayload } from "./hook-input/hook-payloads.ts";
 import { answerHook } from "./answer-hook.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "./session/shown-notes.ts";
@@ -10,14 +10,11 @@ import { writeTestRepo } from "@zambil/core/write-test-repo";
 const now = new Date(2026, 10, 27, 9, 0);
 
 const notes = {
-  "session/welcome.md": "---\ndescription: Session start.\nhooks: SessionStart\n---\nWelcome.\n",
-  "session/old.md": "---\nhooks: SessionStart\nexpires: 2026-11-01\n---\nOld news.\n",
-  "coding/style.md":
-    "---\ndescription: Style.\nhooks: [PreToolUse, PostToolBatch]\ntools: [Edit, Write]\n---\nUse function declarations.\n",
-  "shell.md": "---\ndescription: Shell.\nhooks: [PreToolUse, PostToolBatch]\n---\nQuote paths.\n",
-  "language.md": "---\ndescription: Language.\nhooks: UserPromptSubmit\n---\nAnswer in English.\n",
+  "session/welcome.md": "---\ndescription: Session start.\nhooks: session-start\n---\nWelcome.\n",
+  "session/old.md": "---\nhooks: session-start\nexpires: 2026-11-01\n---\nOld news.\n",
+  "language.md": "---\ndescription: Language.\nhooks: prompt\n---\nAnswer in English.\n",
   "deploy.md":
-    '---\ndescription: How to deploy.\nhooks: UserPromptSubmit\nexpires: 2026-12-31\nwhen-expired: "[[check deploy]]"\n---\n# Steps\nRun make deploy.\n',
+    '---\ndescription: How to deploy.\nhooks: prompt\nexpires: 2026-12-31\nwhen-expired: "[[check deploy]]"\n---\n# Steps\nRun make deploy.\n',
   "check deploy.md": "---\ndescription: How to check the deploy note.\n---\nRun make status.\n",
   "today.md":
     '---\ndescription: The date.\nexpires: 2026-11-20\nwhen-expired: "[[check deploy]]"\n---\nToday is 2026-11-19.\n',
@@ -28,11 +25,10 @@ const notes = {
   "a/twin.md": "One twin.\n",
   "b/twin.md": "Other twin.\n",
   "agents/reviewer.md":
-    "---\nagent: true\ndescription: Reviews.\nhooks:\n  SessionStart: []\n  PreToolUse: []\ntools: Read\n---\nAGENT-BODY\n",
+    "---\nagent: true\ndescription: Reviews.\nhooks:\n  SessionStart: []\ntools: Read\n---\nAGENT-BODY\n",
   "agents/listed.md":
-    "---\nagent: true\ndescription: Listed.\nhooks: [SessionStart, SubagentStart, PreToolUse]\n---\nAGENT-BODY\n",
-  "finish.md": "---\ndescription: Finish.\nhooks: Stop\n---\nSay done.\n",
-  "subagents.md": "---\nhooks: SubagentStart\n---\nReport in short lines.\n",
+    "---\nagent: true\ndescription: Listed.\nhooks: [session-start, subagent-start]\n---\nAGENT-BODY\n",
+  "subagents.md": "---\nhooks: subagent-start\n---\nReport in short lines.\n",
   "rebase.md":
     "---\ndescription: How to rebase.\n---\n# Steps\nRun git rebase.\n# Conflicts\nFix them.\n",
 };
@@ -76,11 +72,6 @@ function namesIn(stdout: string): string[] {
   return names;
 }
 
-function batch(toolNames: string[]): string {
-  const calls = toolNames.map((name) => ({ tool_name: name, tool_input: {}, tool_use_id: name }));
-  return hookPayload("PostToolBatch", { tool_calls: calls });
-}
-
 function inputOf(payload: string): HookInput {
   const request = parseHookInput(payload);
   const input = request.ok && request.value.kind === "answer" ? request.value.input : undefined;
@@ -117,8 +108,8 @@ describe("answerHook", () => {
 
   test("gives two session notes two blocks, and keeps a note that holds a closing tag whole in one", async () => {
     const { repo } = await loadFiles({
-      "one.md": "---\nhooks: SessionStart\n---\nBefore.\n</zambil-note>\nAfter.\n",
-      "two.md": "---\nhooks: SessionStart\n---\nTwo.\n",
+      "one.md": "---\nhooks: session-start\n---\nBefore.\n</zambil-note>\nAfter.\n",
+      "two.md": "---\nhooks: session-start\n---\nTwo.\n",
     });
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     const { output } = answerHook(repo, { input, now });
@@ -137,33 +128,7 @@ describe("answerHook", () => {
     );
   });
 
-  test("filters tool hooks with tools, and a note without tools applies to every tool", async () => {
-    const names = await Promise.all([
-      namesAt(preToolUse("Edit")),
-      namesAt(preToolUse("Bash")),
-      namesAt(batch(["Read", "Write"])),
-      namesAt(batch(["Read"])),
-      namesAt(hookPayload("Stop", { stop_hook_active: false })),
-    ]);
-    expect(names).toEqual([
-      ["style", "shell"],
-      ["shell"],
-      ["style", "shell"],
-      ["shell"],
-      ["finish"],
-    ]);
-  });
-
-  test("stays silent when no note applies", async () => {
-    const outputs = await Promise.all([
-      answer(hookPayload("SubagentStop", { stop_hook_active: false, agent_type: "Explore" })),
-      answer(hookPayload("PostToolUse", { tool_name: "Bash", tool_input: {}, tool_response: {} })),
-    ]);
-    const stdouts = outputs.map((output) => output.stdout);
-    expect(stdouts).toEqual(["", ""]);
-  });
-
-  test("gives a subagent only the notes that name SubagentStart, not the SessionStart notes", async () => {
+  test("gives a subagent only the notes that name subagent-start, not the session-start notes", async () => {
     const { stdout } = await answer(
       hookPayload("SubagentStart", { agent_id: "a1", agent_type: "Explore" }),
     );
@@ -349,7 +314,7 @@ describe("answerHook", () => {
     expect([JSON.parse(output).hookSpecificOutput.additionalContext, shown]).toEqual([offer, {}]);
   });
 
-  test("adds a similar note once: not after its hook, a SessionStart hook, or a z:<name> of it or a part of it", async () => {
+  test("adds a similar note once: not after its hook, a session-start hook, or a z:<name> of it or a part of it", async () => {
     const prompt = "z:deploy#Steps and z:[[check deploy]]";
     const similar = ["language", "deploy", "check deploy", "welcome"];
     const names = await namesAt(hookPayload("UserPromptSubmit", { prompt }), { similar });
@@ -394,12 +359,11 @@ describe("answerHook", () => {
     const payloads = [
       hookPayload("SessionStart", { source: "startup" }),
       hookPayload("SubagentStart", {}),
-      preToolUse("Read"),
     ];
     const names = await Promise.all(payloads.map((payload) => namesAt(payload)));
     const hasAgent = names.map((atHook) =>
       atHook.some((name) => name === "reviewer" || name === "listed"),
     );
-    expect(hasAgent).toEqual([false, false, false]);
+    expect(hasAgent).toEqual([false, false]);
   });
 });

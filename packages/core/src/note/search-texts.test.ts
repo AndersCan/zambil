@@ -10,7 +10,6 @@ function note(fields: Partial<PlainNote>): PlainNote {
     aliases: [],
     tags: [],
     hooks: [],
-    tools: [],
     projects: [],
     paths: [],
     triggers: [],

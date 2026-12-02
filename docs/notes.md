@@ -56,7 +56,7 @@ Frontmatter holds the properties of a note. It is YAML between two `---` lines, 
 description: How to deploy the web app.
 aliases: [ship]
 tags: [ops]
-hooks: [SessionStart]
+hooks: [session-start]
 ---
 
 The text of the note.
@@ -74,8 +74,7 @@ zambil reads the properties in the table. The `properties` field of the note hol
 | `triggers`     | list of text      | Prompts that the note is for, as you type them, for example `open a PR`. Similarity search matches each one as well. It also matches the name and each alias, from a higher score, so a prompt that uses the name of a note finds it with no trigger. |
 | `aliases`      | list of text      | More names for the note.                                                                                                                                                                                                                              |
 | `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note, outside comments.                                                                                                                                                               |
-| `hooks`        | list of text      | The hooks where the note applies, with the hook names of Claude Code, for example `SessionStart` or `PreToolUse`.                                                                                                                                     |
-| `tools`        | list of text      | The tools that a tool hook applies to, for example `Bash` or `Edit`. After you change it, run `zambil install` again.                                                                                                                                 |
+| `hooks`        | list of text      | The hooks where the note applies: `session-start`, `prompt` or `subagent-start`. See [Hooks](#hooks).                                                                                                                                                 |
 | `projects`     | list of text      | The projects where the note applies: the name of a git repo or of a folder, for example `webshop`. See [Scope](#scope).                                                                                                                               |
 | `paths`        | list of text      | The folders where the note applies, as full paths or paths that start with `~/`, for example `"~/git/webshop"`.                                                                                                                                       |
 | `expires`      | date or date-time | The claims of the note hold until this moment. See [Expiry](#expiry).                                                                                                                                                                                 |
@@ -89,14 +88,14 @@ The model for similarity search knows English only. If you write prompts in anot
 
 zambil accepts the same short forms as Obsidian:
 
-- A single text counts as a list. In `aliases`, `hooks`, `tools`, `projects` and `paths`, commas separate the items. In `tags`, commas and spaces separate the items. In `triggers`, a single text is one trigger, commas included.
+- A single text counts as a list. In `aliases`, `hooks`, `projects` and `paths`, commas separate the items. In `tags`, commas and spaces separate the items. In `triggers`, a single text is one trigger, commas included.
 - A leading `#` on a tag is removed.
 - An empty value, such as `description:` with nothing after it, is the same as no property.
 - A number or `true` and `false` becomes text.
 
 A property with the wrong shape, for example a list in `description`, gets an error. zambil then ignores that property and reads the others.
 
-The core does not check the hook names against Claude Code, because it does not depend on one agent tool. The Claude Code adapter checks them, and `zambil check` shows its warnings. See [Problems](#problems).
+The core does not check the hook names, because it does not depend on one agent tool. The Claude Code adapter checks them, and `zambil check` shows its errors. See [Problems](#problems).
 
 ## Scope
 
@@ -263,6 +262,16 @@ A refusal exits with 1. A wrong usage, such as no choice about expiry, exits wit
 
 After a save, zambil adds the descriptions, triggers, names and aliases that are new to the index for similar notes. It does this only when the model is in the cache, so a save never downloads the model. If the index update fails, zambil prints a warning with the `zambil index` command, and the save still exits with 0. The zambil hooks in the Claude Code settings read one repo. If they read this repo, and the note names a hook where they do not run yet, zambil prints the `zambil install` command that connects it.
 
+## Hooks
+
+A note names when it reaches the agent in `hooks`, with zambil's own names:
+
+- `session-start`: the start of a session, and after a `clear`, a `compact` or a resume.
+- `prompt`: each prompt. zambil always connects this one, and it adds nothing without a note that matches.
+- `subagent-start`: the start of a subagent. A subagent gets no `session-start` note unless a note names `subagent-start`.
+
+A name that zambil does not have is an error in `zambil check`. A Claude Code name, such as `SessionStart`, gets the zambil name in its message. zambil has no tool hooks, so a note has no `tools` property: a note that still has one gets a warning, and zambil ignores the property. An agent file keeps the properties of Claude Code: its `hooks` and `tools` are not zambil's.
+
 ## Problems
 
 zambil reports two kinds of problem. An error makes `zambil check` exit with 1. A warning does not change the exit code.
@@ -286,7 +295,8 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 | A name in `projects` holds a `/`.                                  | warning |
 | Obsidian cannot link to a name or an alias.                        | warning |
 | A folder cannot be read.                                           | warning |
-| `hooks` names a hook that cannot add context, or no such hook.     | warning |
+| `hooks` names a hook that zambil does not have.                    | error   |
+| A note has `tools`, which zambil no longer reads.                  | warning |
 
 ## Rendering
 
@@ -335,7 +345,7 @@ The core names no agent tool. The caller passes a `RenderWording` with how to op
 
 ## Claude Code
 
-`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. At each hook, it adds the current notes whose `hooks` name that hook, filtered by `tools` at a tool hook. A subagent gets no `SessionStart`, so a note reaches it only when it names `SubagentStart`. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax, the hook list and `zambil install`. The hook warnings of `zambil check` come from the adapter, with the hook list from the Claude Code hooks reference.
+`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. It connects the three hooks of [Hooks](#hooks), and at each one it adds the current notes whose `hooks` name that hook. A subagent gets no `session-start` note, so a note reaches it only when it names `subagent-start`. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax and `zambil install`. The hook name errors of `zambil check` come from the adapter.
 
 ## The core library
 

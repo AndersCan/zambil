@@ -10,7 +10,6 @@ import { checkUserConfig } from "./check-user-config.ts";
 import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
 import { findOnPath } from "../install/find-on-path.ts";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
 
 /** The Node version that runs zambil, such as `24.3.0`. Tests pass their own. */
 export interface RunChecksOptions {
@@ -29,18 +28,16 @@ export async function runChecks(
 ): Promise<CheckResult[]> {
   const { repoFlag } = options;
   const zambilPath = findOnPath("zambil", { searchPath: config.searchPath ?? [] });
-  const { list } = loadHookList(config.environment);
   const folder = checkNotesFolder(config, { repoFlag });
   const { repo } = folder;
-  const notes =
-    repo === undefined ? needsRepo("zambil check") : checkNotes(repo, { hookList: list, repoFlag });
+  const notes = repo === undefined ? needsRepo("zambil check") : checkNotes(repo, { repoFlag });
   const similarCheck =
     repo === undefined
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
   const [link, hooks, similar] = await Promise.all([
     checkZambilLink(zambilPath),
-    checkHooks({ config, repo, zambilPath, hookList: list, repoFlag }),
+    checkHooks({ config, repo, zambilPath, repoFlag }),
     similarCheck,
   ]);
   return [

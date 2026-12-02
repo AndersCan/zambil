@@ -5,10 +5,7 @@ aliases:
 tags:
   - typescript
 hooks:
-  - PreToolUse
-tools:
-  - Edit
-  - Write
+  - subagent-start
 ---
 
 Use `function` declarations and named exports. #style

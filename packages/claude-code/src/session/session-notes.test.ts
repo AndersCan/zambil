@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
+import type { HookAnswerRequest, HookInput } from "../hook-input/parse-hook-input.ts";
 import { keepSessionNotes, readSessionNotes } from "./session-notes.ts";
 import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";
-import type { HookAnswerRequest } from "../hook-input/parse-hook-input.ts";
 import { join } from "node:path";
 import { sessionFileMaxAge } from "./session-file.ts";
 import { tmpdir } from "node:os";
@@ -12,9 +12,17 @@ interface RequestOptions {
   sessionId: string;
 }
 
-function request(hookEventName: string, options: RequestOptions): HookAnswerRequest {
+/** A prompt reads the notes of its context, and a `SessionStart` starts that context again. */
+function request(
+  hookEventName: "SessionStart" | "UserPromptSubmit",
+  options: RequestOptions,
+): HookAnswerRequest {
   const session = { sessionId: options.sessionId };
-  return { kind: "answer", input: { kind: "plain", hookEventName }, session };
+  const input: HookInput =
+    hookEventName === "UserPromptSubmit"
+      ? { kind: "prompt", hookEventName, prompt: "hi" }
+      : { kind: "plain", hookEventName };
+  return { kind: "answer", input, session };
 }
 
 describe("session notes", () => {
@@ -27,15 +35,21 @@ describe("session notes", () => {
     await writeFile(join(folder, "old.json"), '{"notes":{"a":"v1"}}\n');
     const longAgo = new Date(now.getTime() - sessionFileMaxAge - 1000);
     await utimes(join(folder, "old.json"), longAgo, longAgo);
-    const unsafe = request("Stop", { sessionId: "../escape" });
+    const unsafe = request("UserPromptSubmit", { sessionId: "../escape" });
     const kept = await keepSessionNotes(unsafe, { ...options, before: {}, added: { a: "v1" } });
-    const broken = await readSessionNotes(request("Stop", { sessionId: "broken" }), options);
-    const written = await keepSessionNotes(request("Stop", { sessionId: "s1" }), {
+    const broken = await readSessionNotes(
+      request("UserPromptSubmit", { sessionId: "broken" }),
+      options,
+    );
+    const written = await keepSessionNotes(request("UserPromptSubmit", { sessionId: "s1" }), {
       ...options,
       before: { a: "v1" },
       added: { b: "v2" },
     });
-    const beforeStart = await readSessionNotes(request("Stop", { sessionId: "s1" }), options);
+    const beforeStart = await readSessionNotes(
+      request("UserPromptSubmit", { sessionId: "s1" }),
+      options,
+    );
     const started = await readSessionNotes(request("SessionStart", { sessionId: "s1" }), options);
     expect({
       kept,
@@ -45,7 +59,7 @@ describe("session notes", () => {
       started,
       unsafe: await readSessionNotes(unsafe, options),
       files: await readdir(folder),
-      afterStart: await readSessionNotes(request("Stop", { sessionId: "s1" }), options),
+      afterStart: await readSessionNotes(request("UserPromptSubmit", { sessionId: "s1" }), options),
     }).toEqual({
       kept: { ok: true, value: undefined },
       broken: { ok: true, value: {} },

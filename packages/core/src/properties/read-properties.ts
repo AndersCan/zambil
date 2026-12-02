@@ -8,7 +8,6 @@ export interface KnownProperties {
   aliases: string[];
   tags: string[];
   hooks: string[];
-  tools: string[];
   projects: string[];
   paths: string[];
   triggers: string[];
@@ -114,7 +113,6 @@ export function readProperties(properties: Record<string, unknown>): PropertyRea
     aliases: list("aliases", { separator: /,/ }),
     tags: list("tags", { separator: /[,\s]+/ }).map((tag) => tag.replace(/^#/, "")),
     hooks: list("hooks", { separator: /,/ }),
-    tools: list("tools", { separator: /,/ }),
     projects: list("projects", { separator: /,/ }),
     paths: list("paths", { separator: /,/ }),
     triggers: list("triggers", {}),
