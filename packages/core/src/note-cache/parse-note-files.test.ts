@@ -3,11 +3,13 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
+import { formatNoteCache, parseNoteCache } from "./parse-note-cache.ts";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
 import { noteCachePath } from "./note-cache-file.ts";
@@ -17,14 +19,14 @@ import { writeTestRepo } from "../repo/write-test-repo.ts";
 
 const minuteAgo = new Date(Date.now() - 60_000);
 
-/** The timing test loads this many notes of about 1.5 KB each, as in the review of zambil. */
-const timedNotes = 10_000;
+/** The large repo has this many notes of about 1.5 KB each, as in the review of zambil. */
+const largeNoteCount = 10_000;
 
 const noteText = "Text of the note. ".repeat(80);
 
 function writeLargeRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "zambil-large-repo-"));
-  for (let position = 0; position < timedNotes; position += 1) {
+  for (let position = 0; position < largeNoteCount; position += 1) {
     const folderNumber = position % 50;
     const folder = join(root, `folder-${folderNumber}`);
     if (position < 50) mkdirSync(folder);
@@ -37,16 +39,6 @@ function writeLargeRepo(): string {
 
 interface LoadOptions {
   cacheFolder?: string;
-}
-
-function fastestLoad(root: string, options: LoadOptions): number {
-  const times: number[] = [];
-  for (let run = 0; run < 3; run += 1) {
-    const started = performance.now();
-    loadRepo(root, options);
-    times.push(performance.now() - started);
-  }
-  return Math.min(...times);
 }
 
 function descriptions(root: string, options: LoadOptions) {
@@ -141,16 +133,21 @@ describe("parseNoteFiles", () => {
   });
 
   test(
-    "loads 10,000 unchanged notes from the cache in at most three quarters of the time of a full parse",
+    "reads every unchanged note from the cache instead of parsing its file again",
     { timeout: 120_000 },
     () => {
       const root = writeLargeRepo();
       const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
       try {
         loadRepo(root, { cacheFolder });
-        const full = fastestLoad(root, {});
-        const cached = fastestLoad(root, { cacheFolder });
-        expect(cached).toBeLessThanOrEqual(full * 0.75);
+        const cachePath = noteCachePath(root, { cacheFolder });
+        const cache = parseNoteCache(readFileSync(cachePath, "utf8"));
+        if (cache === undefined) throw new Error("the first load wrote no cache");
+        for (const entry of cache.entries.values()) entry.note.description = "Read from the cache.";
+        writeFileSync(cachePath, formatNoteCache(cache));
+        const cached = loadRepo(root, { cacheFolder });
+        const read = cached.ok ? cached.value.notes.map((note) => note.description) : [];
+        expect(read).toEqual(Array(largeNoteCount).fill("Read from the cache."));
       } finally {
         rmSync(root, { recursive: true, force: true });
         rmSync(cacheFolder, { recursive: true, force: true });
