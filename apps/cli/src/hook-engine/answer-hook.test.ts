@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { HookInput, HookRequest } from "./hook-input/parse-hook-input.ts";
-import { hookPayload } from "./hook-input/hook-payloads.ts";
+import type { HookInput, HookRequest } from "@zambil/claude-code/parse-hook-input";
+import { hookPayload } from "@zambil/claude-code/hook-payloads";
 import { answerHook } from "./answer-hook.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "./session/shown-notes.ts";
-import { parseHookInput } from "./hook-input/parse-hook-input.ts";
+import { parseHookInput } from "@zambil/claude-code/parse-hook-input";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const now = new Date(2026, 10, 27, 9, 0);

@@ -3,7 +3,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
 import { findNote } from "@zambil/core/find-note";
 import { findRecalls } from "./find-recalls.ts";
-import { listNotes } from "../context/claude-code-wording.ts";
+import { listNotes } from "@zambil/claude-code/claude-code-wording";
 import { nameKey } from "@zambil/core/index-names";
 import type { Note } from "@zambil/core/note";
 import { noteOffer } from "@zambil/core/note-tags";

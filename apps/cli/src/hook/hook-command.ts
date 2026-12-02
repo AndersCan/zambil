@@ -1,14 +1,14 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import type { HookAnswerRequest, HookInput } from "@zambil/claude-code/parse-hook-input";
-import { keepSessionNotes, readSessionNotes } from "@zambil/claude-code/session-notes";
-import { answerHook } from "@zambil/claude-code/answer-hook";
-import type { AnswerHookOptions } from "@zambil/claude-code/answer-hook";
+import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
+import { answerHook } from "../hook-engine/answer-hook.ts";
+import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { countSearchTexts } from "../index/count-search-texts.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
-import { findSimilarNotes } from "@zambil/claude-code/find-similar-notes";
-import type { FindSimilarNotesOptions } from "@zambil/claude-code/find-similar-notes";
+import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
+import type { FindSimilarNotesOptions } from "../hook-engine/similar/find-similar-notes.ts";
 import { formatSystemMessage } from "@zambil/claude-code/format-hook-output";
 import { indexHint } from "../index/index-hint.ts";
 import { isScoped } from "@zambil/core/applies-in-place";
@@ -18,9 +18,9 @@ import { parseCommandArgs } from "../parse-command-args.ts";
 import { parseHookInput } from "@zambil/claude-code/parse-hook-input";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { repoOptionHelp } from "../parse-command-args.ts";
-import type { SessionNotesOptions } from "@zambil/claude-code/session-notes";
+import type { SessionNotesOptions } from "../hook-engine/session/session-notes.ts";
 import { sharedOptions } from "../parse-command-args.ts";
-import type { ShownNotes } from "@zambil/claude-code/shown-notes";
+import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
 import { wrap } from "@zambil/core/either";
 
 interface SimilarToOptions extends CommandRunOptions {

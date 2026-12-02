@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { claudeCodeWording } from "./claude-code-wording.ts";
+import { claudeCodeWording } from "@zambil/claude-code/claude-code-wording";
 import { loadRepo } from "@zambil/core/load-repo";
 import { renderBlock } from "./render-block.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";

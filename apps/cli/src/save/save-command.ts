@@ -6,7 +6,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { findDuplicateNotes } from "./find-duplicate-notes.ts";
 import { findNote } from "@zambil/core/find-note";
-import { findRecalls } from "@zambil/claude-code/find-recalls";
+import { findRecalls } from "../hook-engine/recall/find-recalls.ts";
 import { formatColumns } from "../list/format-columns.ts";
 import { indexHint } from "../index/index-hint.ts";
 import { installHint } from "./install-hint.ts";

@@ -1,7 +1,7 @@
 import { renderBlock, targetVersion } from "../context/render-block.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
-import type { HookInput } from "../hook-input/parse-hook-input.ts";
+import type { HookInput } from "@zambil/claude-code/parse-hook-input";
 import { hookReason } from "./hook-reason.ts";
 import { nameKey } from "@zambil/core/index-names";
 import { noteOffer } from "@zambil/core/note-tags";

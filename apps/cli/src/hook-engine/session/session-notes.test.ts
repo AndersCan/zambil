@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { HookAnswerRequest, HookInput } from "../hook-input/parse-hook-input.ts";
+import type { HookAnswerRequest, HookInput } from "@zambil/claude-code/parse-hook-input";
 import { keepSessionNotes, readSessionNotes } from "./session-notes.ts";
 import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";

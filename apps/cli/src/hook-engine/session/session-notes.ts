@@ -7,7 +7,7 @@ import {
   writeShownNotes,
 } from "./session-file.ts";
 import type { Either } from "@zambil/core/either";
-import type { HookAnswerRequest } from "../hook-input/parse-hook-input.ts";
+import type { HookAnswerRequest } from "@zambil/claude-code/parse-hook-input";
 import { right } from "@zambil/core/either";
 import type { ShownNotes } from "./shown-notes.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
