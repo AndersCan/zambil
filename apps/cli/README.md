@@ -81,3 +81,14 @@ A command that runs as an agent hook must exit with 0, also when it cannot find 
 Do not change the notes in `packages/core/fixtures/sample-repo` for a new command, because the tests of `list` and `check` read every note in it. Write the repo for your test with `writeTestRepo` from `@zambil/core/write-test-repo`.
 
 `zambil help` imports every command file. If a command needs a slow module, for example an embedder, import that module inside `run`, not at the top of the file.
+
+## Hook engine
+
+`src/hook-engine` holds the code that answers a hook. It does not know the Claude Code wording or the hook input; `packages/claude-code` provides those.
+
+- `answer-hook.ts`: `answerHook` turns a loaded repo and a parsed hook request into the answer. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
+- `similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
+- `context/`: `renderBlock` renders the block of a note, and `fitContext` keeps the context within the size budget.
+- `hook-notes/`: the notes that name the hook that runs.
+- `recall/`: `z:<name>` in a prompt.
+- `session/`: the file for each context that lists the notes that a hook added.
