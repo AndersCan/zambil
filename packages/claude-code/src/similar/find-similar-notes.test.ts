@@ -4,10 +4,10 @@ import { findSimilarNotes, readPrompt, searchableNotes } from "./find-similar-no
 import { claudeCodeWording } from "../context/claude-code-wording.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
-import { searchModel } from "@zambil/embed/search-model";
-import { tmpdir } from "node:os";
 import { offerKey } from "../session/shown-notes.ts";
+import { searchModel } from "@zambil/embed/search-model";
 import { targetVersion } from "../context/render-block.ts";
+import { tmpdir } from "node:os";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 describe("readPrompt", () => {
