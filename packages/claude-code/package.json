@@ -5,7 +5,6 @@
   "type": "module",
   "exports": {
     "./harness": "./src/harness.ts",
-    "./hook-payloads": "./src/hook-input/hook-payloads.ts",
     "./save-skill": "./src/install/save-skill.ts"
   },
   "dependencies": {

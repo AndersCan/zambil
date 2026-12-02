@@ -47,8 +47,7 @@ export const claudeCodeHarness: Harness = {
     if (!found.ok) return left(found.error);
     const connected: ConnectedHooks = {};
     for (const [event, commands] of Object.entries(found.value)) {
-      const name = nameOf(event);
-      if (name !== undefined) connected[name] = commands;
+      connected[nameOf(event) ?? event] = commands;
     }
     return right(connected);
   },

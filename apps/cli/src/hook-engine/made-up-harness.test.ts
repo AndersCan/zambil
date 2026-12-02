@@ -5,11 +5,11 @@ import {
   hookNames,
   type WriteOutputOptions,
 } from "@zambil/core/harness";
-import { left, right } from "@zambil/core/either";
 import { answerHook } from "./answer-hook.ts";
 import { checkHookNames } from "../check/check-hook-names.ts";
 import { hooksToInstall } from "./hooks-to-install.ts";
 import { loadRepo } from "@zambil/core/load-repo";
+import { right } from "@zambil/core/either";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 const now = new Date(2026, 10, 27, 9, 0);
 
@@ -172,6 +172,5 @@ describe("a harness with made-up events", () => {
     const repo = loadRepo(await writeTestRepo(notes));
     if (!repo.ok) throw new Error("no repo");
     expect(hooksToInstall(repo.value.notes, madeUp)).toEqual(["session-start", "prompt"]);
-    expect(left("unused")).toEqual({ ok: false, error: "unused" });
   });
 });

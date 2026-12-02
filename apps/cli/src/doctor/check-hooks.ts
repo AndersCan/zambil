@@ -85,12 +85,12 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   if (!hooks.ok) {
     return {
       level: "fail",
-      text: `zambil cannot read the Claude Code settings ${path}: ${hooks.error}.`,
+      text: `zambil cannot read the ${harness.name} settings ${path}: ${hooks.error}.`,
     };
   }
   const events = Object.keys(hooks.value);
   if (events.length === 0) {
-    const text = `${path} has no zambil hook, so no note reaches Claude Code.`;
+    const text = `${path} has no zambil hook, so no note reaches ${harness.name}.`;
     return { level: "fail", text, fixes: [install] };
   }
   const expected = await expectedCommand(options);

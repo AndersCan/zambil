@@ -2,7 +2,7 @@ import { answerHook, type HookAnswer } from "./answer-hook.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { harness } from "../harness.ts";
 import type { HookInput } from "@zambil/core/harness";
-import { hookPayload } from "@zambil/claude-code/hook-payloads";
+import { hookPayload } from "./hook-payloads.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "./session/shown-notes.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";

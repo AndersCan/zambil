@@ -171,14 +171,11 @@ The first hook after an update of zambil parses every note again. So does a hook
 
 ## Code
 
-- `src/answer-hook.ts`: `answerHook` turns a parsed hook input, a loaded repo and the similar notes into the standard output. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
-- `src/similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
-- `src/hook-input/`: `parseHookInput`, which reads the JSON from Claude Code for the three hooks that zambil connects.
-- `src/hook-names/`: zambil's three hook names and the Claude Code hook of each, and `checkHookNames`, which gives the hook name errors of `zambil check`.
-- `src/install/`: the changes to the Claude Code settings, the hook command and the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
-- `src/hook-notes/`: the notes that name the hook that runs.
-- `src/recall/`: `z:<name>` in a prompt.
-- `src/context/`: the wording for Claude Code, the block of a note, the size budget and the JSON output.
-- `src/session/`: the file for each context that lists the notes that a hook added.
+- `src/harness.ts`: `claudeCodeHarness`, the adapter that fills the `Harness` of `@zambil/core/harness`. It maps the Claude Code events to zambil's names, and it writes the output and the settings.
+- `src/hook-input/parse-hook-input.ts`: `parseHookInput`, which reads the JSON from Claude Code for the hooks that zambil connects.
+- `src/hook-names/hook-names.ts`: the Claude Code event of each zambil hook name.
+- `src/install/settings-hooks.ts`: the changes to the Claude Code settings for `connect`, `disconnect` and `report`.
+- `src/install/save-skill.ts`: the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
+- `src/format-hook-output.ts`: the JSON that a hook writes.
 
-The tests use payloads in the shape that Claude Code 2.1.332 sent in a recorded session, in `src/hook-input/hook-payloads.ts`.
+The engine that picks the notes is in `apps/cli/src/hook-engine/`. It knows only zambil's hook names.

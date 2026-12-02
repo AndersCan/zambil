@@ -46,8 +46,12 @@ export interface WriteOutputOptions {
 /** A harness's settings as parsed JSON. zambil reads and changes only what its `connect` and `disconnect` change. */
 export type HarnessSettings = Record<string, unknown>;
 
-/** The hook names that zambil reports, each with the command lines of its handlers. */
-export type ConnectedHooks = Partial<Record<HookName, string[]>>;
+/**
+ * The hooks that the settings connect, with the command lines of their handlers. A key is a zambil hook
+ * name, or, for a handler at an event that has no zambil name (one an older zambil left), the harness's
+ * own event name, so that `zambil doctor` can still report it.
+ */
+export type ConnectedHooks = Record<string, string[]>;
 
 /**
  * An adapter between zambil and one agent program (a harness). The engine of zambil knows only the
@@ -72,6 +76,6 @@ export interface Harness {
   ): Either<string, HarnessSettings>;
   /** The settings without any handler that runs `command`'s zambil program. Every other setting stays. */
   disconnect(settings: HarnessSettings): Either<string, HarnessSettings>;
-  /** The zambil hooks that the settings connect, with the command lines of their handlers. */
+  /** The hooks that the settings connect, with the command lines of their handlers. */
   report(settings: HarnessSettings): Either<string, ConnectedHooks>;
 }

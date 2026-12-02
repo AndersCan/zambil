@@ -50,7 +50,7 @@ export const installCommand: Command = {
   summary: "Install the hooks that your notes name in Claude Code.",
   usage: "Usage: zambil install [--repo <path>] [--offline]",
   details: [
-    "It adds `zambil hook` at `SessionStart` (`session-start`), `UserPromptSubmit` (`prompt`) and `SubagentStart` (`subagent-start`), and removes it from every other hook. It always adds `UserPromptSubmit`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
+    "It adds `zambil hook` at `session-start`, `prompt` and `subagent-start`, and removes it from every other hook. It always adds `prompt`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
     "It indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
     "It also removes the zambil-save skill of an earlier version, unless someone edited it.",

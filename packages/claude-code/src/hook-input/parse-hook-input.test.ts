@@ -1,5 +1,16 @@
 import { describe, expect, test } from "vite-plus/test";
-import { hookPayload } from "./hook-payloads.ts";
+
+/** A hook payload as JSON text, in the shape of a recorded Claude Code session. */
+function hookPayload(hookEventName: string, fields: Record<string, unknown>): string {
+  const commonFields = {
+    session_id: "cb2b4f53-402c-410e-beaf-baa0b2af3da0",
+    transcript_path: "/home/ada/.claude/projects/-home-ada-shop/cb2b4f53.jsonl",
+    cwd: "/home/ada/shop",
+    prompt_id: "240455de-a235-4fcf-a7c4-732b73376928",
+    permission_mode: "default",
+  };
+  return JSON.stringify({ ...commonFields, hook_event_name: hookEventName, ...fields });
+}
 import { parseHookInput } from "./parse-hook-input.ts";
 const session = { sessionId: "cb2b4f53-402c-410e-beaf-baa0b2af3da0" };
 

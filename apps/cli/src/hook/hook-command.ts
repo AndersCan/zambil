@@ -78,7 +78,7 @@ async function sessionNotes(
   return {};
 }
 
-/** A `SessionStart` that starts or resumes a session. After `compact`, the session goes on, so it gets no second warning. */
+/** A `session-start` that starts or resumes a session. After `compact`, the session goes on, so it gets no second warning. */
 function isSessionStart(input: HookInput): boolean {
   const isStart = input.kind === "plain" && input.hook === "session-start";
   return isStart && input.source !== "compact";
@@ -184,12 +184,12 @@ export const hookCommand: Command = {
   options: [repoOptionHelp],
   details: [
     "It reads the JSON that Claude Code sends to a hook on standard input, and prints the notes that apply.",
-    "At UserPromptSubmit it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
+    "At `prompt` it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
     "It adds or offers each note once in a session or subagent, again when the note changes, and keeps the list in $XDG_CACHE_HOME/zambil/sessions/ or ~/.cache/zambil/sessions/. A note that the prompt names with z:<name> comes each time.",
     "After a rewind, a note that a prompt after the rewind point added stays out until a clear, a compact or a new session. Name it with z:<name> to get it back.",
     "It prints nothing when no note applies, or the context already holds each one, and the setup works, and it always exits with 0, so that it never blocks a session.",
     "A note with projects or paths applies only in that project or under that path, from the cwd of the hook input. Without a cwd, such a note does not apply.",
-    "At SessionStart, it warns the user in one line when the setup is broken, for example a moved notes folder, and points to zambil doctor.",
+    "At `session-start`, it warns the user in one line when the setup is broken, for example a moved notes folder, and points to zambil doctor.",
     "Run `zambil install` to set up the hooks. The file packages/claude-code/README.md in the zambil repo describes them.",
   ].join("\n"),
   run: runHook,
