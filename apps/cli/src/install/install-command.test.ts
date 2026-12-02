@@ -1,11 +1,12 @@
-import { chmod, mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
+import { dirname, join } from "node:path";
 import type { CliConfig } from "../config.ts";
 import type { Command } from "../command.ts";
 import { existsSync } from "node:fs";
 import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
 import { installCommand } from "./install-command.ts";
-import { join } from "node:path";
+import { saveSkillText } from "@zambil/claude-code/save-skill";
 import { tmpdir } from "node:os";
 import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -101,13 +102,13 @@ async function readNotes(repo: string): Promise<Record<string, string>> {
 }
 
 describe("zambil install and zambil uninstall", () => {
-  test("install adds the hooks and the skill, a second run changes nothing, uninstall removes both", async () => {
+  test("install adds the hooks that notes name and no skill, a second run changes nothing, uninstall removes them", async () => {
     const machine = await testMachine();
     const { config, repo, settings } = machine;
     const args = ["--repo", repo, "--offline"];
     const first = await run(installCommand, { config, args });
     const installedText = await readFile(settings, "utf8");
-    const skillText = await readFile(machine.skill, "utf8");
+    const hasSkillFolder = existsSync(dirname(dirname(machine.skill)));
     const second = await run(installCommand, { config, args });
     const secondText = await readFile(settings, "utf8");
     const removed = await run(uninstallCommand, { config, args: [] });
@@ -125,12 +126,11 @@ describe("zambil install and zambil uninstall", () => {
     expect({
       first: { ...first, stderr: first.stderr.split("\n") },
       installed: JSON.parse(installedText),
-      skill: skillText.split("\n").slice(0, 3),
+      hasSkillFolder,
       second,
       isSame: secondText === installedText,
       removed,
       removedSettings,
-      hasSkill: existsSync(machine.skill),
       again: again.stdout,
       notes: await readNotes(repo),
       userConfig: JSON.parse(await readFile(machine.userConfig, "utf8")),
@@ -139,10 +139,9 @@ describe("zambil install and zambil uninstall", () => {
         code: 0,
         stdout: [
           "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash), SubagentStart) in ${settings}.`,
+          `Installed the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
           "Skipped Notification, because zambil never answers there.",
-          `Installed the zambil-save skill in ${machine.skill}.`,
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
           "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
           "",
@@ -160,18 +159,13 @@ describe("zambil install and zambil uninstall", () => {
           PreToolUse: [userSettings.hooks.PreToolUse[0], { matcher: "Bash", hooks: [handler] }],
           SessionStart: [{ hooks: [handler] }],
           UserPromptSubmit: [{ hooks: [handler] }],
-          SubagentStart: [{ hooks: [handler] }],
         },
       },
-      skill: [
-        "---",
-        "name: zambil-save",
-        expect.stringContaining("description: Write, rewrite or verify"),
-      ],
+      hasSkillFolder: false,
       second: {
         code: 0,
         stdout: expect.stringContaining(
-          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash), SubagentStart) are up to date.`,
+          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) are up to date.`,
         ),
         stderr: expect.stringContaining("Checked 2 notes: 0 errors and 1 warning."),
       },
@@ -180,14 +174,12 @@ describe("zambil install and zambil uninstall", () => {
         code: 0,
         stdout: [
           `Removed the zambil hooks from ${settings}.`,
-          `Removed the zambil-save skill from ${machine.skill}.`,
           "zambil changed no note. Start a new Claude Code session to stop the hooks.",
           "",
         ].join("\n"),
         stderr: "",
       },
       removedSettings: userSettings,
-      hasSkill: false,
       again: `${settings} has no zambil hooks.\nzambil changed no note.\n`,
       notes,
       userConfig: { repo },
@@ -249,7 +241,137 @@ describe("zambil install and zambil uninstall", () => {
         "Run zambil check after a fix to see the problems that are left.",
         "",
       ],
-      hooks: ["PreToolUse", "SessionStart", "UserPromptSubmit", "SubagentStart"],
+      hooks: ["PreToolUse", "UserPromptSubmit"],
+    });
+  });
+
+  test("a SessionStart note gives only that hook, and install removes it when no note names it", async () => {
+    const machine = await testMachine();
+    const { config, settings } = machine;
+    const repo = await writeTestRepo({ "a.md": "---\nhooks: [SessionStart]\n---\nA.\n" });
+    const args = ["--repo", repo, "--offline"];
+    await run(installCommand, { config, args });
+    const one = JSON.parse(await readFile(settings, "utf8")).hooks;
+    await writeFile(join(repo, "a.md"), "A.\n");
+    const dropped = await run(installCommand, { config, args });
+    const none = await readFile(settings, "utf8");
+    const again = await run(installCommand, { config, args });
+    expect({
+      one: Object.keys(one),
+      foreign: one.PreToolUse,
+      dropped: dropped.stdout.split("\n"),
+      none: Object.keys(JSON.parse(none).hooks),
+      again: again.stdout.split("\n").slice(1),
+      isSame: (await readFile(settings, "utf8")) === none,
+    }).toEqual({
+      one: ["PreToolUse", "SessionStart", "UserPromptSubmit"],
+      foreign: userSettings.hooks.PreToolUse,
+      dropped: [
+        "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
+        `Installed the zambil hooks (UserPromptSubmit) in ${settings}.`,
+        `The hooks read the configuration repo ${repo}.`,
+        "Checked 1 note: no problems.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
+        "",
+      ],
+      none: ["PreToolUse", "UserPromptSubmit"],
+      again: [
+        `In ${settings}, the zambil hooks (UserPromptSubmit) are up to date.`,
+        `The hooks read the configuration repo ${repo}.`,
+        "Checked 1 note: no problems.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
+        "",
+      ],
+      isSame: true,
+    });
+  });
+
+  test("install connects only the prompt hook when no note names a hook, and no skill", async () => {
+    const machine = await testMachine();
+    await rm(machine.settings);
+    const repo = await writeTestRepo({ "a.md": "A.\n" });
+    const result = await run(installCommand, {
+      config: machine.config,
+      args: ["--repo", repo, "--offline"],
+    });
+    const hooks = JSON.parse(await readFile(machine.settings, "utf8")).hooks;
+    expect({
+      code: result.code,
+      hooks: Object.keys(hooks),
+      handlers: hooks.UserPromptSubmit.flatMap((entry: { hooks: unknown[] }) => entry.hooks).length,
+      hasSkill: existsSync(machine.skill),
+    }).toEqual({ code: 0, hooks: ["UserPromptSubmit"], handlers: 1, hasSkill: false });
+  });
+
+  test("install and uninstall remove the zambil-save skill that zambil wrote, for any notes folder", async () => {
+    const machine = await testMachine();
+    const { config, repo, skill } = machine;
+    const old = saveSkillText({ repoRoot: "/home/ada/old notes" });
+    await mkdir(dirname(skill), { recursive: true });
+    await writeFile(skill, old);
+    const installed = await run(installCommand, { config, args: ["--repo", repo, "--offline"] });
+    const hasFolderAfterInstall = existsSync(dirname(skill));
+    await mkdir(dirname(skill), { recursive: true });
+    await writeFile(skill, old);
+    await writeFile(join(dirname(skill), "mine.md"), "Mine.\n");
+    const removed = await run(uninstallCommand, { config, args: [] });
+    const line = `Removed the zambil-save skill from ${skill}.`;
+    expect({
+      install: installed.stdout.split("\n").includes(line),
+      hasFolderAfterInstall,
+      uninstall: removed.stdout.split("\n").includes(line),
+      left: await readdir(dirname(skill)),
+    }).toEqual({ install: true, hasFolderAfterInstall: false, uninstall: true, left: ["mine.md"] });
+  });
+
+  test("install and uninstall keep a zambil-save skill that the user edited, and say so", async () => {
+    const machine = await testMachine();
+    const { config, repo, skill } = machine;
+    const edited = `${saveSkillText({ repoRoot: repo })}Also tag each note.\n`;
+    await mkdir(dirname(skill), { recursive: true });
+    await writeFile(skill, edited);
+    const installed = await run(installCommand, { config, args: ["--repo", repo, "--offline"] });
+    const removed = await run(uninstallCommand, { config, args: [] });
+    const line = `Kept ${skill}, because it is not the text that zambil wrote.`;
+    expect({
+      install: installed.stdout.split("\n").includes(line),
+      uninstall: removed.stdout.split("\n").includes(line),
+      text: await readFile(skill, "utf8"),
+    }).toEqual({ install: true, uninstall: true, text: edited });
+  });
+
+  test("keeps a zambil-save skill that it cannot read or remove, and reports why", async () => {
+    const machine = await testMachine();
+    const { config, skill } = machine;
+    await mkdir(skill, { recursive: true });
+    const unreadable = await run(uninstallCommand, { config, args: [] });
+    await rm(skill, { recursive: true });
+    await writeFile(skill, saveSkillText({ repoRoot: "/home/ada/notes" }));
+    await writeFile(machine.settings, "{ model: opus\n");
+    const brokenSettings = await run(uninstallCommand, { config, args: [] });
+    const goneWithBrokenSettings = !existsSync(skill);
+    await writeFile(machine.settings, "{}\n");
+    await mkdir(dirname(skill), { recursive: true });
+    await writeFile(skill, saveSkillText({ repoRoot: "/home/ada/notes" }));
+    await chmod(dirname(skill), 0o555);
+    const locked = await run(uninstallCommand, { config, args: [] });
+    await chmod(dirname(skill), 0o755);
+    expect({
+      unreadable: unreadable.stderr,
+      locked: locked.stderr,
+      saysRemoved: locked.stdout.includes("Removed the zambil-save skill"),
+      isThere: existsSync(skill),
+      brokenSettings: brokenSettings.code,
+      goneWithBrokenSettings,
+    }).toEqual({
+      brokenSettings: 1,
+      goneWithBrokenSettings: true,
+      unreadable: expect.stringContaining(
+        `zambil kept the zambil-save skill: cannot read ${skill}: `,
+      ),
+      locked: expect.stringContaining(`zambil cannot remove ${skill}: `),
+      saysRemoved: false,
+      isThere: true,
     });
   });
 });

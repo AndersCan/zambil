@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:f
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
 import { installCommand } from "../install/install-command.ts";
+import { uninstallCommand } from "../install/uninstall-command.ts";
 import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
 import { join } from "node:path";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
@@ -17,7 +18,6 @@ interface Setup {
   repo: string;
   link: string;
   settings: string;
-  skill: string;
 }
 
 const silent = { write: () => {}, error: () => {} };
@@ -39,8 +39,7 @@ async function installedSetup(): Promise<Setup> {
   const code = await installCommand.run({ args, config, input, output: silent, now });
   if (code !== 0) throw new Error(`zambil install exited with ${code}`);
   const settings = join(claude, "settings.json");
-  const skill = join(claude, "skills", "zambil-save", "SKILL.md");
-  return { config, home, repo, link, settings, skill };
+  return { config, home, repo, link, settings };
 }
 
 async function doctor(config: CliConfig) {
@@ -58,7 +57,8 @@ async function doctor(config: CliConfig) {
 }
 
 function hookLines(stdout: string): string[] {
-  return stdout.split("\n").filter((line) => line.includes("hook"));
+  const lines = stdout.split("\n");
+  return lines.filter((line) => line.includes("hook") && !line.includes("on your PATH"));
 }
 
 /** The lines about similar notes, and the lines under a failed check. */
@@ -76,7 +76,7 @@ describe("zambil doctor", () => {
       code,
       last: stdout.trimEnd().split("\n").at(-1),
     }).toEqual({
-      levels: ["ok", "ok", "ok", "ok", "ok", "ok", "ok", "ok"],
+      levels: ["ok", "ok", "ok", "ok", "ok", "ok", "ok"],
       code: 0,
       last: "Nothing to fix.",
     });
@@ -123,20 +123,15 @@ describe("zambil doctor", () => {
         ],
         fixes: ["zambil install"],
       },
-      {
-        level: "skip",
-        text: `The zambil-save skill is in ${setup.skill}. zambil cannot compare it without the notes folder.`,
-      },
       { level: "skip", text: "Similar notes: needs the notes folder." },
     ]);
   });
 
-  test("reports a note that names a new hook, a missing skill and a missing model, and exits with 1", async () => {
+  test("reports a note that names a new hook and a missing model, and exits with 1", async () => {
     const setup = await installedSetup();
     const note =
       "---\ndescription: Quote the paths in a shell command.\nhooks: PreToolUse\n---\nQuote.\n";
     await writeFile(join(setup.repo, "shell.md"), note);
-    await rm(setup.skill);
     const { code, stdout } = await doctor(setup.config);
     const lines = stdout.split("\n").filter((line) => !line.startsWith("ok "));
     const modelFolder = join(setup.home, ".cache", "zambil", "models", "multi-qa-minilm-l6-cos-v1");
@@ -148,14 +143,12 @@ describe("zambil doctor", () => {
         `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
         "      PreToolUse has no zambil hook, but the note shell.md names it.",
         "      Fix: zambil install",
-        `fail  The zambil-save skill is not installed: ${setup.skill} does not exist. The agent cannot save a note.`,
-        "      Fix: zambil install",
         expect.stringMatching(
           `^fail  The model for similar notes is not in ${modelFolder}/\\w+, so the hook adds no similar notes\\.$`,
         ),
         "      Fix: zambil index   # downloads about 23 MB",
         "",
-        "3 problems to fix. Fix them from the top down, because a later problem can come from an earlier one. Then run zambil doctor again.",
+        "2 problems to fix. Fix them from the top down, because a later problem can come from an earlier one. Then run zambil doctor again.",
         "",
       ],
     });
@@ -185,7 +178,87 @@ describe("zambil doctor", () => {
         `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
         "      zambil hook runs at PreToolUse for Bash, but zambil install now writes it for Bash, Edit, Write.",
       ],
-      fixed: expect.stringMatching(/^ok {4}The zambil hooks in .* are up to date/),
+      fixed: `ok    hooks for SessionStart, UserPromptSubmit, PreToolUse are wired in ${setup.settings}.`,
+    });
+  });
+
+  test("needs only the prompt hook when no note names one, fails once a note does, and says ok after install", async () => {
+    const setup = await installedSetup();
+    const args = ["--repo", setup.repo, "--offline"];
+    function install() {
+      return installCommand.run({ args, config: setup.config, input, output: silent, now });
+    }
+    async function hooksResult(config = setup.config) {
+      const results = await runChecks(config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+      return results[5];
+    }
+    await writeFile(join(setup.repo, "welcome.md"), "Hello.\n");
+    const stale = await hooksResult();
+    await install();
+    const none = await hooksResult();
+    await rename(setup.repo, `${setup.repo}-moved`);
+    const unknown = await hooksResult();
+    await rename(`${setup.repo}-moved`, setup.repo);
+    await writeFile(join(setup.repo, "welcome.md"), "---\nhooks: SessionStart\n---\nHello.\n");
+    const missing = await hooksResult();
+    await install();
+    const wired = await hooksResult();
+    const unlinked = await hooksResult({ ...setup.config, searchPath: [] });
+    await uninstallCommand.run({ args: [], config: setup.config, input, output: silent, now });
+    const uninstalled = await hooksResult();
+    const mismatch = `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`;
+    expect({ stale, none, unknown, missing, wired, unlinked }).toEqual({
+      stale: {
+        level: "fail",
+        text: mismatch,
+        details: ["zambil hook runs at SessionStart, but zambil install no longer adds it there."],
+        fixes: ["zambil install"],
+      },
+      none: {
+        level: "ok",
+        text: `hooks for UserPromptSubmit are wired in ${setup.settings}.`,
+      },
+      unknown: {
+        level: "fail",
+        text: mismatch,
+        details: [`The hooks read the notes folder ${setup.repo}, which does not exist.`],
+        fixes: ["zambil install"],
+      },
+      missing: {
+        level: "fail",
+        text: mismatch,
+        details: ["SessionStart has no zambil hook, but the note welcome.md names it."],
+        fixes: ["zambil install"],
+      },
+      wired: {
+        level: "ok",
+        text: `hooks for UserPromptSubmit, SessionStart are wired in ${setup.settings}.`,
+      },
+      unlinked: {
+        level: "skip",
+        text: `The zambil hooks in ${setup.settings} run at UserPromptSubmit, SessionStart. zambil cannot compare them with what install writes until the problems above are fixed.`,
+      },
+    });
+    expect(uninstalled).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
+      fixes: ["zambil install"],
+    });
+  });
+
+  test("fails the hooks check with no zambil hook, even when the notes folder is gone", async () => {
+    const setup = await installedSetup();
+    await uninstallCommand.run({ args: [], config: setup.config, input, output: silent, now });
+    await rename(setup.repo, `${setup.repo}-moved`);
+    const [, , , , , hooks] = await runChecks(setup.config, {
+      repoFlag: undefined,
+      nodeVersion: "24.1.0",
+    });
+    await rename(`${setup.repo}-moved`, setup.repo);
+    expect(hooks).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
+      fixes: ["zambil install"],
     });
   });
 

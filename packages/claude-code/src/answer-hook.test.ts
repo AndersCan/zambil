@@ -163,7 +163,7 @@ describe("answerHook", () => {
     expect(stdouts).toEqual(["", ""]);
   });
 
-  test("gives a subagent the current SessionStart notes and the notes that name SubagentStart", async () => {
+  test("gives a subagent only the notes that name SubagentStart, not the SessionStart notes", async () => {
     const { stdout } = await answer(
       hookPayload("SubagentStart", { agent_id: "a1", agent_type: "Explore" }),
     );
@@ -171,12 +171,6 @@ describe("answerHook", () => {
       hookSpecificOutput: {
         hookEventName: "SubagentStart",
         additionalContext: [
-          '<zambil-note name="welcome" kind="note" reason="subagent-start" path="session/welcome.md">',
-          "Description: Session start.",
-          "",
-          "Welcome.",
-          "</zambil-note>",
-          "",
           '<zambil-note name="subagents" kind="note" reason="subagent-start" path="subagents.md">',
           "Report in short lines.",
           "</zambil-note>",

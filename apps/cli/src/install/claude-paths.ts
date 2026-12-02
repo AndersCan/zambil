@@ -12,7 +12,7 @@ export function settingsPath(config: CliConfig): string {
   return join(claudeFolder(config), "settings.json");
 }
 
-/** The `SKILL.md` of the skill that tells the agent how to write a note. */
+/** The `SKILL.md` of the skill that earlier versions of zambil wrote. */
 export function saveSkillPath(config: CliConfig): string {
   return join(claudeFolder(config), "skills", saveSkillName, "SKILL.md");
 }

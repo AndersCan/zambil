@@ -1,6 +1,8 @@
 import { downloadText, refreshHookList } from "@zambil/claude-code/refresh-hook-list";
 import { left, right, wrap } from "@zambil/core/either";
-import { readOptionalText, replaceText } from "./text-file.ts";
+import { rm, rmdir } from "node:fs/promises";
+import { readOptionalText } from "./text-file.ts";
+import { dirname } from "node:path";
 import { saveSkillPath, settingsPath } from "./claude-paths.ts";
 import { changeSettings } from "./settings-file.ts";
 import type { CommandRunOptions } from "../command.ts";
@@ -14,7 +16,7 @@ import { isNever } from "@zambil/core/is-never";
 import { loadHookList } from "@zambil/claude-code/load-hook-list";
 import type { Note } from "@zambil/core/note";
 import type { SaveResult } from "./settings-file.ts";
-import { saveSkillText } from "@zambil/claude-code/save-skill";
+import { isWrittenSaveSkill } from "@zambil/claude-code/save-skill";
 import { toolMatchers } from "@zambil/claude-code/tool-matchers";
 
 /** `offline` skips the hook list from the Claude Code docs and the model download. */
@@ -46,17 +48,31 @@ async function refreshList(options: CommandRunOptions): Promise<void> {
   );
 }
 
-interface SkillOptions {
-  repoRoot: string;
-}
-
-async function saveSkill(path: string, options: SkillOptions): Promise<Either<string, SaveResult>> {
-  const text = saveSkillText(options);
-  const before = await readOptionalText(path);
-  if (before.ok && before.value === text) return right("unchanged");
-  const written = await replaceText(path, { text });
-  if (!written.ok) return written;
-  return right("changed");
+/**
+ * Removes the zambil-save skill that an earlier version wrote. A file with any other text is the
+ * user's, so it stays, and zambil says so.
+ */
+export async function removeSaveSkill(options: CommandRunOptions): Promise<void> {
+  const { output } = options;
+  const path = saveSkillPath(options.config);
+  const text = await readOptionalText(path);
+  if (!text.ok) {
+    output.error(`zambil kept the zambil-save skill: ${text.error}\n`);
+    return;
+  }
+  if (text.value === undefined) return;
+  if (!isWrittenSaveSkill(text.value)) {
+    output.write(`Kept ${path}, because it is not the text that zambil wrote.\n`);
+    return;
+  }
+  const removed = await wrap(rm(path));
+  if (!removed.ok) {
+    output.error(`zambil cannot remove ${path}: ${String(removed.error)}\n`);
+    return;
+  }
+  // A folder with other files of the user stays.
+  await wrap(rmdir(dirname(path)));
+  output.write(`Removed the zambil-save skill from ${path}.\n`);
 }
 
 async function indexNotes(repo: ConfigurationRepo, options: CommandRunOptions): Promise<void> {
@@ -190,27 +206,18 @@ async function indexStep(repo: ConfigurationRepo, options: SetUpClaudeCodeOption
 }
 
 /**
- * Adds the zambil hooks and the zambil-save skill to Claude Code. Online, it also refreshes the hook
- * list first and indexes the notes last. It never changes a note. A failed refresh or index is
- * reported, not an error.
+ * Adds the hooks that the notes name to Claude Code, returns their names, and removes the zambil-save
+ * skill of an earlier version. Online, it also refreshes the hook list first and indexes the notes
+ * last. It never changes a note. A failed refresh or index is reported, not an error.
  */
 export async function setUpClaudeCode(
   repo: ConfigurationRepo,
   options: SetUpClaudeCodeOptions,
 ): Promise<Either<string, undefined>> {
-  const { run } = options;
   await refreshStep(options);
   const handlers = await installHandlers(repo, options);
   if (!handlers.ok) return handlers;
-
-  const skillPath = saveSkillPath(run.config);
-  const skill = await saveSkill(skillPath, { repoRoot: repo.root });
-  if (!skill.ok) return skill;
-  const skillMessage = describeSave(skill.value, {
-    changed: `Installed the zambil-save skill in ${skillPath}.`,
-    unchanged: `The zambil-save skill in ${skillPath} is up to date.`,
-  });
-  run.output.write(`${skillMessage}\n`);
+  await removeSaveSkill(options.run);
   await indexStep(repo, options);
   return right(undefined);
 }

@@ -61,12 +61,12 @@ function runSaveGuide(options: CommandRunOptions): ExitCode {
 export const saveGuideCommand: Command = {
   summary: "Print what an agent must know before it writes a note.",
   usage: "Usage: zambil save-guide [--repo <path>]",
-  details: "The zambil-save skill tells the agent to run it.",
+  details: "Ask the agent to run it before it writes a note.",
   audience: "agent",
   options: [
     {
       flag: "--repo <path>",
-      text: "Accepted, so that the zambil-save skill can pass it. The guide is the same for every repo.",
+      text: "Accepted, so that the same --repo works for every command. The guide is the same for every repo.",
     },
   ],
   run: runSaveGuide,

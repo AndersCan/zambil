@@ -361,7 +361,14 @@ describe("saveCommand and zambil install", () => {
       input: toolNote,
       config,
     });
-    expect({ atStart, atTool, inOtherRepo }).toEqual({
+    await writeFile(settings, "{}");
+    const withoutHooks = await run(["pipes", "--repo", otherRoot, "--no-expires"], {
+      input: toolNote.replace("Shell.", "Join two programs with a pipe."),
+      config,
+    });
+    const atNoHooks = withoutHooks.stderr.split("\n")[0];
+    expect({ atStart, atTool, inOtherRepo, atNoHooks }).toEqual({
+      atNoHooks: `The note names PreToolUse, but the zambil hooks in ${settings} do not run there yet for this note.`,
       atStart: { code: 0, stdout: "Created greet.md.\n", stderr: "" },
       atTool: {
         code: 0,

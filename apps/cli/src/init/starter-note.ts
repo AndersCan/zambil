@@ -2,26 +2,22 @@
 export const starterNoteName = "zambil-welcome";
 
 /**
- * The text of the starter note. It names `SessionStart`, so the next Claude Code session shows that
- * the setup works, and it tells the user how to write a note and how to remove this one.
+ * The text of the starter note. It names no hook, so a session does not show it; the user adds it to
+ * a prompt with `z:zambil-welcome`, and it tells the user how to write a note and how to remove this one.
  */
 export const starterNoteText = [
   "---",
-  "description: Shows that zambil works, and how to write a note.",
-  "hooks: [SessionStart]",
+  "description: Shows how to write a zambil note, and how to add one with z:<name>.",
   "---",
   "",
-  "zambil adds this note at the start of each Claude Code session. `zambil init` wrote it as the first note, so the user can see that the setup works.",
-  "",
-  "Start your first reply of the session with this line, then answer as usual. A subagent skips the line, because the main agent already said it:",
-  "",
-  "> zambil works: the zambil-welcome note reached me. To stop this line, remove `hooks: [SessionStart]` from zambil-welcome.md in your notes folder, or delete the note.",
+  "zambil adds a note to a Claude Code prompt when the prompt has `z:<name>`. `zambil init` wrote this note so the user can try that.",
   "",
   "If the user asks how to use zambil, tell them:",
   "",
-  '- To write a note, ask the agent, for example "Write a zambil note that we use pnpm, never npm". The agent uses the zambil-save skill.',
-  "- A note with `hooks: [SessionStart]` reaches the agent at the start of each session, like this one. It reaches each subagent too.",
-  "- `z:<name>` in a prompt adds the note with that name next to the prompt.",
+  '- To write a note, ask the agent, for example "Run zambil save-guide, then write a zambil note that we use pnpm, never npm".',
+  "- `z:<name>` in a prompt adds the note with that name next to the prompt, for example `z:zambil-welcome`.",
+  "- A note with `hooks: [SessionStart]` reaches the agent at the start of each session. To reach each subagent too, a note must name `SubagentStart`.",
+  "- After a note names a new hook, run `zambil install`.",
   "- The notes folder opens in Obsidian, as a vault or as a folder in a vault.",
   "",
 ].join("\n");

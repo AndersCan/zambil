@@ -36,6 +36,8 @@ The verdicts:
 
 ## Results
 
+These tests ran when `zambil install` also wrote a `zambil-save` skill. It does not write one now.
+
 | #   | Prompt (short)                                           | What zambil added                         | What Haiku did                                                                                                                         | Verdict     |
 | --- | -------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
 | 1   | Which command adds lodash?                               | `preferences` at `SessionStart`           | Answered `pnpm add lodash`.                                                                                                            | Used        |

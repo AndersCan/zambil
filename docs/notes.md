@@ -335,7 +335,7 @@ The core names no agent tool. The caller passes a `RenderWording` with how to op
 
 ## Claude Code
 
-`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. At each hook, it adds the current notes whose `hooks` name that hook, filtered by `tools` at a tool hook. At `SubagentStart`, it also adds the `SessionStart` notes. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax, the hook list and `zambil install`. The hook warnings of `zambil check` come from the adapter, with the hook list from the Claude Code hooks reference.
+`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. At each hook, it adds the current notes whose `hooks` name that hook, filtered by `tools` at a tool hook. A subagent gets no `SessionStart`, so a note reaches it only when it names `SubagentStart`. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax, the hook list and `zambil install`. The hook warnings of `zambil check` come from the adapter, with the hook list from the Claude Code hooks reference.
 
 ## The core library
 

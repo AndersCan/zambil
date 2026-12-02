@@ -252,8 +252,7 @@ describe("hookCommand", () => {
         },
       },
       projectHooks: { code: 0, stdout: "" },
-      noSubagents:
-        "zambil: Subagents get no SessionStart notes, because no zambil hook runs at SubagentStart. Run zambil doctor to see the fix.",
+      noSubagents: undefined,
       noSessionNote:
         "zambil: The notes for PreToolUse do not reach the agent, because no zambil hook runs there. Run zambil doctor to see the fix.",
       subagentOnly:
@@ -331,9 +330,9 @@ describe("hookCommand", () => {
       ["f"],
       ["s"],
       ["a"],
-      ["s"],
-      ["a"],
-      ["s"],
+      [],
+      ["a", "s"],
+      [],
       ["a"],
       ["a"],
     ]);

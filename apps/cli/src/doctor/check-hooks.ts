@@ -8,7 +8,6 @@ import type { HookList } from "@zambil/claude-code/hook-list";
 import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
 import { installHookCommand } from "../install/install-hook-command.ts";
 import { isAbsolute } from "node:path";
-import type { Note } from "@zambil/core/note";
 import { parseHookCommand } from "./parse-hook-command.ts";
 import { readSettings } from "../install/settings-file.ts";
 import { settingsPath } from "../install/claude-paths.ts";
@@ -21,18 +20,6 @@ export interface CheckHooksOptions {
   zambilPath: string | undefined;
   hookList: HookList;
   repoFlag: string | undefined;
-}
-
-interface WhyOptions {
-  notes: Note[];
-}
-
-function whyInstalled(hook: string, options: WhyOptions): string {
-  const note = options.notes.find((candidate) => candidate.hooks.includes(hook));
-  if (note !== undefined) return `the note ${note.path} names it`;
-  const subagentReason = "zambil always installs it, so that subagents get the SessionStart notes";
-  if (hook === "SubagentStart") return subagentReason;
-  return "zambil always installs it";
 }
 
 interface EventProblemsOptions {
@@ -53,8 +40,10 @@ function eventProblems(events: string[], options: EventProblemsOptions): string[
   const problems: string[] = [];
   for (const hook of expected) {
     if (events.includes(hook)) continue;
-    const why = whyInstalled(hook, { notes: repo.notes });
-    problems.push(`${hook} has no zambil hook, but ${why}.`);
+    const naming = repo.notes.find((note) => note.hooks.includes(hook));
+    const reason =
+      naming === undefined ? "zambil install adds it" : `the note ${naming.path} names it`;
+    problems.push(`${hook} has no zambil hook, but ${reason}.`);
   }
   for (const hook of events) {
     if (expected.includes(hook)) continue;
@@ -151,5 +140,5 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
       text: `The zambil hooks in ${path} run at ${eventText}. zambil cannot compare them with what install writes until the problems above are fixed.`,
     };
   }
-  return { level: "ok", text: `The zambil hooks in ${path} are up to date: ${eventText}.` };
+  return { level: "ok", text: `hooks for ${eventText} are wired in ${path}.` };
 }

@@ -24,8 +24,6 @@ function needsModel(repo: ConfigurationRepo, options: SessionProblemsOptions): P
   return checkModel({ environment: options.config.environment });
 }
 
-const subagentStart = "SubagentStart";
-
 interface NarrowHooksOptions {
   notes: Note[];
   installed: Record<string, string | undefined>;
@@ -50,33 +48,10 @@ function narrowHookProblems(narrow: string[]): string[] {
   ];
 }
 
-interface MissingHookOptions {
-  notes: Note[];
-}
-
-/**
- * `SubagentStart` also carries the `SessionStart` notes to subagents. Without a note that names it, it
- * matters only when a `SessionStart` note exists.
- */
-function missingHookProblems(missing: string[], options: MissingHookOptions): string[] {
-  const problems: string[] = [];
-  const { notes } = options;
-  const namesSubagentStart = notes.some((note) => note.hooks.includes(subagentStart));
-  const hasSessionNote = notes.some((note) => note.hooks.includes("SessionStart"));
-  const isOwnLine = namesSubagentStart && !hasSessionNote;
-  const lost = missing.filter((hook) => hook !== subagentStart || isOwnLine);
-  if (lost.length > 0) {
-    const names = lost.join(", ");
-    problems.push(
-      `The notes for ${names} do not reach the agent, because no zambil hook runs there.`,
-    );
-  }
-  if (missing.includes(subagentStart) && hasSessionNote) {
-    problems.push(
-      "Subagents get no SessionStart notes, because no zambil hook runs at SubagentStart.",
-    );
-  }
-  return problems;
+function missingHookProblems(missing: string[]): string[] {
+  if (missing.length === 0) return [];
+  const names = missing.join(", ");
+  return [`The notes for ${names} do not reach the agent, because no zambil hook runs there.`];
 }
 
 /**
@@ -100,7 +75,7 @@ export async function findSessionProblems(
     const missing = expected.filter(
       (hook) => hook !== options.hookEventName && hooks.value[hook] === undefined,
     );
-    problems.push(...missingHookProblems(missing, { notes: repo.notes }));
+    problems.push(...missingHookProblems(missing));
     const installed = settings.ok ? listZambilMatchers(settings.value) : settings;
     if (installed.ok) {
       const narrow = narrowHooks(expected, { notes: repo.notes, installed: installed.value });

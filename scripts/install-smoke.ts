@@ -91,14 +91,18 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
   const notes = join(home, "notes");
   run(zambil, ["init", notes], { env });
   makeNotesOld(notes);
-  const payload = JSON.stringify({ hook_event_name: "SessionStart", source: "startup", cwd: home });
+  const payload = JSON.stringify({
+    hook_event_name: "UserPromptSubmit",
+    prompt: "z:zambil-welcome please",
+    cwd: home,
+  });
   const hook = run(zambil, ["hook", "--repo", notes], { env, input: payload });
   const search = run(zambil, ["search", "does zambil work"], { env });
   const doctor = run(zambil, ["doctor"], { env });
 
   const result = {
     version: /^zambil \d+\.\d+\.\d+\n$/.test(version),
-    hookAddsStarterNote: hook.includes("zambil-welcome"),
+    zAddsStarterNote: hook.includes("zambil-welcome"),
     searchRuns: search.length > 0,
     // Without a key for the bundled parser, zambil keeps no note cache, and every hook gets slower.
     keepsNoteCache: existsSync(join(home, ".cache", "zambil", "notes")),
@@ -108,7 +112,7 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
     result,
     {
       version: true,
-      hookAddsStarterNote: true,
+      zAddsStarterNote: true,
       searchRuns: true,
       keepsNoteCache: true,
       doctor: "Nothing to fix.",

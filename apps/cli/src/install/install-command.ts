@@ -47,14 +47,15 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
   return hasFailed ? 1 : 0;
 }
 
-/** `zambil install`: adds the zambil hooks and the zambil-save skill to the Claude Code settings. */
+/** `zambil install`: adds the hooks that the notes name to the Claude Code settings. */
 export const installCommand: Command = {
-  summary: "Install the zambil hooks and the zambil-save skill in Claude Code.",
+  summary: "Install the hooks that your notes name in Claude Code.",
   usage: "Usage: zambil install [--repo <path>] [--offline]",
   details: [
-    "It adds `zambil hook` at UserPromptSubmit, SessionStart and SubagentStart, and at each other hook that a note names, and keeps every other setting and hook. At PreToolUse, PostToolUse and PostToolUseFailure, when each note there names its tools, the hook runs only for those tools.",
+    "It adds `zambil hook` at each hook that a note names and that can add context, removes it from every other hook, and keeps every other setting and hook. It always adds `UserPromptSubmit`, which is silent when no note matches the prompt. At PreToolUse, PostToolUse and PostToolUseFailure, when each note there names its tools, the hook runs only for those tools.",
     "It reads the hook list from the Claude Code docs and indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
+    "It also removes the zambil-save skill of an earlier version, unless someone edited it.",
     "It never changes a note. Run it again after a note names a new hook or changes its tools. `zambil uninstall` removes it.",
   ].join("\n"),
   options: [

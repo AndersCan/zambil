@@ -21,19 +21,13 @@ function matchesTools(note: Note, options: ToolFilterOptions): boolean {
   return input.toolNames.some((name) => note.tools.includes(name));
 }
 
-/**
- * A subagent starts with a context of its own and gets no `SessionStart`, so a standing note of the
- * session reaches it at `SubagentStart`.
- */
+/** A note reaches a hook that it names. A subagent gets the `SessionStart` notes only when a note names `SubagentStart`. */
 function namesHook(note: Note, options: ToolFilterOptions): boolean {
-  const { hookEventName } = options.input;
-  if (note.hooks.includes(hookEventName)) return true;
-  return hookEventName === "SubagentStart" && note.hooks.includes("SessionStart");
+  return note.hooks.includes(options.input.hookEventName);
 }
 
 /**
- * The current notes whose `hooks` name the hook that runs, and the `SessionStart` notes at
- * `SubagentStart`. At a tool hook, a note with `tools` matches only when one of the tools runs. A note
+ * The current notes whose `hooks` name the hook that runs. At a tool hook, a note with `tools` matches only when one of the tools runs. A note
  * with `projects` or `paths` matches only in that place. An expired note is left out, never shown as current.
  */
 export function selectHookNotes(notes: Note[], options: SelectHookNotesOptions): Note[] {

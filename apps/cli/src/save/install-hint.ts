@@ -19,8 +19,8 @@ export interface InstallHintOptions {
 
 /**
  * What to print when the note names a hook that install adds but that has no zambil hook in the Claude
- * Code settings yet. A hook that is already there, such as `SessionStart`, needs no install. When no
- * zambil hook in the user settings reads this repo, install would move the hooks, so it says nothing.
+ * Code settings yet. A hook that is already there needs no install. When the zambil hooks in the user
+ * settings read only other repos, install would move them, so it says nothing.
  */
 export async function installHint(
   note: Note,
@@ -34,8 +34,8 @@ export async function installHint(
   const installed = settings.ok ? listZambilHooks(settings.value) : settings;
   if (!installed.ok) return undefined;
   const commands = Object.values(installed.value).flat();
-  const servesRepo = commands.some((command) => parseHookCommand(command).repoRoot === repo.root);
-  if (!servesRepo) return undefined;
+  const readsRepo = commands.some((command) => parseHookCommand(command).repoRoot === repo.root);
+  if (commands.length > 0 && !readsRepo) return undefined;
   const listed = settings.ok ? listZambilMatchers(settings.value) : settings;
   const matchers = listed.ok ? listed.value : {};
   const needed = note.tools.length === 0 ? undefined : note.tools.join("|");

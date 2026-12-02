@@ -12,7 +12,7 @@ The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, 
 
 It adds the content of two kinds of note, and offers a third:
 
-1. Each current note whose `hooks` property names the hook that runs. At `SubagentStart`, also each current note that names `SessionStart`, because a subagent starts with a context of its own and gets no `SessionStart`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`. At a tool hook, a note with a `tools` property applies only to those tools. A note without `tools` applies to every tool. Names compare exactly, so write `PreToolUse` and `Bash` as Claude Code writes them.
+1. Each current note whose `hooks` property names the hook that runs. A subagent starts with a context of its own and gets no `SessionStart`, so a note reaches it at `SubagentStart` only when it names `SubagentStart`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`. At a tool hook, a note with a `tools` property applies only to those tools. A note without `tools` applies to every tool. Names compare exactly, so write `PreToolUse` and `Bash` as Claude Code writes them.
 2. At `UserPromptSubmit`, each note that the user names with `z:<name>` in the prompt. See [Name a note in a prompt](#name-a-note-in-a-prompt).
 3. At `UserPromptSubmit`, an offer for each current note whose description is similar to the prompt. See [Similar notes](#similar-notes).
 
@@ -119,15 +119,15 @@ To update the bundled list, run `zambil install` and copy the file:
 cp ~/.cache/zambil/claude-code-hooks.json packages/claude-code/src/hook-list/bundled-hook-list.json
 ```
 
-`zambil check` gives a warning for each hook name in `hooks` that zambil never answers: a hook that cannot add context, or a name that is not in the list. Names compare exactly, so for `sessionstart` the warning says to write `SessionStart`.
+`zambil check` reports each hook name in `hooks` that zambil never answers: a warning for a hook that cannot add context, and a warning for a name that is not in the list. Names compare exactly, so for `sessionstart` the warning says to write `SessionStart`.
 
 ## Install the hooks
 
 Run `zambil install`. The root `README.md` tells you how to install `zambil` first. `zambil install` does these steps:
 
 1. It refreshes the hook list. See [The hook list](#the-hook-list).
-2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit`, for `SessionStart`, for `SubagentStart`, and for each other context hook that a note names. `SessionStart` is always there, for the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session). `SubagentStart` is always there, so that each subagent gets the `SessionStart` notes. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
-3. It writes the `zambil-save` skill, `skills/zambil-save/SKILL.md` in the same folder. If the user asks for a note, the skill tells the agent to run `zambil save-guide` and `zambil save`. It tells the agent to pass on a `zambil install` command only when `zambil save` prints one.
+2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit` and for each other context hook that a note names, and for no other. The `UserPromptSubmit` hook is silent when no note matches the prompt, and `z:<name>` works without a note that names it. A subagent gets the `SessionStart` notes only when a note names `SubagentStart`, and the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session) needs a note that names `SessionStart`. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
+3. It removes the `zambil-save` skill of an earlier version, `skills/zambil-save/SKILL.md` in the same folder, if the file is the text that zambil 0.1.0 wrote. It keeps any other text, and says so. zambil installs no skill. To let the agent write a note, ask it to run `zambil save-guide`.
 4. It indexes the descriptions with `@zambil/embed`, the same as `zambil index`. The first run downloads the model.
 
 `--offline` skips steps 1 and 4. If step 1 or 4 fails, `zambil install` prints why and does the other steps. If the settings file is not valid JSON, or its `hooks` value has the wrong shape, it changes nothing and exits with 1. If `zambil` is not on the `PATH`, it prints how to install it and exits with 2. With `--repo`, it also saves the repo in the user configuration file. At the end, it prints the problems that `zambil check` finds, and it exits with 1 if one is an error.
@@ -148,7 +148,7 @@ With fnm, the folder of `zambil` on the `PATH` can be a link that lives only as 
 
 At `PreToolUse`, `PostToolUse` and `PostToolUseFailure`, Claude Code starts the handler only for the tools in its `matcher`. Each start of `zambil hook` costs 40 ms to 150 ms. So when each note on such a hook has a `tools` property, the handler gets a `matcher` with all of those tools, for example `Bash|Edit`. If one note on the hook has no `tools`, the handler has no matcher and runs for every tool. A tool name with a character other than a letter, a digit, `_` or `-` also gives no matcher, because Claude Code reads such a matcher as a pattern. `PostToolBatch` never gets a matcher. zambil still filters by `tools` itself. After a note changes its `tools`, run `zambil install` again. `zambil doctor` reports a matcher that differs from what install writes now.
 
-zambil knows its handlers by the words `zambil hook` in the command. `zambil uninstall` removes each such handler and the `zambil-save` skill. If zambil emptied an event or the `hooks` object, it removes that too. It keeps an event that was empty before.
+zambil knows its handlers by the words `zambil hook` in the command. `zambil uninstall` removes each such handler, and the `zambil-save` skill by the rule in step 3. If zambil emptied an event or the `hooks` object, it removes that too. It keeps an event that was empty before.
 
 To make sure that the hook finds your notes, run the command of a handler with a `SessionStart` payload. It must print a JSON object with your `SessionStart` notes. If no note names `SessionStart`, it prints nothing. A note with `projects` or `paths` applies only when `cwd` is in that project or under that path, so run the command from that project:
 
@@ -166,12 +166,11 @@ At `SessionStart`, the hook also checks the setup and warns the user in one shor
 
 - zambil cannot find or read the notes folder, for example after you moved it.
 - A note names a hook that has no zambil handler in the user settings, for example after a new note. If the user settings have no zambil handler at all, the hook runs from other settings, such as those of a project, and this case gives no warning.
-- A note names `SessionStart`, but the user settings have no zambil handler at `SubagentStart`, so subagents do not get it. An install from before zambil added `SessionStart` notes to subagents has this problem.
 - The `matcher` of a zambil handler leaves out a tool that a note names, for example after a note added `Edit` to its `tools`.
 - zambil cannot read the user settings of Claude Code.
 - A note has a description, but the model for similar notes is missing.
 
-The warning ends with `Run zambil doctor to see the fix.` It comes when a session starts, resumes or clears, and not after `compact`. The check reads the settings file and the sizes of the two model files, so it adds a few milliseconds to `SessionStart` only. If the check itself fails, the hook gives no warning and adds its notes as before. An install from before this warning has no `SessionStart` handler, so run `zambil install` once.
+The warning ends with `Run zambil doctor to see the fix.` It comes when a session starts, resumes or clears, and not after `compact`. The check reads the settings file and the sizes of the two model files, so it adds a few milliseconds to `SessionStart` only. If the check itself fails, the hook gives no warning and adds its notes as before. The warning comes only when a note names `SessionStart`, because only then does zambil run there.
 
 ## Speed
 
@@ -201,8 +200,8 @@ The first hook after an update of zambil parses every note again. So does a hook
 - `src/answer-hook.ts`: `answerHook` turns a parsed hook input, a loaded repo and the similar notes into the standard output. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
 - `src/similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
 - `src/hook-input/`: the tool hook names, and `parseHookInput`, which reads the JSON from Claude Code.
-- `src/hook-list/`: the hook list. `parseHooksReference` reads the page, `refreshHookList` keeps the list in the cache, `loadHookList` reads it, and `checkHookNames` gives the warnings of `zambil check`.
-- `src/install/`: the changes to the Claude Code settings, the hook command and the `zambil-save` skill, for `zambil install` and `zambil uninstall`.
+- `src/hook-list/`: the hook list. `parseHooksReference` reads the page, `refreshHookList` keeps the list in the cache, `loadHookList` reads it, and `checkHookNames` gives the hook name problems of `zambil check`.
+- `src/install/`: the changes to the Claude Code settings, the hook command and the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
 - `src/hook-notes/`: the notes that name the hook that runs.
 - `src/recall/`: `z:<name>` in a prompt.
 - `src/context/`: the wording for Claude Code, the block of a note, the size budget and the JSON output.
