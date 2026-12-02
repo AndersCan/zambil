@@ -1,17 +1,16 @@
 import { describe, expect, test } from "vite-plus/test";
+import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
 import { installCommand } from "../install/install-command.ts";
-import { uninstallCommand } from "../install/uninstall-command.ts";
-import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
 import { join } from "node:path";
-import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
+import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
 import { runChecks } from "./doctor-command.ts";
 import { tmpdir } from "node:os";
+import { uninstallCommand } from "../install/uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
-
 interface Setup {
   config: CliConfig;
   home: string;
@@ -177,12 +176,12 @@ describe("zambil doctor", () => {
       stale: {
         level: "fail",
         text: mismatch,
-        details: ["zambil hook runs at SessionStart, but zambil install no longer adds it there."],
+        details: ["zambil hook runs at session-start, but zambil install no longer adds it there."],
         fixes: ["zambil install"],
       },
       none: {
         level: "ok",
-        text: `hooks for UserPromptSubmit are wired in ${setup.settings}.`,
+        text: `hooks for prompt are wired in ${setup.settings}.`,
       },
       unknown: {
         level: "fail",
@@ -198,11 +197,11 @@ describe("zambil doctor", () => {
       },
       wired: {
         level: "ok",
-        text: `hooks for UserPromptSubmit, SessionStart are wired in ${setup.settings}.`,
+        text: `hooks for prompt, session-start are wired in ${setup.settings}.`,
       },
       unlinked: {
         level: "skip",
-        text: `The zambil hooks in ${setup.settings} run at UserPromptSubmit, SessionStart. zambil cannot compare them with what install writes until the problems above are fixed.`,
+        text: `The zambil hooks in ${setup.settings} run at prompt, session-start. zambil cannot compare them with what install writes until the problems above are fixed.`,
       },
     });
     expect(uninstalled).toEqual({

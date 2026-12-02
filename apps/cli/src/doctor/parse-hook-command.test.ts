@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
+import { hookCommandLine } from "../install/hook-line/hook-command-line.ts";
 import { parseHookCommand } from "./parse-hook-command.ts";
-
 describe("parseHookCommand", () => {
   test("reads the paths back from the command line that install writes, and from older ones", () => {
     const installed = hookCommandLine({

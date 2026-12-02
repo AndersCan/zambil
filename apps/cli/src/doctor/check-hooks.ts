@@ -1,17 +1,14 @@
-import { nameOf } from "@zambil/claude-code/hook-names";
-import { listZambilHooks } from "@zambil/claude-code/settings-hooks";
+import { harness, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { existsSync } from "node:fs";
-import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
+import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "../install/install-hook-command.ts";
 import { isAbsolute } from "node:path";
 import { parseHookCommand } from "./parse-hook-command.ts";
 import { readSettings } from "../install/settings-file.ts";
-import { settingsPath } from "../install/claude-paths.ts";
 import { zambilCommand } from "./zambil-command.ts";
-
 /** What the hooks must match: the repo and `zambil` on the `PATH`, when they are known. */
 export interface CheckHooksOptions {
   config: CliConfig;
@@ -27,11 +24,10 @@ interface EventProblemsOptions {
 /** The hooks that install would add or remove now, for example after a note names a new hook. */
 function eventProblems(events: string[], options: EventProblemsOptions): string[] {
   const { repo } = options;
-  const expected = hooksToInstall(repo.notes);
+  const expected: string[] = hooksToInstall(repo.notes, harness);
   const problems: string[] = [];
-  for (const hook of expected) {
-    if (events.includes(hook)) continue;
-    const name = nameOf(hook) ?? hook;
+  for (const name of expected) {
+    if (events.includes(name)) continue;
     const naming = repo.notes.find((note) => note.hooks.includes(name));
     const reason =
       naming === undefined ? "zambil install adds it" : `the note ${naming.path} names it`;
@@ -85,7 +81,7 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   const path = settingsPath(config);
   const install = zambilCommand("install", options);
   const settings = await readSettings(path);
-  const hooks = settings.ok ? listZambilHooks(settings.value) : settings;
+  const hooks = settings.ok ? harness.report(settings.value) : settings;
   if (!hooks.ok) {
     return {
       level: "fail",

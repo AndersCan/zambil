@@ -1,9 +1,8 @@
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
-import type { CheckResult } from "./check-result.ts";
-import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
 import { readFile, realpath } from "node:fs/promises";
+import type { CheckResult } from "./check-result.ts";
+import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
 import { wrap } from "@zambil/core/either";
-
 /** The line that ends a launcher script of pnpm, with the file that it runs. */
 const shimTarget = /^# cmd-shim-target=(?<target>.+)$/m;
 

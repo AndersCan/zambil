@@ -1,20 +1,19 @@
 import { left, right, wrap } from "@zambil/core/either";
 import { rm, rmdir } from "node:fs/promises";
-import { readOptionalText } from "./text-file.ts";
-import { dirname } from "node:path";
-import { saveSkillPath, settingsPath } from "./claude-paths.ts";
+import { saveSkillPath, settingsPath } from "../harness.ts";
 import { changeSettings } from "./settings-file.ts";
 import type { CommandRunOptions } from "../command.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { countSearchTexts } from "../index/count-search-texts.ts";
+import { dirname } from "node:path";
 import type { Either } from "@zambil/core/either";
-import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
+import { harness } from "../harness.ts";
+import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "./install-hook-command.ts";
-import { installHooks } from "@zambil/claude-code/settings-hooks";
 import { isNever } from "@zambil/core/is-never";
+import { isWrittenSaveSkill } from "../harness.ts";
+import { readOptionalText } from "./text-file.ts";
 import type { SaveResult } from "./settings-file.ts";
-import { isWrittenSaveSkill } from "@zambil/claude-code/save-skill";
-
 /** `offline` skips the model download. */
 export type NetworkMode = "online" | "offline";
 
@@ -99,12 +98,12 @@ async function installHandlers(
   options: InstallHandlersOptions,
 ): Promise<Either<string, undefined>> {
   const { config, output } = options.run;
-  const hookNames = hooksToInstall(repo.notes);
+  const hookNames = hooksToInstall(repo.notes, harness);
   const { zambilPath } = options;
   const command = await installHookCommand(repo.root, { config, zambilPath });
   const path = settingsPath(config);
   const saved = await changeSettings(path, {
-    change: (settings) => installHooks(settings, { command, hookNames }),
+    change: (settings) => harness.connect(settings, { hooks: hookNames, command }),
   });
   if (!saved.ok) return left(`zambil changed nothing in ${path}: ${saved.error}`);
   const hookText = hookNames.join(", ");

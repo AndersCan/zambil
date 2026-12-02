@@ -1,11 +1,9 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { settingsPath } from "./claude-paths.ts";
+import { harness, settingsPath } from "../harness.ts";
 import { changeSettings } from "./settings-file.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
 import { removeSaveSkill } from "./set-up-claude-code.ts";
 import { sharedOptions } from "../parse-command-args.ts";
-import { uninstallHooks } from "@zambil/claude-code/settings-hooks";
-
 async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
   const parsed = parseCommandArgs({ args: options.args, options: sharedOptions });
@@ -14,7 +12,7 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const path = settingsPath(options.config);
-  const saved = await changeSettings(path, { change: uninstallHooks });
+  const saved = await changeSettings(path, { change: (settings) => harness.disconnect(settings) });
   if (!saved.ok) {
     output.error(`zambil changed nothing in ${path}: ${saved.error}\n`);
     await removeSaveSkill(options);

@@ -4,13 +4,12 @@ import { dirname, join } from "node:path";
 import type { CliConfig } from "../config.ts";
 import type { Command } from "../command.ts";
 import { existsSync } from "node:fs";
-import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
+import { hookCommandLine } from "./hook-line/hook-command-line.ts";
 import { installCommand } from "./install-command.ts";
-import { saveSkillText } from "@zambil/claude-code/save-skill";
+import { saveSkillText } from "../harness.ts";
 import { tmpdir } from "node:os";
 import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
-
 const notes = {
   "welcome.md": "---\ndescription: Welcome.\nhooks: [session-start]\n---\nHello.\n",
   "shell.md":
@@ -139,7 +138,7 @@ describe("zambil install and zambil uninstall", () => {
         code: 1,
         stdout: [
           "Skipped the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart, UserPromptSubmit, SubagentStart) in ${settings}.`,
+          `Installed the zambil hooks (session-start, prompt, subagent-start) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
           "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
@@ -165,7 +164,7 @@ describe("zambil install and zambil uninstall", () => {
       second: {
         code: 1,
         stdout: expect.stringContaining(
-          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, SubagentStart) are up to date.`,
+          `In ${settings}, the zambil hooks (session-start, prompt, subagent-start) are up to date.`,
         ),
         stderr: expect.stringContaining("Checked 2 notes: 1 error and 0 warnings."),
       },
@@ -268,7 +267,7 @@ describe("zambil install and zambil uninstall", () => {
       foreign: userSettings.hooks.PreToolUse,
       dropped: [
         "Skipped the model, because of --offline. Run this command again when you are online.",
-        `Installed the zambil hooks (UserPromptSubmit) in ${settings}.`,
+        `Installed the zambil hooks (prompt) in ${settings}.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
         "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
@@ -276,7 +275,7 @@ describe("zambil install and zambil uninstall", () => {
       ],
       none: ["PreToolUse", "UserPromptSubmit"],
       again: [
-        `In ${settings}, the zambil hooks (UserPromptSubmit) are up to date.`,
+        `In ${settings}, the zambil hooks (prompt) are up to date.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
         "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",

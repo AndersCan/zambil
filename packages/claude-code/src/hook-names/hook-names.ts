@@ -1,19 +1,17 @@
-/**
- * zambil's own hook names, as a note writes them in `hooks`, and the Claude Code hook that each one
- * connects. `prompt` is always connected, so a note needs no name for it.
- */
-export const hookEvents: Readonly<Record<string, string>> = {
+import { type HookName, hookNames } from "@zambil/core/harness";
+/** The Claude Code hook event that each zambil hook name connects. */
+export const hookEvents: Record<HookName, string> = {
   "session-start": "SessionStart",
   prompt: "UserPromptSubmit",
   "subagent-start": "SubagentStart",
 };
 
-/** The Claude Code hook that a zambil hook name connects, or `undefined` for any other name. */
-export function eventOf(name: string): string | undefined {
-  return Object.hasOwn(hookEvents, name) ? hookEvents[name] : undefined;
+/** The Claude Code hook event of a zambil hook name. */
+export function eventOf(name: HookName): string {
+  return hookEvents[name];
 }
 
-/** The zambil hook name of a Claude Code hook, or `undefined` when zambil does not answer that hook. */
-export function nameOf(hookEventName: string): string | undefined {
-  return Object.keys(hookEvents).find((name) => hookEvents[name] === hookEventName);
+/** The zambil hook name of a Claude Code hook event, or `undefined` when zambil does not connect that event. */
+export function nameOf(hookEvent: string): HookName | undefined {
+  return hookNames.find((name) => hookEvents[name] === hookEvent);
 }

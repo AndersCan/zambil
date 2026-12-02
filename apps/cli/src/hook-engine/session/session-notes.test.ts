@@ -1,0 +1,82 @@
+import { describe, expect, test } from "vite-plus/test";
+import type { HookInput, HookRequest } from "@zambil/core/harness";
+import { keepSessionNotes, readSessionNotes } from "./session-notes.ts";
+import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { sessionFileMaxAge } from "./session-file.ts";
+import { tmpdir } from "node:os";
+const now = new Date(2026, 10, 27, 9, 0);
+
+interface RequestOptions {
+  sessionId: string;
+}
+
+/** A prompt reads the notes of its context, and a `session-start` starts that context again. */
+function request(hook: "session-start" | "prompt", options: RequestOptions): HookRequest {
+  const session = { sessionId: options.sessionId };
+  const input: HookInput =
+    hook === "prompt" ? { kind: "prompt", hook, prompt: "hi" } : { kind: "plain", hook };
+  return { input, session };
+}
+
+describe("session notes", () => {
+  test("reads a broken file as no notes, keeps no file for an unsafe id, and starts again at SessionStart", async () => {
+    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-sessions-"));
+    const options = { environment: { home: "/home/ada", workingFolder: "/", cacheHome }, now };
+    const folder = join(cacheHome, "zambil", "sessions");
+    await mkdir(folder, { recursive: true });
+    await writeFile(join(folder, "broken.json"), "{ not json");
+    await writeFile(join(folder, "old.json"), '{"notes":{"a":"v1"}}\n');
+    const longAgo = new Date(now.getTime() - sessionFileMaxAge - 1000);
+    await utimes(join(folder, "old.json"), longAgo, longAgo);
+    const unsafe = request("prompt", { sessionId: "../escape" });
+    const kept = await keepSessionNotes(unsafe, { ...options, before: {}, added: { a: "v1" } });
+    const broken = await readSessionNotes(request("prompt", { sessionId: "broken" }), options);
+    const written = await keepSessionNotes(request("prompt", { sessionId: "s1" }), {
+      ...options,
+      before: { a: "v1" },
+      added: { b: "v2" },
+    });
+    const beforeStart = await readSessionNotes(request("prompt", { sessionId: "s1" }), options);
+    const started = await readSessionNotes(request("session-start", { sessionId: "s1" }), options);
+    expect({
+      kept,
+      broken,
+      written,
+      beforeStart,
+      started,
+      unsafe: await readSessionNotes(unsafe, options),
+      files: await readdir(folder),
+      afterStart: await readSessionNotes(request("prompt", { sessionId: "s1" }), options),
+    }).toEqual({
+      kept: { ok: true, value: undefined },
+      broken: { ok: true, value: {} },
+      written: { ok: true, value: undefined },
+      beforeStart: { ok: true, value: { a: "v1", b: "v2" } },
+      started: { ok: true, value: {} },
+      unsafe: { ok: true, value: {} },
+      files: ["broken.json"],
+      afterStart: { ok: true, value: {} },
+    });
+  });
+
+  test("a subagent-start starts the context of its subagent with no note, and a prompt of that subagent reads it", async () => {
+    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-sessions-"));
+    const options = { environment: { home: "/home/ada", workingFolder: "/", cacheHome }, now };
+    const subagent: HookRequest = {
+      input: { kind: "plain", hook: "subagent-start" },
+      session: { sessionId: "s1", agentId: "a1" },
+    };
+    const subagentPrompt: HookRequest = {
+      input: { kind: "prompt", hook: "prompt", prompt: "hi" },
+      session: { sessionId: "s1", agentId: "a1" },
+    };
+    await keepSessionNotes(subagent, { ...options, before: {}, added: { a: "v1" } });
+    const started = await readSessionNotes(subagent, options);
+    const later = await readSessionNotes(subagentPrompt, options);
+    expect({ started, later }).toEqual({
+      started: { ok: true, value: {} },
+      later: { ok: true, value: {} },
+    });
+  });
+});

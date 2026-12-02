@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { npmInstallCommand } from "@zambil/claude-code/npm-install-command";
-
+import { npmInstallCommand } from "./hook-line/npm-install-command.ts";
 /** The command to run again after the fix, for example `zambil install`. */
 export interface LinkHintOptions {
   command: string;

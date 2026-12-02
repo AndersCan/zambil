@@ -1,18 +1,16 @@
-import { listZambilHooks } from "@zambil/claude-code/settings-hooks";
-import { nameOf } from "@zambil/claude-code/hook-names";
+import { harness, settingsPath } from "../harness.ts";
 import { checkModel } from "@zambil/embed/check-search-files";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
+import type { HookName } from "@zambil/core/harness";
+import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import type { ModelState } from "@zambil/embed/check-search-files";
 import { readSettings } from "../install/settings-file.ts";
 import { searchTextsOf } from "@zambil/core/search-texts";
-import { settingsPath } from "../install/claude-paths.ts";
-
-/** The startup config and the hook that runs now, which is installed. */
+/** The startup config and the zambil hook that runs now, which is installed. */
 export interface SessionProblemsOptions {
   config: CliConfig;
-  hookEventName: string;
+  hook: HookName;
 }
 
 function needsModel(repo: ConfigurationRepo, options: SessionProblemsOptions): Promise<ModelState> {
@@ -40,15 +38,15 @@ export async function findSessionProblems(
   const path = settingsPath(options.config);
   const [settings, model] = await Promise.all([readSettings(path), needsModel(repo, options)]);
   const problems: string[] = [];
-  const hooks = settings.ok ? listZambilHooks(settings.value) : settings;
-  if (!hooks.ok) problems.push(`The Claude Code settings ${path} cannot be read.`);
+  const hooks = settings.ok ? harness.report(settings.value) : settings;
+  if (!hooks.ok) problems.push(`The ${harness.name} settings ${path} cannot be read.`);
   const isInstalledHere = hooks.ok && Object.keys(hooks.value).length > 0;
   if (hooks.ok && isInstalledHere) {
-    const expected = hooksToInstall(repo.notes);
+    const expected = hooksToInstall(repo.notes, harness);
     const missing = expected.filter(
-      (hook) => hook !== options.hookEventName && hooks.value[hook] === undefined,
+      (hook) => hook !== options.hook && hooks.value[hook] === undefined,
     );
-    problems.push(...missingHookProblems(missing.map((hook) => nameOf(hook) ?? hook)));
+    problems.push(...missingHookProblems(missing));
   }
   if (model === "missing") problems.push("Similar notes are off, because the model is missing.");
   return problems;

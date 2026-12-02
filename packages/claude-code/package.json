@@ -4,23 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./answer-hook": "./src/answer-hook.ts",
-    "./check-hook-names": "./src/hook-names/check-hook-names.ts",
-    "./find-recalls": "./src/recall/find-recalls.ts",
-    "./find-similar-notes": "./src/similar/find-similar-notes.ts",
-    "./format-hook-output": "./src/context/format-hook-output.ts",
-    "./hook-command-line": "./src/install/hook-command-line.ts",
-    "./hooks-to-install": "./src/install/hooks-to-install.ts",
-    "./npm-install-command": "./src/install/npm-install-command.ts",
-    "./parse-hook-input": "./src/hook-input/parse-hook-input.ts",
-    "./save-skill": "./src/install/save-skill.ts",
-    "./session-notes": "./src/session/session-notes.ts",
-    "./settings-hooks": "./src/install/settings-hooks.ts",
-    "./shown-notes": "./src/session/shown-notes.ts",
-    "./hook-names": "./src/hook-names/hook-names.ts"
+    "./harness": "./src/harness.ts",
+    "./hook-payloads": "./src/hook-input/hook-payloads.ts",
+    "./save-skill": "./src/install/save-skill.ts"
   },
   "dependencies": {
-    "@zambil/core": "workspace:*",
-    "@zambil/embed": "workspace:*"
+    "@zambil/core": "workspace:*"
   }
 }

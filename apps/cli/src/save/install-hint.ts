@@ -1,14 +1,12 @@
-import { listZambilHooks } from "@zambil/claude-code/settings-hooks";
+import { harness, settingsPath } from "../harness.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { eventOf } from "@zambil/claude-code/hook-names";
-import { hooksToInstall } from "@zambil/claude-code/hooks-to-install";
+import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
+import { isHookName } from "@zambil/core/is-hook-name";
 import type { Note } from "@zambil/core/note";
 import { parseHookCommand } from "../doctor/parse-hook-command.ts";
 import { readSettings } from "../install/settings-file.ts";
-import { settingsPath } from "../install/claude-paths.ts";
 import { zambilCommand } from "../doctor/zambil-command.ts";
-
 /** The repo after the save, the startup config, and the `--repo` flag for the command. */
 export interface InstallHintOptions {
   repo: ConfigurationRepo;
@@ -26,19 +24,18 @@ export async function installHint(
   options: InstallHintOptions,
 ): Promise<string | undefined> {
   const { repo, config } = options;
-  const expected = hooksToInstall(repo.notes);
+  const expected = hooksToInstall(repo.notes, harness);
   const path = settingsPath(config);
   const settings = await readSettings(path);
-  const installed = settings.ok ? listZambilHooks(settings.value) : settings;
+  const installed = settings.ok ? harness.report(settings.value) : settings;
   if (!installed.ok) return undefined;
   const commands = Object.values(installed.value).flat();
   const readsRepo = commands.some((command) => parseHookCommand(command).repoRoot === repo.root);
   if (commands.length > 0 && !readsRepo) return undefined;
   const missing: string[] = [];
   for (const hook of note.hooks) {
-    const event = eventOf(hook);
-    if (event === undefined) continue;
-    if (expected.includes(event) && !Object.hasOwn(installed.value, event)) missing.push(hook);
+    if (!isHookName(hook)) continue;
+    if (expected.includes(hook) && !Object.hasOwn(installed.value, hook)) missing.push(hook);
   }
   if (missing.length === 0) return undefined;
   const names = missing.join(", ");

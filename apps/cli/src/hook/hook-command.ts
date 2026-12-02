@@ -1,28 +1,26 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import type { HookAnswerRequest, HookInput } from "@zambil/claude-code/parse-hook-input";
-import { keepSessionNotes, readSessionNotes } from "@zambil/claude-code/session-notes";
-import { answerHook } from "@zambil/claude-code/answer-hook";
-import type { AnswerHookOptions } from "@zambil/claude-code/answer-hook";
+import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
+import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
+import { answerHook } from "../hook-engine/answer-hook.ts";
+import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { countSearchTexts } from "../index/count-search-texts.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
-import { findSimilarNotes } from "@zambil/claude-code/find-similar-notes";
-import type { FindSimilarNotesOptions } from "@zambil/claude-code/find-similar-notes";
-import { formatSystemMessage } from "@zambil/claude-code/format-hook-output";
+import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
+import type { FindSimilarNotesOptions } from "../hook-engine/similar/find-similar-notes.ts";
+import { harness } from "../harness.ts";
 import { indexHint } from "../index/index-hint.ts";
 import { isScoped } from "@zambil/core/applies-in-place";
 import type { Note } from "@zambil/core/note";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
-import { parseHookInput } from "@zambil/claude-code/parse-hook-input";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { repoOptionHelp } from "../parse-command-args.ts";
-import type { SessionNotesOptions } from "@zambil/claude-code/session-notes";
+import type { SessionNotesOptions } from "../hook-engine/session/session-notes.ts";
 import { sharedOptions } from "../parse-command-args.ts";
-import type { ShownNotes } from "@zambil/claude-code/shown-notes";
+import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
 import { wrap } from "@zambil/core/either";
-
 interface SimilarToOptions extends CommandRunOptions {
   prompt: string;
   repoFlag: string | undefined;
@@ -71,7 +69,7 @@ interface SessionNotesRunOptions extends SessionNotesOptions {
 
 /** The notes that the context already holds. A file that cannot be removed is a message, and the hook goes on. */
 async function sessionNotes(
-  request: HookAnswerRequest,
+  request: HookRequest,
   options: SessionNotesRunOptions,
 ): Promise<ShownNotes> {
   const read = await readSessionNotes(request, options);
@@ -82,7 +80,7 @@ async function sessionNotes(
 
 /** A `SessionStart` that starts or resumes a session. After `compact`, the session goes on, so it gets no second warning. */
 function isSessionStart(input: HookInput): boolean {
-  const isStart = input.kind === "plain" && input.hookEventName === "SessionStart";
+  const isStart = input.kind === "plain" && input.hook === "session-start";
   return isStart && input.source !== "compact";
 }
 
@@ -94,7 +92,7 @@ function sessionWarning(problems: string[]): string {
 
 interface SetupWarningOptions {
   config: CliConfig;
-  hookEventName: string;
+  hook: HookName;
 }
 
 /**
@@ -124,26 +122,30 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`zambil hook: ${parsed.error}\n${hookCommand.usage}\n`);
     return 0;
   }
-  const request = parseHookInput(await options.input.readAll());
-  if (!request.ok) {
-    output.error(`zambil hook: ${request.error}\n`);
+  const read = harness.readInput(await options.input.readAll());
+  if (!read.ok) {
+    output.error(`zambil hook: ${read.error}\n`);
     return 0;
   }
-  if (request.value.kind === "ignore") return 0;
-  const { input } = request.value;
+  if (read.value === undefined) return 0;
+  const request = read.value;
+  const { input } = request;
   const sessionOptions = { environment: options.config.environment, now: options.now };
-  const before = await sessionNotes(request.value, { ...sessionOptions, output });
+  const before = await sessionNotes(request, { ...sessionOptions, output });
   const isStart = isSessionStart(input);
   const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
   if (!repo.ok) {
     output.error(`zambil hook: ${repo.error}\n`);
     const [problem = repo.error] = repo.error.split("\n");
     const warning = sessionWarning([`${problem} No note reaches this session.`]);
-    if (isStart) output.write(formatSystemMessage(warning));
+    if (isStart) {
+      const result = { context: "", systemMessage: warning };
+      output.write(harness.writeOutput({ result, input }));
+    }
     return 0;
   }
   const repoFlag = parsed.value.values.repo;
-  const { folder } = request.value;
+  const { folder } = request;
   const { home } = options.config.environment;
   const hasScope = repo.value.notes.some((note) => isScoped(note));
   const place = folder === undefined || !hasScope ? undefined : findProjectPlace(folder, { home });
@@ -158,14 +160,14 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
         })
       : [];
   const systemMessage = isStart
-    ? await setupWarning(repo.value, { config: options.config, hookEventName: input.hookEventName })
+    ? await setupWarning(repo.value, { config: options.config, hook: input.hook })
     : undefined;
   const answerOptions: AnswerHookOptions = { input, now: options.now, similarNotes, shown: before };
   if (systemMessage !== undefined) answerOptions.systemMessage = systemMessage;
   if (place !== undefined) answerOptions.place = place;
   const answer = answerHook(repo.value, answerOptions);
-  output.write(answer.output);
-  const kept = await keepSessionNotes(request.value, {
+  output.write(harness.writeOutput({ result: answer.result, input: input }));
+  const kept = await keepSessionNotes(request, {
     ...sessionOptions,
     before,
     added: answer.shown,
