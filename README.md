@@ -32,16 +32,10 @@ You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
    Checked 1 note: no problems.
 
    Next:
-     1. Start a new Claude Code session. Its first reply says that the zambil-welcome note reached it.
+     1. Start a new Claude Code session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.
    ```
 
-3. Start a new Claude Code session in any project, and send a short prompt, for example `hello`. The first reply starts with this line:
-
-   ```text
-   > zambil works: the zambil-welcome note reached me. To stop this line, remove `hooks: [SessionStart]` from zambil-welcome.md in your notes folder, or delete the note.
-   ```
-
-   If the first prompt is a task, the agent can skip the line. A session that started before `zambil init` has no zambil hooks. If you do not see the line in a new session, run `zambil doctor`. See [When something is wrong](#when-something-is-wrong).
+3. In that session, type `z:zambil-welcome` in a prompt, for example `hello z:zambil-welcome`. The agent gets the starter note, which says how zambil notes work. A session that started before `zambil init` has no zambil hooks. If `z:` does nothing, run `zambil doctor`. See [When something is wrong](#when-something-is-wrong).
 
 ## Write your first note
 
@@ -68,7 +62,7 @@ Quote every path. Use `set -euo pipefail` in scripts.
 A note reaches the agent in three ways:
 
 - You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.
-- The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [SessionStart]`, the note reaches the agent at the start of each session, like the starter note, and each subagent that it starts.
+- The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [SessionStart]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `SubagentStart` too.
 - The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. Claude Code asks you to allow it.
 
 After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `UserPromptSubmit` is always connected, and zambil connects the other hooks only when a note names them. Then start a new Claude Code session.

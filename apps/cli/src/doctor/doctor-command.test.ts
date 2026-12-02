@@ -241,11 +241,23 @@ describe("zambil doctor", () => {
     });
     expect(uninstalled).toEqual({
       level: "fail",
-      text: mismatch,
-      details: [
-        "SessionStart has no zambil hook, but the note welcome.md names it.",
-        "UserPromptSubmit has no zambil hook, but zambil install adds it.",
-      ],
+      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
+      fixes: ["zambil install"],
+    });
+  });
+
+  test("fails the hooks check with no zambil hook, even when the notes folder is gone", async () => {
+    const setup = await installedSetup();
+    await uninstallCommand.run({ args: [], config: setup.config, input, output: silent, now });
+    await rename(setup.repo, `${setup.repo}-moved`);
+    const [, , , , , hooks] = await runChecks(setup.config, {
+      repoFlag: undefined,
+      nodeVersion: "24.1.0",
+    });
+    await rename(`${setup.repo}-moved`, setup.repo);
+    expect(hooks).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
       fixes: ["zambil install"],
     });
   });

@@ -119,14 +119,14 @@ To update the bundled list, run `zambil install` and copy the file:
 cp ~/.cache/zambil/claude-code-hooks.json packages/claude-code/src/hook-list/bundled-hook-list.json
 ```
 
-`zambil check` reports each hook name in `hooks` that zambil never answers: a warning for a hook that cannot add context, and an error for a name that is not in the list. Names compare exactly, so for `sessionstart` the error says to write `SessionStart`.
+`zambil check` reports each hook name in `hooks` that zambil never answers: a warning for a hook that cannot add context, and a warning for a name that is not in the list. Names compare exactly, so for `sessionstart` the warning says to write `SessionStart`.
 
 ## Install the hooks
 
 Run `zambil install`. The root `README.md` tells you how to install `zambil` first. `zambil install` does these steps:
 
 1. It refreshes the hook list. See [The hook list](#the-hook-list).
-2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit` and for each other context hook that a note names, and for no other. The `UserPromptSubmit` hook is silent when no note matches the prompt. So `z:<name>` and similar notes need a note that names `UserPromptSubmit`, a subagent gets the `SessionStart` notes only when a note names `SubagentStart`, and the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session) needs a note that names `SessionStart`. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
+2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit` and for each other context hook that a note names, and for no other. The `UserPromptSubmit` hook is silent when no note matches the prompt, and `z:<name>` works without a note that names it. A subagent gets the `SessionStart` notes only when a note names `SubagentStart`, and the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session) needs a note that names `SessionStart`. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
 3. It removes the `zambil-save` skill of an earlier version, `skills/zambil-save/SKILL.md` in the same folder, if the file is the text that zambil 0.1.0 wrote. It keeps any other text, and says so. zambil installs no skill. To let the agent write a note, ask it to run `zambil save-guide`.
 4. It indexes the descriptions with `@zambil/embed`, the same as `zambil index`. The first run downloads the model.
 

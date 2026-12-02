@@ -147,7 +147,7 @@ interface InstallHandlersOptions {
 async function installHandlers(
   repo: ConfigurationRepo,
   options: InstallHandlersOptions,
-): Promise<Either<string, string[]>> {
+): Promise<Either<string, undefined>> {
   const { config, output } = options.run;
   const { list } = loadHookList(config.environment);
   const hookNames = hooksToInstall(repo.notes, { hookList: list });
@@ -173,7 +173,7 @@ async function installHandlers(
     const names = skipped.join(", ");
     output.write(`Skipped ${names}, because zambil never answers there.\n`);
   }
-  return right(hookNames);
+  return right(undefined);
 }
 
 /** Online, it refreshes the hook list, because the hooks to install depend on it. */
@@ -213,11 +213,11 @@ async function indexStep(repo: ConfigurationRepo, options: SetUpClaudeCodeOption
 export async function setUpClaudeCode(
   repo: ConfigurationRepo,
   options: SetUpClaudeCodeOptions,
-): Promise<Either<string, string[]>> {
+): Promise<Either<string, undefined>> {
   await refreshStep(options);
   const handlers = await installHandlers(repo, options);
   if (!handlers.ok) return handlers;
   await removeSaveSkill(options.run);
   await indexStep(repo, options);
-  return handlers;
+  return right(undefined);
 }

@@ -36,7 +36,7 @@ The verdicts:
 
 ## Results
 
-These tests ran when `zambil install` also wrote a `zambil-save` skill and connected `UserPromptSubmit` for every user. It does neither now.
+These tests ran when `zambil install` also wrote a `zambil-save` skill. It does not write one now.
 
 | #   | Prompt (short)                                           | What zambil added                         | What Haiku did                                                                                                                         | Verdict     |
 | --- | -------------------------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------- |

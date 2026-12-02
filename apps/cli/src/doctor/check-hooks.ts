@@ -112,6 +112,10 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
     };
   }
   const events = Object.keys(hooks.value);
+  if (events.length === 0) {
+    const text = `${path} has no zambil hook, so no note reaches Claude Code.`;
+    return { level: "fail", text, fixes: [install] };
+  }
   const expected = await expectedCommand(options);
   const listed = settings.ok ? listZambilMatchers(settings.value) : settings;
   const matchers = listed.ok ? listed.value : {};
@@ -129,10 +133,6 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
       details: [...problems],
       fixes: [install],
     };
-  }
-  if (events.length === 0) {
-    const text = `${path} has no zambil hook. zambil cannot tell if your notes need one without the notes folder.`;
-    return { level: "skip", text };
   }
   if (repo === undefined || options.zambilPath === undefined) {
     return {

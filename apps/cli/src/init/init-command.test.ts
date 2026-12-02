@@ -95,12 +95,12 @@ describe("zambil init", () => {
           `Wrote the starter note zambil-welcome.md in ${notes}.`,
           `Saved the configuration repo ${notes} in ${machine.userConfig}.`,
           "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart, UserPromptSubmit) in ${machine.settings}.`,
+          `Installed the zambil hooks (UserPromptSubmit) in ${machine.settings}.`,
           `The hooks read the configuration repo ${notes}.`,
           "Checked 1 note: no problems.",
           "",
           "Next:",
-          "  1. Start a new Claude Code session. Its first reply says that the zambil-welcome note reached it.",
+          "  1. Start a new Claude Code session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.",
           '  2. Ask the agent for a note, for example: "Run zambil save-guide, then write a zambil note that we use pnpm, never npm."',
           `  3. Open ${notes} in Obsidian to read and edit the notes.`,
           "",
@@ -113,7 +113,7 @@ describe("zambil init", () => {
       files: ["zambil-welcome.md"],
       note: starterNoteText,
       userConfig: { repo: notes },
-      hooks: ["SessionStart", "UserPromptSubmit"],
+      hooks: ["UserPromptSubmit"],
       second: {
         code: 0,
         stdout: expect.arrayContaining([

@@ -32,7 +32,7 @@ describe("checkCommand", () => {
     });
   });
 
-  test("warns about a hook that cannot add context, and fails for a name that is no hook", async () => {
+  test("warns about a hook name that zambil never answers, with the bundled hook list", async () => {
     const root = await writeTestRepo({
       "alerts.md": "---\nhooks: [Notification, SessionStart]\n---\n",
       "typo.md": "---\nhooks: userpromptsubmit\n---\n",
@@ -51,11 +51,11 @@ describe("checkCommand", () => {
       now: new Date(),
     });
     expect({ code, printed: printed.join("") }).toEqual({
-      code: 1,
+      code: 0,
       printed: [
         'alerts.md: warning: `hooks` names "Notification", but that Claude Code hook cannot add context, so the note never shows there',
-        'typo.md: error: `hooks` names "userpromptsubmit", but the Claude Code hooks reference of 2026-11-27 has no such hook. Names compare exactly: write "UserPromptSubmit"',
-        "1 error and 1 warning in 2 notes.",
+        'typo.md: warning: `hooks` names "userpromptsubmit", but the Claude Code hooks reference of 2026-11-27 has no such hook. Names compare exactly: write "UserPromptSubmit"',
+        "0 errors and 2 warnings in 2 notes.",
         "",
       ].join("\n"),
     });

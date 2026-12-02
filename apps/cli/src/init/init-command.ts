@@ -106,7 +106,7 @@ function sessionStep(options: NextStepsOptions): string {
   if (options.outcome === "has-files") {
     return "Start a new Claude Code session. Each note that names a hook reaches the agent at that hook.";
   }
-  return `Start a new Claude Code session. Its first reply says that the ${starterNoteName} note reached it.`;
+  return `Start a new Claude Code session, and type z:${starterNoteName} in a prompt to add the ${starterNoteName} note to it.`;
 }
 
 function nextSteps(options: NextStepsOptions): string {
