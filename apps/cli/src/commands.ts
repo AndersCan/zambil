@@ -12,9 +12,9 @@ export const commands: Record<string, () => Promise<Command>> = {
   init: async () => (await import("./init/init-command.ts")).initCommand,
   install: async () => (await import("./install/install-command.ts")).installCommand,
   list: async () => (await import("./list/list-command.ts")).listCommand,
+  load: async () => (await import("./load/load-command.ts")).loadCommand,
   save: async () => (await import("./save/save-command.ts")).saveCommand,
   "save-guide": async () => (await import("./save-guide/save-guide-command.ts")).saveGuideCommand,
   search: async () => (await import("./search/search-command.ts")).searchCommand,
-  show: async () => (await import("./show/show-command.ts")).showCommand,
   uninstall: async () => (await import("./install/uninstall-command.ts")).uninstallCommand,
 };

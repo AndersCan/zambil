@@ -1,4 +1,5 @@
 import { appliesInPlace, isScoped } from "@zambil/core/applies-in-place";
+import { claudeCodeWording } from "../context/claude-code-wording.ts";
 import { left, right, wrap } from "@zambil/core/either";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
@@ -8,7 +9,9 @@ import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { searchTextsOf } from "@zambil/core/search-texts";
+import { offerKey } from "../session/shown-notes.ts";
 import type { ShownNotes } from "../session/shown-notes.ts";
+import { targetVersion } from "../context/render-block.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /**
@@ -60,13 +63,14 @@ export function readPrompt(prompt: string): PromptKind {
   return letter.test(trimmed) ? "text" : "no-text";
 }
 
-/** The notes that the context already holds, by name key, and where the agent works. */
+/** The notes and offers that the context already holds, the clock, and where the agent works. */
 export interface SearchableNotesOptions {
   inContext: ShownNotes;
+  now: Date;
   place: ProjectPlace | undefined;
 }
 
-type SearchRepo = Pick<ConfigurationRepo, "notes" | "names">;
+type SearchRepo = Pick<ConfigurationRepo, "root" | "notes" | "names">;
 
 /**
  * The notes that tell how to verify another note: each `when-expired` target of a note with `expires`,
@@ -83,11 +87,22 @@ function expiryHelpers(repo: SearchRepo): Set<Note> {
   return helpers;
 }
 
+interface OfferedOptions extends SearchableNotesOptions {
+  repo: SearchRepo;
+}
+
+/** Whether the context holds the offer of the note as the note is now. */
+function isOffered(note: Note, options: OfferedOptions): boolean {
+  const offered = options.inContext[offerKey(nameKey(note.name))];
+  if (offered === undefined) return false;
+  const { repo, now } = options;
+  const wording = claudeCodeWording({ root: repo.root });
+  return offered === targetVersion(repo, { target: note.name, now, wording });
+}
+
 /**
- * The notes that a prompt can match. A `SessionStart` note without scope and a note in `inContext` are
- * in the context already, so they take no match, and a lower note can take the place. An expiry helper with no hook
- * takes no match either: the expiry warning and `z:<name>` reach it. A helper that names a hook is a
- * note of its own, so it still matches. A note for another project or path takes no match.
+ * The notes that a prompt can match. A note or an offer that the context holds, a `SessionStart` note
+ * without scope, a note for another place and an expiry helper with no hook take no match.
  */
 export function searchableNotes(repo: SearchRepo, options: SearchableNotesOptions): Note[] {
   const helpers = expiryHelpers(repo);
@@ -96,7 +111,8 @@ export function searchableNotes(repo: SearchRepo, options: SearchableNotesOption
     const isInContext = isSessionNote || Object.hasOwn(options.inContext, nameKey(note.name));
     const isHelper = note.hooks.length === 0 && helpers.has(note);
     const isElsewhere = !appliesInPlace(note, { place: options.place });
-    return !isInContext && !isHelper && !isElsewhere;
+    const isNeverOffered = isInContext || isHelper || isElsewhere;
+    return !isNeverOffered && !isOffered(note, { ...options, repo });
   });
 }
 
@@ -133,6 +149,7 @@ export async function findSimilarNotes(
   const { prompt, now } = options;
   const notes = searchableNotes(repo, {
     inContext: options.inContext ?? {},
+    now: options.now,
     place: options.place,
   });
   const searchOptions = { text: prompt, now, unindexedLimit };

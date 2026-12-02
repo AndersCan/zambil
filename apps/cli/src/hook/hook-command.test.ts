@@ -74,7 +74,7 @@ function inFolder(cwd: string): string {
 }
 
 function noteNames(stdout: string): string[] {
-  const matches = stdout.matchAll(/<note name=\\"(?<name>\w+)\\"/g);
+  const matches = stdout.matchAll(/<zambil-note name=\\"(?<name>\w+)\\"/g);
   return [...matches].map((match) => match.groups?.name ?? "");
 }
 
@@ -132,11 +132,9 @@ describe("hookCommand", () => {
       hookSpecificOutput: {
         hookEventName: "SessionStart",
         additionalContext: [
-          "zambil reads notes from the user's configuration repo. These notes name the SessionStart hook:",
-          "",
-          '<note name="a" path="a.md">',
+          '<zambil-note name="a" kind="note" reason="session-start" path="a.md">',
           "A.",
-          "</note>",
+          "</zambil-note>",
         ].join("\n"),
       },
     });

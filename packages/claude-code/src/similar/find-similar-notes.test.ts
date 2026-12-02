@@ -2,9 +2,12 @@ import { chmod, mkdir, mkdtemp } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { findSimilarNotes, readPrompt, searchableNotes } from "./find-similar-notes.ts";
 import { join } from "node:path";
+import { claudeCodeWording } from "../context/claude-code-wording.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { searchModel } from "@zambil/embed/search-model";
 import { tmpdir } from "node:os";
+import { offerKey } from "../session/shown-notes.ts";
+import { targetVersion } from "../context/render-block.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 describe("readPrompt", () => {
@@ -78,7 +81,11 @@ describe("searchableNotes", () => {
     const repo = loadRepo(root);
     if (!repo.ok) throw new Error(repo.error.message);
     const inContext = { deploy: "an older version" };
-    const notes = searchableNotes(repo.value, { inContext, place: undefined });
+    const notes = searchableNotes(repo.value, {
+      inContext,
+      now: new Date(2026, 10, 27),
+      place: undefined,
+    });
     expect(notes.map((note) => note.name)).toEqual([
       "billing",
       "check-deploy",
@@ -87,6 +94,21 @@ describe("searchableNotes", () => {
       "rebase",
       "today",
     ]);
+  });
+
+  test("leaves out a note whose offer the context holds, until the note changes", async () => {
+    const root = await writeTestRepo({
+      "a.md": "---\ndescription: A.\n---\nOne.\n",
+      "b.md": "---\ndescription: B.\n---\nTwo.\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const now = new Date(2026, 10, 27);
+    const wording = claudeCodeWording({ root });
+    const current = targetVersion(repo.value, { target: "a", now, wording });
+    const inContext = { [offerKey("a")]: current, [offerKey("b")]: "an older version" };
+    const notes = searchableNotes(repo.value, { inContext, now, place: undefined });
+    expect(notes.map((note) => note.name)).toEqual(["b"]);
   });
 
   test("leaves out the deploy notes of other projects, so a deploy prompt in a third project gets neither", async () => {
@@ -111,7 +133,11 @@ describe("searchableNotes", () => {
     ];
     const names: string[][] = [];
     for (const place of places) {
-      const notes = searchableNotes(repo.value, { inContext: {}, place });
+      const notes = searchableNotes(repo.value, {
+        inContext: {},
+        now: new Date(2026, 10, 27),
+        place,
+      });
       names.push(notes.map((note) => note.name));
     }
     expect(names).toEqual([

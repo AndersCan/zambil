@@ -1,5 +1,4 @@
-import type { RenderWording, SkillOffer } from "@zambil/core/render-wording";
-import { dirname } from "node:path";
+import type { RenderWording } from "@zambil/core/render-wording";
 import { quoteArgument } from "@zambil/core/quote-argument";
 
 /** The full path of the repo, so that each printed command reads the repo that the hook read. */
@@ -13,26 +12,19 @@ export function listNotes(options: ClaudeCodeWordingOptions): string {
   return `To find a note by a part of its name, run \`zambil list <part of the name> --repo ${root}\`.`;
 }
 
-/**
- * Tells Claude to open notes with `zambil show` in Bash, and to load a skill by reading its `SKILL.md`,
- * because a hook cannot load a skill and the skill is not in a folder that Claude Code scans.
- */
+/** Tells Claude to open notes with `zambil load` in Bash. */
 export function claudeCodeWording(options: ClaudeCodeWordingOptions): RenderWording {
   const repoFlag = `--repo ${quoteArgument(options.root)}`;
 
-  function command(target: string): string {
+  function loadCommand(target: string): string {
     const quoted = quoteArgument(target);
-    return `zambil show ${quoted} ${repoFlag}`;
-  }
-
-  function loadSkill(skill: SkillOffer): string {
-    const folder = dirname(skill.path);
-    return `To use it, read ${skill.path} with the Read tool and follow it. Paths in it are relative to ${folder}.`;
+    return `zambil load ${quoted} ${repoFlag}`;
   }
 
   return {
-    openNote: (target) => `To read [[${target}]], run \`${command(target)}\`.`,
-    openExpired: (target) => `To read [[${target}]] anyway, run \`${command(target)} --expired\`.`,
-    loadSkill,
+    openNote: (target) => `To read [[${target}]], run \`${loadCommand(target)}\`.`,
+    openExpired: (target) =>
+      `To read [[${target}]] anyway, run \`${loadCommand(target)} --expired\`.`,
+    loadCommand,
   };
 }

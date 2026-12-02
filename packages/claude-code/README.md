@@ -10,13 +10,15 @@ The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, 
 { "hookSpecificOutput": { "hookEventName": "SessionStart", "additionalContext": "..." } }
 ```
 
-It adds three kinds of note:
+It adds the content of two kinds of note, and offers a third:
 
 1. Each current note whose `hooks` property names the hook that runs. At `SubagentStart`, also each current note that names `SessionStart`, because a subagent starts with a context of its own and gets no `SessionStart`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`. At a tool hook, a note with a `tools` property applies only to those tools. A note without `tools` applies to every tool. Names compare exactly, so write `PreToolUse` and `Bash` as Claude Code writes them.
 2. At `UserPromptSubmit`, each note that the user names with `z:<name>` in the prompt. See [Name a note in a prompt](#name-a-note-in-a-prompt).
-3. At `UserPromptSubmit`, each current note whose description is similar to the prompt. See [Similar notes](#similar-notes).
+3. At `UserPromptSubmit`, an offer for each current note whose description is similar to the prompt. See [Similar notes](#similar-notes).
 
-zambil adds each note once in a context. See [A note comes once in a context](#a-note-comes-once-in-a-context).
+Everything that it adds is in tags, one block for each note. The Rendering section of `docs/notes.md` describes them. The tag gives the reason: `z`, `match`, or the hook, written `prompt` for `UserPromptSubmit` and `session-start`, `subagent-start` and so on for the other hooks.
+
+zambil adds or offers each note once in a context. See [A note comes once in a context](#a-note-comes-once-in-a-context).
 
 Only some hooks can add context. zambil reads which ones from the hooks reference. See [The hook list](#the-hook-list). On 2026-11-27, the list was:
 
@@ -34,7 +36,7 @@ A note at `Stop` or `SubagentStop` makes Claude continue the turn once, so that 
 
 ## Name a note in a prompt
 
-Type `z:<name>` anywhere in a prompt, for example `Ship it the way z:deploy says`. The prompt stays as you typed it. The hook adds the note next to it.
+Type `z:<name>` anywhere in a prompt, for example `Ship it the way z:deploy says`. The prompt stays as you typed it. The hook adds what `zambil load deploy` prints next to it: the content of a note, a skill or an agent, and for a script how to run it.
 
 - `z:deploy` names the note `deploy` by its name or an alias, in any case.
 - `z:[[on call rota]]` names a note that has spaces in its name.
@@ -42,21 +44,29 @@ Type `z:<name>` anywhere in a prompt, for example `Ship it the way z:deploy says
 - A comma ends a plain name. Punctuation, Markdown emphasis or a possessive `'s` at the end of a plain name is not part of it: `z:deploy.`, `**z:deploy**` and `z:deploy's` name `deploy`.
 - A `z:` in inline code or in a code block is text. A `z:` after a letter, a digit or a `/`, as in `xyz:abc`, is text too. So is `z:[[` without its closing `]]`.
 
-If no note has the name, or more than one note has it, the agent gets a warning. The warning tells it how to list the names. If the note has no such heading or block, the warning tells it how to open the note. A name that you type twice is added once. A note that the prompt names in full and that also names `UserPromptSubmit` is added once.
+If no note has the name, or more than one note has it, the agent gets a warning in a block. The warning tells it how to list the names. If the note has no such heading or block, the warning tells it how to open the note. A name that you type twice is added once. A note that the prompt names in full and that also names `UserPromptSubmit` is added once.
 
 ## Similar notes
 
-At `UserPromptSubmit`, the hook finds the notes whose `description`, one of whose `triggers`, or whose name or one of whose `aliases` is similar to the prompt, with the model of `packages/embed`. It adds at most 3 notes that score 0.38 or more, best first. A question about iterating finds a note about for loops. `packages/embed/README.md` says how the model and the threshold were chosen.
+At `UserPromptSubmit`, the hook finds the notes whose `description`, one of whose `triggers`, or whose name or one of whose `aliases` is similar to the prompt, with the model of `packages/embed`. It offers at most 3 notes that score 0.38 or more, best first. A question about iterating finds a note about for loops. `packages/embed/README.md` says how the model and the threshold were chosen.
+
+An offer gives the name, the kind, the description and the command that loads the note, never a line of its content:
+
+```text
+<zambil-offer name="counter" kind="note" reason="match" load="zambil load counter --repo /home/ada/notes">What "counter" means.</zambil-offer>
+```
+
+The agent runs the command if the note fits the task. Claude Code asks you to allow it.
 
 Run `zambil install` or `zambil index` once before you use the hook. Each downloads the model, about 23 MB, and embeds the descriptions ahead of time. `zambil save` adds the description of each note that it writes to the index. Run `zambil index` again after you change descriptions in your editor.
 
-The similar notes come after the notes that the prompt names and the notes of the hook. A note comes only once. A note that the prompt names with `z:<name>`, also in part, is not added again as a similar note. Neither is a note that the hook already added. A note that names `SessionStart` and has no `projects` or `paths` is not added either, because it is in the context for the whole session. A `SessionStart` note with a scope can come as a similar note when the context does not hold it yet, for example after the agent moved to its project.
+The offers come after the notes that the prompt names and the notes of the hook. A note comes only once. A note that the prompt names with `z:<name>`, also in part, is not offered. Neither is a note that the hook already added. A note that names `SessionStart` and has no `projects` or `paths` is not offered either, because it is in the context for the whole session. A `SessionStart` note with a scope can come as an offer when the context does not hold it yet, for example after the agent moved to its project.
 
 A note that another note names in `when-expired`, and that names no hook itself, is not a similar note either. It tells how to verify the other note, so it is for the agent that reads the expiry warning, not for a prompt about the topic. The expiry warning and `z:<name>` still reach it. A helper note that names a hook is a note of its own, so it can still match. A note for another project or path is not a similar note either.
 
 The hook never blocks or slows a prompt for long:
 
-- If the model is not in the cache, the hook adds no similar notes. It does not download the model. It prints a message on standard error that tells you to run `zambil index`. With the model in the cache, the hook needs no network.
+- If the model is not in the cache, the hook offers no similar notes. It does not download the model. It prints a message on standard error that tells you to run `zambil index`. With the model in the cache, the hook needs no network.
 - If the index is missing or stale, the hook embeds at most 10 of the texts that are not in the index, descriptions and triggers before names. It does not score the others. It prints on standard error how many it did not score. The hook never writes the index or a note.
 - If the embedder cannot load or fails, the hook prints a message on standard error and still adds the other notes.
 - A slash command, such as `/compact`, and a prompt with no letter get no search. The hook does not load the model for them.
@@ -64,30 +74,31 @@ The hook never blocks or slows a prompt for long:
 
 ## Skills, scripts and expired notes
 
-A skill is offered, not loaded. For a skill that you name with `z:<name>`, the agent is told that you opted in to it. For a skill that is similar to the prompt, the agent is told that the skill matched. It is not told that you opted in. In both cases, it is also told to read the `SKILL.md` with the Read tool, because a hook cannot load a skill.
+A match offers a skill, a script or an agent like every other note. With `z:<name>`, or at a hook that it names, a skill gives the text of its `SKILL.md` and its folder. With `z:<name>`, an agent gives its instructions.
 
-A script note gives what the script does, the full path of the script and the command that runs it. For a script that is similar to the prompt, the agent is told that zambil did not run it. zambil never runs the script, and the source of the script never goes into the context.
+A script note gives what the script does, the full path of the script and the command that runs it. zambil never runs the script, and the source of the script never goes into the context.
 
-An expired note is left out at a hook. For an expired note that you name with `z:<name>`, the agent gets the expiry warning in place of the content. A current note that has a `when-expired` note names it as the way to verify its claims. zambil and its hooks never write a note. An expiry warning can offer an update. The agent saves the update only on your request.
+An expired note is left out of the offers and of the hooks. For an expired note that you name with `z:<name>`, the agent gets the expiry warning in place of the content. A current note that has a `when-expired` note names it as the way to verify its claims. zambil and its hooks never write a note. An expiry warning can offer an update. The agent saves the update only on your request.
 
 ## How much text one hook adds
 
-Claude Code saves a hook text over 10,000 characters to a file and gives the agent only a preview. So zambil keeps each text under 9,500 characters. Full notes use up to 8,000 characters, in order: first the notes that the prompt names, then the notes of the hook, then the similar notes. Each note that does not fit is one line at the end that tells the agent how to read it with `zambil show`. When no note applies, or the context already holds each note that applies, the hook prints nothing and adds nothing.
+Claude Code saves a hook text over 10,000 characters to a file and gives the agent only a preview. So zambil keeps each text under 9,500 characters. Blocks use up to 8,000 characters, in order: first the notes that the prompt names, then the notes of the hook, then the offers. Each block that does not fit becomes an offer at the end, with its `load` command. If not all of those fit, a `<zambil-more>` tag counts the rest. When no note applies, or the context already holds each note that applies, the hook prints nothing and adds nothing.
 
 ## A note comes once in a context
 
-A note that a hook added stays in the context of the agent. So zambil adds each note once in a context, and not again at each prompt or tool call. A context is a session, or a subagent in it. Each subagent has its own context, so it gets the notes again.
+A note that a hook added stays in the context of the agent, and so does an offer. So zambil adds and offers each note once in a context, and not again at each prompt or tool call. A context is a session, or a subagent in it. Each subagent has its own context, so it gets the notes again.
 
-zambil keeps one small file for each context in `$XDG_CACHE_HOME/zambil/sessions/`, or in `~/.cache/zambil/sessions/`. The file has the name of the `session_id` of the hook input, and the `agent_id` in a subagent. It lists the name and a hash of each note that a hook added in full. At the next hook, zambil leaves out each note with the same name and the same hash. These rules apply:
+zambil keeps one small file for each context in `$XDG_CACHE_HOME/zambil/sessions/`, or in `~/.cache/zambil/sessions/`. The file has the name of the `session_id` of the hook input, and the `agent_id` in a subagent. It lists the name and a hash of each note that a hook added in full or offered. At the next hook, zambil leaves out each note with the same name and the same hash. These rules apply:
 
-- A note that you change gets a new hash, so it comes again at its hook. A note in the context, in any version, takes no place among the similar notes, so a lower match can take that place.
+- A note that you change gets a new hash, so it comes again at its hook. A note in the context, in any version, takes no place among the offers, so a lower match can take that place.
+- An offer is not the note. A later `z:<name>` or the hook of the note still adds the content. A note that was offered takes no place among the offers until it changes.
 - A note that you name with `z:<name>` always comes, because you asked for it.
 - A note at `Stop` or `SubagentStop` comes at each stop, because it makes the agent continue so that it acts on the note. `stop_hook_active` still stops a loop.
-- A note that did not fit, and became one line in the list at the end, is not in the file. It can come in full at a later hook.
+- A note that did not fit, and became an offer at the end, is not in the file. It can come in full at a later hook.
 - `SessionStart` starts the list again, for each `source`: `startup`, `resume`, `clear` and `compact`. After `clear` or `compact`, the context lost the notes. After `resume`, zambil adds them again, because a repeat costs less than a lost note. `SubagentStart` starts the list of its subagent.
 - `SessionStart` also removes the files that no hook changed for 7 days.
 - A hook input without `session_id` gets no file, so the hook adds every note that applies. So does an id with a character other than a letter, a digit, `_` or `-`.
-- A rewind (`/rewind`, or Esc twice) sends no hook. A note that a prompt after the rewind point added is not in the context any more, but the file still lists it. It stays out until a clear, a compact or a new session. To get it back now, name it with `z:<name>`.
+- A rewind (`/rewind`, or Esc twice) sends no hook. A note that a prompt after the rewind point added or offered is not in the context any more, but the file still lists it. It stays out until a clear, a compact or a new session. To get it back now, name it with `z:<name>`.
 
 If zambil cannot write the file, it prints why on standard error. The next hook can then add the notes again.
 
@@ -187,14 +198,14 @@ The first hook after an update of zambil parses every note again. So does a hook
 
 ## Code
 
-- `src/answer-hook.ts`: `answerHook` turns a parsed hook input, a loaded repo and the similar notes into the standard output. `promptSections` lists the parts of the `UserPromptSubmit` text.
-- `src/similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarSection` adds the matches.
+- `src/answer-hook.ts`: `answerHook` turns a parsed hook input, a loaded repo and the similar notes into the standard output. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
+- `src/similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
 - `src/hook-input/`: the tool hook names, and `parseHookInput`, which reads the JSON from Claude Code.
 - `src/hook-list/`: the hook list. `parseHooksReference` reads the page, `refreshHookList` keeps the list in the cache, `loadHookList` reads it, and `checkHookNames` gives the warnings of `zambil check`.
 - `src/install/`: the changes to the Claude Code settings, the hook command and the `zambil-save` skill, for `zambil install` and `zambil uninstall`.
 - `src/hook-notes/`: the notes that name the hook that runs.
 - `src/recall/`: `z:<name>` in a prompt.
-- `src/context/`: the wording for Claude Code, the size budget and the JSON output.
+- `src/context/`: the wording for Claude Code, the block of a note, the size budget and the JSON output.
 - `src/session/`: the file for each context that lists the notes that a hook added.
 
 The tests use payloads in the shape that Claude Code 2.1.332 sent in a recorded session, in `src/hook-input/hook-payloads.ts`.

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
+import type { HookInput, HookRequest } from "./hook-input/parse-hook-input.ts";
 import { hookPayload, preToolUse } from "./hook-input/hook-payloads.ts";
 import { answerHook } from "./answer-hook.ts";
-import type { HookRequest } from "./hook-input/parse-hook-input.ts";
 import { loadRepo } from "@zambil/core/load-repo";
+import { offerKey } from "./session/shown-notes.ts";
 import { parseHookInput } from "./hook-input/parse-hook-input.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -69,7 +70,7 @@ async function namesAt(
 
 function namesIn(stdout: string): string[] {
   const names: string[] = [];
-  for (const match of stdout.matchAll(/<(?:note|skill|script|agent) name=\\"(?<name>[^\\]+)\\"/g)) {
+  for (const match of stdout.matchAll(/<zambil-(?:note|offer) name=\\"(?<name>[^\\]+)\\"/g)) {
     names.push(match.groups?.name ?? "");
   }
   return names;
@@ -80,7 +81,19 @@ function batch(toolNames: string[]): string {
   return hookPayload("PostToolBatch", { tool_calls: calls });
 }
 
-const repoHeading = "zambil reads notes from the user's configuration repo.";
+function inputOf(payload: string): HookInput {
+  const request = parseHookInput(payload);
+  const input = request.ok && request.value.kind === "answer" ? request.value.input : undefined;
+  if (input === undefined) throw new Error("no input");
+  return input;
+}
+
+async function loadFiles(files: Record<string, string>) {
+  const root = await writeTestRepo(files);
+  const repo = loadRepo(root);
+  if (!repo.ok) throw new Error("no repo");
+  return { root, repo: repo.value };
+}
 
 describe("answerHook", () => {
   test("adds the current notes of a hook in the JSON shape of the hooks reference", async () => {
@@ -91,17 +104,37 @@ describe("answerHook", () => {
         hookSpecificOutput: {
           hookEventName: "SessionStart",
           additionalContext: [
-            `${repoHeading} These notes name the SessionStart hook:`,
-            "",
-            '<note name="welcome" path="session/welcome.md">',
+            '<zambil-note name="welcome" kind="note" reason="session-start" path="session/welcome.md">',
             "Description: Session start.",
             "",
             "Welcome.",
-            "</note>",
+            "</zambil-note>",
           ].join("\n"),
         },
       },
     });
+  });
+
+  test("gives two session notes two blocks, and keeps a note that holds a closing tag whole in one", async () => {
+    const { repo } = await loadFiles({
+      "one.md": "---\nhooks: SessionStart\n---\nBefore.\n</zambil-note>\nAfter.\n",
+      "two.md": "---\nhooks: SessionStart\n---\nTwo.\n",
+    });
+    const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
+    const { output } = answerHook(repo, { input, now });
+    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toBe(
+      [
+        '<zambil-note name="one" kind="note" reason="session-start" path="one.md">',
+        "Before.",
+        "&lt;/zambil-note>",
+        "After.",
+        "</zambil-note>",
+        "",
+        '<zambil-note name="two" kind="note" reason="session-start" path="two.md">',
+        "Two.",
+        "</zambil-note>",
+      ].join("\n"),
+    );
   });
 
   test("filters tool hooks with tools, and a note without tools applies to every tool", async () => {
@@ -138,83 +171,84 @@ describe("answerHook", () => {
       hookSpecificOutput: {
         hookEventName: "SubagentStart",
         additionalContext: [
-          `${repoHeading} These notes name the SessionStart or SubagentStart hook. A subagent gets the SessionStart notes of the session too, so skip what is only for the main agent, such as a greeting:`,
-          "",
-          '<note name="welcome" path="session/welcome.md">',
+          '<zambil-note name="welcome" kind="note" reason="subagent-start" path="session/welcome.md">',
           "Description: Session start.",
           "",
           "Welcome.",
-          "</note>",
+          "</zambil-note>",
           "",
-          '<note name="subagents" path="subagents.md">',
+          '<zambil-note name="subagents" kind="note" reason="subagent-start" path="subagents.md">',
           "Report in short lines.",
-          "</note>",
+          "</zambil-note>",
         ].join("\n"),
       },
     });
   });
 
-  test("adds each z:<name> next to the prompt, with offers for skills and scripts and clear warnings", async () => {
-    const prompt = "z:deploy z:today, z:release z:backup z:nope and z:twin";
+  test("adds the content of each z:<name> next to the prompt, the source of no script, and clear warnings", async () => {
+    const prompt = "z:deploy z:today, z:release z:backup z:reviewer z:nope and z:twin";
     const { root, stdout } = await answer(hookPayload("UserPromptSubmit", { prompt }));
-    const showCheck = `zambil show 'check deploy' --repo ${root}`;
-    const showToday = `zambil show today --repo ${root} --expired`;
+    const showCheck = `zambil load 'check deploy' --repo ${root}`;
+    const showToday = `zambil load today --repo ${root} --expired`;
     const checkLink = `[[check deploy]]: How to check the deploy note. To read [[check deploy]], run \`${showCheck}\`.`;
     const list = `To find a note by a part of its name, run \`zambil list <part of the name> --repo ${root}\`.`;
     expect(contextOf(stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
         additionalContext: [
-          `${repoHeading} The user named these notes with z:<name> in the prompt:`,
-          "",
-          "The user typed z:deploy in the prompt. This is the note that it names:",
-          '<note name="deploy" path="deploy.md">',
+          '<zambil-note name="deploy" kind="note" reason="z" path="deploy.md">',
           "Description: How to deploy.",
           `This note is current until 2026-12-31, but it can be wrong before that date. To verify its claims, read ${checkLink}`,
           "",
           "# Steps",
           "Run make deploy.",
-          "</note>",
+          "</zambil-note>",
           "",
-          "The user typed z:today in the prompt. The note that it names expired:",
-          '<note name="today" path="today.md">',
+          '<zambil-note name="today" kind="note" reason="z" path="today.md">',
           "Description: The date.",
           "Warning: this note expired on 2026-11-20, so its content can be out of date. It is not shown here.",
           `To update or verify it, read ${checkLink}`,
           `You can skip this note. To read [[today]] anyway, run \`${showToday}\`.`,
           "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
-          "</note>",
+          "</zambil-note>",
           "",
-          'The user typed z:release in the prompt, so the user opted in to the skill "release".',
-          '<skill name="release" path="skills/release/SKILL.md">',
+          '<zambil-note name="release" kind="skill" reason="z" path="skills/release/SKILL.md">',
           "Description: Release a package.",
-          `To use it, read ${root}/skills/release/SKILL.md with the Read tool and follow it. Paths in it are relative to ${root}/skills/release.`,
-          "</skill>",
+          `Paths in it are relative to ${root}/skills/release.`,
           "",
-          "The user typed z:backup in the prompt. This is the note that it names:",
-          '<script name="backup" path="backup.md">',
+          "Run the release.",
+          "</zambil-note>",
+          "",
+          '<zambil-note name="backup" kind="script" reason="z" path="backup.md">',
           "Description: Back up the notes.",
           `The script is ${root}/backup.sh. Run it with \`bash ${root}/backup.sh\`.`,
           "",
           "Pass a folder.",
-          "</script>",
+          "</zambil-note>",
           "",
-          "The user typed z:nope in the prompt.",
+          '<zambil-note name="reviewer" kind="agent" reason="z" path="agents/reviewer.md">',
+          "Description: Reviews.",
+          "",
+          "AGENT-BODY",
+          "</zambil-note>",
+          "",
+          '<zambil-note name="nope" reason="z">',
           `Warning: zambil cannot show "nope", because no note has the name "nope". ${list}`,
+          "</zambil-note>",
           "",
-          "The user typed z:twin in the prompt.",
+          '<zambil-note name="twin" reason="z">',
           `Warning: zambil cannot show "twin", because 2 notes use the name "twin": a/twin.md, b/twin.md. ${list}`,
+          "</zambil-note>",
           "",
-          `${repoHeading} These notes name the UserPromptSubmit hook:`,
-          "",
-          '<note name="language" path="language.md">',
+          '<zambil-note name="language" kind="note" reason="prompt" path="language.md">',
           "Description: Language.",
           "",
           "Answer in English.",
-          "</note>",
+          "</zambil-note>",
         ].join("\n"),
       },
     });
+    expect(stdout.includes("SCRIPT-SOURCE")).toBe(false);
   });
 
   test("reads names with spaces and parts of notes, and a part keeps the whole hook note", async () => {
@@ -227,63 +261,92 @@ describe("answerHook", () => {
     const { root, stdout } = await answer(
       hookPayload("UserPromptSubmit", { prompt: "z:deploy#Nope" }),
     );
-    const context = JSON.stringify(contextOf(stdout)).split("\\n").slice(1, 4);
-    expect(context).toEqual([
-      "",
-      "The user typed z:deploy#Nope in the prompt.",
-      `Warning: zambil cannot show \\"deploy#Nope\\", because [[deploy]] has no heading \\"Nope\\". To read [[deploy]], run \`zambil show deploy --repo ${root}\`.`,
+    const context = JSON.stringify(contextOf(stdout)).split("\\n").slice(0, 3);
+    expect(context.slice(1)).toEqual([
+      `Warning: zambil cannot show \\"deploy#Nope\\", because [[deploy]] has no heading \\"Nope\\". To read [[deploy]], run \`zambil load deploy --repo ${root}\`.`,
+      "</zambil-note>",
     ]);
   });
 
-  test("offers similar skills and scripts as matches, never as an opt-in, after the other notes", async () => {
+  test("offers each similar note with its description and load command, never a line of it, after the other notes", async () => {
     const prompt = "make a backup and ship a new version";
-    const similar = ["release", "backup", "check deploy"];
+    const similar = ["release", "backup", "reviewer", "check deploy"];
     const { root, stdout } = await answer(hookPayload("UserPromptSubmit", { prompt }), { similar });
     expect(contextOf(stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
         additionalContext: [
-          `${repoHeading} These notes name the UserPromptSubmit hook:`,
-          "",
-          '<note name="deploy" path="deploy.md">',
+          '<zambil-note name="deploy" kind="note" reason="prompt" path="deploy.md">',
           "Description: How to deploy.",
-          `This note is current until 2026-12-31, but it can be wrong before that date. To verify its claims, read [[check deploy]]: How to check the deploy note. To read [[check deploy]], run \`zambil show 'check deploy' --repo ${root}\`.`,
+          `This note is current until 2026-12-31, but it can be wrong before that date. To verify its claims, read [[check deploy]]: How to check the deploy note. To read [[check deploy]], run \`zambil load 'check deploy' --repo ${root}\`.`,
           "",
           "# Steps",
           "Run make deploy.",
-          "</note>",
+          "</zambil-note>",
           "",
-          '<note name="language" path="language.md">',
+          '<zambil-note name="language" kind="note" reason="prompt" path="language.md">',
           "Description: Language.",
           "",
           "Answer in English.",
-          "</note>",
+          "</zambil-note>",
           "",
-          `${repoHeading} The description, a trigger, the name or an alias of each of these notes is similar to the prompt. The user did not name them, so use one only if it fits the task:`,
+          `<zambil-offer name="release" kind="skill" reason="match" load="zambil load release --repo ${root}">Release a package.</zambil-offer>`,
           "",
-          'The skill "release" matched the prompt. The user did not opt in to it, so load it only if it fits the task.',
-          '<skill name="release" path="skills/release/SKILL.md">',
-          "Description: Release a package.",
-          `To use it, read ${root}/skills/release/SKILL.md with the Read tool and follow it. Paths in it are relative to ${root}/skills/release.`,
-          "</skill>",
+          `<zambil-offer name="backup" kind="script" reason="match" load="zambil load backup --repo ${root}">Back up the notes.</zambil-offer>`,
           "",
-          'The script "backup" matched the prompt. zambil did not run it. Run it only if the task needs it.',
-          '<script name="backup" path="backup.md">',
-          "Description: Back up the notes.",
-          `The script is ${root}/backup.sh. Run it with \`bash ${root}/backup.sh\`.`,
+          `<zambil-offer name="reviewer" kind="agent" reason="match" load="zambil load reviewer --repo ${root}">Reviews.</zambil-offer>`,
           "",
-          "Pass a folder.",
-          "</script>",
-          "",
-          '<note name="check deploy" path="check deploy.md">',
-          "Description: How to check the deploy note.",
-          "",
-          "Run make status.",
-          "</note>",
+          `<zambil-offer name="check deploy" kind="note" reason="match" load="zambil load 'check deploy' --repo ${root}">How to check the deploy note.</zambil-offer>`,
         ].join("\n"),
       },
     });
-    expect(stdout.includes("SCRIPT-SOURCE")).toBe(false);
+  });
+
+  test("offers a note once in each version, and then still adds it for a z:<name>", async () => {
+    const { repo } = await loadFiles(notes);
+    const asked = inputOf(hookPayload("UserPromptSubmit", { prompt: "rebase it" }));
+    const named = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:rebase" }));
+    const similarNotes = repo.notes.filter((note) => note.name === "rebase");
+    const options = { input: asked, now, similarNotes };
+    const first = answerHook(repo, options);
+    const { shown } = first;
+    const again = answerHook(repo, { ...options, shown });
+    const changed = { ...shown, [offerKey("rebase")]: "an older version" };
+    const after = answerHook(repo, { ...options, shown: changed });
+    const recalled = answerHook(repo, { ...options, input: named, shown });
+    const inContext = { ...shown, ...recalled.shown, [offerKey("rebase")]: "an older version" };
+    const held = answerHook(repo, { ...options, shown: inContext });
+    expect({
+      first: namesIn(first.output),
+      again: namesIn(again.output),
+      after: namesIn(after.output),
+      recalled: namesIn(recalled.output),
+      held: namesIn(held.output),
+    }).toEqual({
+      first: ["deploy", "language", "rebase"],
+      again: [],
+      after: ["rebase"],
+      recalled: ["rebase"],
+      held: [],
+    });
+  });
+
+  test("adds a note at its hook after it offered the note", async () => {
+    const { repo } = await loadFiles(notes);
+    const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
+    const version = answerHook(repo, { input, now }).shown.welcome ?? "";
+    const shown = { [offerKey("welcome")]: version };
+    expect(namesIn(answerHook(repo, { input, now, shown }).output)).toEqual(["welcome"]);
+  });
+
+  test("puts an offer in place of a note that does not fit, and does not keep it", async () => {
+    const long = "word ".repeat(2000);
+    const files = { "long.md": `---\ndescription: Long.\n---\n${long}\n` };
+    const { root, repo } = await loadFiles(files);
+    const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
+    const { output, shown } = answerHook(repo, { input, now });
+    const offer = `<zambil-offer name="long" kind="note" reason="z" load="zambil load long --repo ${root}">Long.</zambil-offer>`;
+    expect([JSON.parse(output).hookSpecificOutput.additionalContext, shown]).toEqual([offer, {}]);
   });
 
   test("adds a similar note once: not after its hook, a SessionStart hook, or a z:<name> of it or a part of it", async () => {
@@ -320,7 +383,7 @@ describe("answerHook", () => {
       afterChange: namesIn(afterChange.output),
     }).toEqual({
       first: ["rebase", "deploy", "language", "check deploy"],
-      shown: ["rebase", "deploy", "language", "check deploy"],
+      shown: ["rebase", "deploy", "language", offerKey("check deploy")],
       again: ["rebase"],
       againShown: ["rebase"],
       afterChange: ["rebase", "language"],
@@ -338,28 +401,5 @@ describe("answerHook", () => {
       atHook.some((name) => name === "reviewer" || name === "listed"),
     );
     expect(hasAgent).toEqual([false, false, false]);
-  });
-
-  test.each([
-    {
-      how: "a `z:<name>`",
-      prompt: "Ask z:reviewer",
-      similar: [],
-      intro: "This is the note that it names:\\n",
-    },
-    {
-      how: "a similar match",
-      prompt: "Look at my change",
-      similar: ["reviewer"],
-      intro: "use one only if it fits the task:\\n\\n",
-    },
-  ])("offers an agent by name and description at $how", async ({ prompt, similar, intro }) => {
-    const payload = hookPayload("UserPromptSubmit", { prompt });
-    const { stdout } = await answer(payload, { similar });
-    expect({
-      hasBlock: stdout.includes("Description: Reviews.\\n</agent>"),
-      hasPlainIntro: stdout.includes(`${intro}<agent name=\\"reviewer`),
-      hasBody: stdout.includes("AGENT-BODY"),
-    }).toEqual({ hasBlock: true, hasPlainIntro: true, hasBody: false });
   });
 });

@@ -3,13 +3,12 @@ import type { ExpiredMode } from "./find-target.ts";
 import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { renderNote } from "./render-note.ts";
-import type { SkillOffer } from "./render-wording.ts";
 import { writeTestRepo } from "../repo/write-test-repo.ts";
 
 const wording = {
   openNote: (target: string) => `Open ${target}.`,
   openExpired: (target: string) => `Open ${target} anyway.`,
-  loadSkill: (skill: SkillOffer) => `Load ${skill.path}.`,
+  loadCommand: (target: string) => `load ${target}`,
 };
 
 interface RenderOptions {
@@ -39,7 +38,7 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect((await render(files, { target: "host" })).text).toBe(
       [
-        '<note name="host" path="host.md">',
+        '<zambil-note name="host" kind="note" path="host.md">',
         "Description: The host.",
         "",
         "See [the guest](guest.md) and [a part](folder/My%20note.md#Use).",
@@ -47,7 +46,7 @@ describe("renderNote with Markdown links to notes", () => {
         "Links:",
         "- [[guest]]: A guest. Open guest.",
         "- [[My note#Use]]: It has no description. Open My note#Use.",
-        "</note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });
@@ -60,15 +59,15 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect((await render(files, { target: "host" })).text).toBe(
       [
-        '<note name="host" path="host.md">',
-        '<note name="embedded" path="embedded.md">',
+        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="embedded" kind="note" path="embedded.md">',
         "Embedded.",
-        "</note>",
-        '<note name="My note" path="folder/My note.md" section="#Use">',
+        "</zambil-note>",
+        '<zambil-note name="My note" kind="note" path="folder/My note.md" section="#Use">',
         "# Use",
         "Run it.",
-        "</note>",
-        "</note>",
+        "</zambil-note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });
@@ -80,15 +79,15 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect((await render(files, { target: "a" })).text).toBe(
       [
-        '<note name="a" path="a.md">',
+        '<zambil-note name="a" kind="note" path="a.md">',
         "Description: A.",
         "",
         "Loop:",
-        '<note name="b" path="b.md">',
+        '<zambil-note name="b" kind="note" path="b.md">',
         "Back:",
         "Warning: zambil cannot show ![a](a.md), because it embeds itself: a > b > a.",
-        "</note>",
-        "</note>",
+        "</zambil-note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });
@@ -101,18 +100,18 @@ describe("renderNote with Markdown links to notes", () => {
     const now = new Date(2026, 10, 29);
     expect((await render(files, { target: "host", now })).text).toBe(
       [
-        '<note name="host" path="host.md">',
-        '<note name="today" path="today.md">',
+        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="today" kind="note" path="today.md">',
         "Description: The date.",
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
         "You can skip this note. Open today anyway.",
         "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
-        "</note>",
+        "</zambil-note>",
         "See [today](today.md).",
         "",
         "Links:",
         "- [[today]]: The date. Warning: it expired on 2026-11-28, so it can be out of date. Open today anyway.",
-        "</note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });
@@ -128,17 +127,16 @@ describe("renderNote with Markdown links to notes", () => {
       "guest.md": "---\ndescription: A guest.\n---\n",
     };
     const host = await render(files, { target: "host" });
-    const skill = `${host.root}/skills/release/SKILL.md`;
     expect(host.text).toBe(
       [
-        '<note name="host" path="host.md">',
+        '<zambil-note name="host" kind="note" path="host.md">',
         "[old](.trash/old.md) [site](https://example.com/x.md) [pic](pic.png) `[x](guest.md)`",
         "[ref](skills/release/reference.md) [skill](skills/release/SKILL.md) [s2](release/SKILL.md) [gone](missing.md)",
         "",
         "Links:",
-        `- [[release]] (skill): Release. Load ${skill}.`,
+        `- [[release]] (skill): Release. Open release.`,
         '- [[missing]]: Warning: no note has the name "missing".',
-        "</note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });
@@ -150,12 +148,12 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect((await render(files, { target: "host" })).text).toBe(
       [
-        '<note name="host" path="host.md">',
+        '<zambil-note name="host" kind="note" path="host.md">',
         "[deploy](deploy.md)",
         "",
         "Links:",
         "- [[deploy]]: Deploy. Open deploy.",
-        "</note>",
+        "</zambil-note>",
       ].join("\n"),
     );
   });

@@ -188,14 +188,23 @@ interface ReadOptions {
   file: NoteFile;
 }
 
-/** In an agent file, `hooks` and `tools` belong to the agent tool, so zambil does not read them. */
+function isMapping(property: unknown): boolean {
+  return typeof property === "object" && property !== null && !Array.isArray(property);
+}
+
+/**
+ * In an agent file, `hooks` and `tools` belong to the agent tool, so zambil does not read them. So does
+ * a `hooks` map in a `SKILL.md`.
+ */
 function readOwnProperties(
   properties: Record<string, unknown>,
   options: ReadOptions,
 ): PropertyReading {
-  const reading = readProperties(properties);
+  const isHarnessHooks = options.file.kind === "skill" && isMapping(properties.hooks);
+  const own = isHarnessHooks ? { ...properties, hooks: undefined } : properties;
+  const reading = readProperties(own);
   const isAgent = options.file.kind === "note" && reading.known.agent === "true";
-  return isAgent ? readProperties({ ...properties, hooks: undefined, tools: undefined }) : reading;
+  return isAgent ? readProperties({ ...own, hooks: undefined, tools: undefined }) : reading;
 }
 
 /**

@@ -1,19 +1,17 @@
+/** What a block puts in the context: the content of a note, or only the offer to load it. */
+export type BlockForm = "content" | "offer";
+
 /**
- * One note for the context: its full text, one line that tells how to read it if the text does not fit,
+ * One note for the context: its block, the offer that stands in its place if the block does not fit,
  * a key, and the version of the note from `noteVersion`. A later block with the key of an earlier one is
  * left out, so that no note comes twice.
  */
 export interface ContextBlock {
   key: string;
+  form: BlockForm;
   text: string;
   pointer: string;
   version: string;
-}
-
-/** Blocks under one heading. A heading with no block that fits is left out. */
-export interface ContextSection {
-  heading: string;
-  blocks: ContextBlock[];
 }
 
 /**
@@ -36,69 +34,57 @@ export interface FitContextOptions {
 
 const paragraphBreak = 2;
 
-const listItemPrefix = "- ";
-
-/** Room for the last line, which counts the notes that the list leaves out. */
-const unlistedLineRoom = 300;
-
-const leftOutLead = "These notes match too, but zambil left them out to keep the context short:";
+/** Room for the last block, which counts the notes that the list leaves out. */
+const unlistedBlockRoom = 300;
 
 interface LeftOutOptions extends FitContextOptions {
   used: number;
 }
 
 function leftOutList(pointers: string[], options: LeftOutOptions): string {
-  if (pointers.length === 0) return "";
-  const lines = [leftOutLead];
-  const room = options.budget.total - unlistedLineRoom;
-  let used = options.used + leftOutLead.length;
-  let listed = 0;
+  const lines: string[] = [];
+  const room = options.budget.total - unlistedBlockRoom;
+  let used = options.used;
   for (const pointer of pointers) {
-    const cost = pointer.length + listItemPrefix.length + 1;
+    const cost = pointer.length + 1;
     if (used + cost > room) break;
-    lines.push(`${listItemPrefix}${pointer}`);
+    lines.push(pointer);
     used += cost;
-    listed += 1;
   }
-  const unlisted = pointers.length - listed;
-  const unlistedLine = `${listItemPrefix}${unlisted} more notes are not listed. ${options.findMore}`;
-  if (unlisted > 0) lines.push(unlistedLine);
+  const unlisted = pointers.length - lines.length;
+  const count = unlisted === 1 ? "1 more note is" : `${unlisted} more notes are`;
+  const unlistedBlock = `<zambil-more>${count} not listed. ${options.findMore}</zambil-more>`;
+  if (unlisted > 0) lines.push(unlistedBlock);
   return lines.join("\n");
 }
 
-/** The text for the context, and the blocks that it holds in full. A block that became a pointer is not in `shown`. */
+/** The text for the context, and the blocks that it holds in full. A block that became its pointer is not in `shown`. */
 export interface FittedContext {
   text: string;
   shown: ContextBlock[];
 }
 
 /**
- * Joins the sections into one text for the context, in order, so that the first blocks win the room.
+ * Joins the blocks into one text for the context, in order, so that the first blocks win the room.
  * A block that does not fit becomes its pointer in a list at the end. No block gives an empty text.
  */
-export function fitContext(sections: ContextSection[], options: FitContextOptions): FittedContext {
+export function fitContext(blocks: ContextBlock[], options: FitContextOptions): FittedContext {
   const parts: string[] = [];
   const pointers: string[] = [];
   const shown: ContextBlock[] = [];
   const keys = new Set<string>();
   let used = 0;
-  for (const section of sections) {
-    let hasHeading = false;
-    for (const block of section.blocks) {
-      if (keys.has(block.key)) continue;
-      keys.add(block.key);
-      const headingCost = hasHeading ? 0 : section.heading.length + paragraphBreak;
-      const cost = block.text.length + paragraphBreak + headingCost;
-      if (used + cost > options.budget.full) {
-        pointers.push(block.pointer);
-        continue;
-      }
-      if (!hasHeading) parts.push(section.heading);
-      hasHeading = true;
-      parts.push(block.text);
-      shown.push(block);
-      used += cost;
+  for (const block of blocks) {
+    if (keys.has(block.key)) continue;
+    keys.add(block.key);
+    const cost = block.text.length + paragraphBreak;
+    if (used + cost > options.budget.full) {
+      pointers.push(block.pointer);
+      continue;
     }
+    parts.push(block.text);
+    shown.push(block);
+    used += cost;
   }
   const leftOut = leftOutList(pointers, { ...options, used });
   if (leftOut !== "") parts.push(leftOut);

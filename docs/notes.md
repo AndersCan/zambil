@@ -106,7 +106,7 @@ A note without `projects` and `paths` applies in every project. A note with one 
 - `paths` matches the folder and each folder under it. `~` is your home folder. zambil follows symbolic links in both paths before it compares them.
 - If the note has both, either one is enough.
 
-A note for another project is left out of the hook notes and of the similar notes. `z:<name>` still adds it everywhere, because you named it. `zambil search` and `zambil show` do not use the scope.
+A note for another project is left out of the hook notes and of the similar notes. `z:<name>` still adds it everywhere, because you named it. `zambil search` and `zambil load` do not use the scope.
 
 ```markdown
 ---
@@ -117,14 +117,14 @@ projects: [webshop]
 
 ## Note kinds
 
-zambil knows four kinds of note. The place of the file and the `script` and `agent` properties set the kind.
+zambil knows four kinds of note. The place of the file and the `script` and `agent` properties set the kind. The table gives what `zambil load`, `z:<name>` and a hook add. A match adds only the offer, for every kind.
 
 | Kind     | How you make one                 | What the agent gets                                      |
 | -------- | -------------------------------- | -------------------------------------------------------- |
 | `note`   | Any other Markdown file.         | The text of the note.                                    |
-| `skill`  | A `SKILL.md` file in a folder.   | The name, the description, and how to load the skill.    |
+| `skill`  | A `SKILL.md` file in a folder.   | The text of `SKILL.md`, and the folder of the skill.     |
 | `script` | A note with a `script` property. | The description, where the script is, and how to run it. |
-| `agent`  | A note with `agent: true`.       | The name and the description.                            |
+| `agent`  | A note with `agent: true`.       | The instructions of the agent: the text of the file.     |
 
 ### Skills
 
@@ -145,6 +145,7 @@ A skill has these rules:
 - If `SKILL.md` has a `name` property, it must be the name of the folder. Claude Code reads `name`, so a different value is an error.
 - A skill needs a `description`. The agent reads it to decide if it loads the skill. Without one, zambil gives a warning.
 - A skill cannot have a `script` property. Describe the scripts of a skill in its `SKILL.md`.
+- zambil reads `hooks` in a `SKILL.md` only as a list of names. A `hooks` map belongs to Claude Code, so zambil leaves it alone.
 - A `SKILL.md` in the root of the repo is an error, because it has no skill folder.
 
 ### Scripts
@@ -180,7 +181,7 @@ tools: Read, Grep
 You review the change.
 ```
 
-In an agent note, Claude Code owns `tools`, `hooks`, `skills` and `model`. zambil does not read or check them, so the `hooks` of an agent never add the note at a hook. The text of an agent note is the instructions of that agent, so zambil does not add it to the context. A match, a link or an embed gives only the name and the description.
+In an agent note, Claude Code owns `tools`, `hooks`, `skills` and `model`. zambil does not read or check them, so the `hooks` of an agent never add the note at a hook. The text of an agent note is the instructions of that agent. `zambil load`, `z:<name>` and an embed give that text. A match or a link gives only the name and the description.
 
 An agent has these rules:
 
@@ -289,14 +290,22 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 
 ## Rendering
 
-`renderNote` turns a note into the text that an agent gets. `zambil show <name>` prints the same text. The name can also point to a part of a note, the same way as in a link: `deploy#Steps` is the section under the heading `Steps`, and `deploy#^intro` is the block with the id `intro`.
+`renderNote` turns a note into the text that an agent gets. `zambil load <name>` prints that text. The name can also point to a part of a note, the same way as in a link: `deploy#Steps` is the section under the heading `Steps`, and `deploy#^intro` is the block with the id `intro`.
 
-Each note is a block between two tags, for example `<note name="deploy" path="ops/deploy.md">` and `</note>`. A skill uses `<skill>`, a script note uses `<script>`, and an agent note uses `<agent>`. The block starts with the description of the note.
+Each note is a block between two tags, with its name, its kind and its path, for example `<zambil-note name="deploy" kind="note" path="ops/deploy.md">` and `</zambil-note>`. The block starts with the description of the note. When an adapter adds the block to a context, the tag also gives the `reason`: `z` for `z:<name>`, or the hook, such as `prompt`, `session-start` or `subagent-start`. A section also has `section`.
+
+A match does not add a block. It adds an offer, with the description of the note and the command that loads it:
+
+```text
+<zambil-offer name="deploy" kind="note" reason="match" load="zambil load deploy">How to deploy the web app.</zambil-offer>
+```
+
+zambil escapes the value of each attribute. In the text of a note, it writes the `<` of each zambil tag as `&lt;`, so the text can never close a block or open another one.
 
 Links and embeds work as in Obsidian:
 
 - `[[name]]` stays in the text as written. The block ends with a `Links:` list. Each item gives the name and the description of the linked note, and how to open it. The content of the linked note is not added.
-- `![[name]]` puts the block of the note in place of the embed, on lines of its own. The embeds in that note are filled in too.
+- `![[name]]` puts the block of the note in place of the embed, on lines of its own, inside the block of the note that holds it. The embeds in that note are filled in too.
 - `![[name#Heading]]` adds the section from that heading to the next heading of the same or a higher level. `![[name#A#B]]` adds the heading `B` under the heading `A`. zambil compares headings without regard to case.
 - `![[name#^id]]` adds the block that ends with `^id`: a paragraph, or a list item with the items under it. An `^id` alone on a line points to the block above it.
 - `[[#Heading]]` and `![[#Heading]]` point to the note that holds them.
@@ -308,24 +317,25 @@ An embed gets a warning in its place when no note has the name, when more than o
 
 Expired notes follow the rules in [Expiry](#expiry):
 
-- An expired note gets a warning in place of its content, in an embed and in `zambil show`. The warning names the `when-expired` note, if the note has one. It says that the agent can skip the note or read it anyway. The caller words how to read it anyway, and `zambil show` says `zambil show <name> --expired`. It says that the agent can offer an update, but saves a change only when the user asks for it.
+- An expired note gets a warning in place of its content, in an embed and in `zambil load`. The warning names the `when-expired` note, if the note has one. It says that the agent can skip the note or read it anyway. The caller words how to read it anyway, and `zambil load` says `zambil load <name> --expired`. It says that the agent can offer an update, but saves a change only when the user asks for it.
 - `--expired`, or the option `expired: "show"`, reads only the named note anyway. An expired note that it embeds still gets the warning.
 - A link to an expired note gives its description with a warning, and names its `when-expired` note with the warning of that note too.
 - A current note that has `when-expired` names that note as the way to verify its claims, because a note can be wrong before its date. If the `when-expired` note expired too, it gets the expiry warning.
 
-Skills, scripts and agents are offers:
+Each kind adds this to its block:
 
-- A skill gives its name, its description and how to load it. The text of its `SKILL.md` is not added. `zambil show` tells the agent to read the `SKILL.md` at its full path.
-- An agent note gives its name and its description. The text of the file is not added. A link to a current agent note says nothing about how to open it.
+- A note gives its text.
+- A skill gives the text of its `SKILL.md`, and the folder that the paths in it are relative to.
+- An agent note gives the instructions of the agent: the text of the file.
 - A script note gives its description, the full path of the script, the command that runs it, and the text of the note. zambil never reads the script. If no file is at the path, a warning stands in place of the command.
 
-The core names no agent tool. The caller passes a `RenderWording` with three functions: how to open a note, how to read an expired note anyway, and how to load a skill from its name and the full path of its `SKILL.md`. `zambil show` passes wording that runs `zambil show`. An adapter for an agent tool passes its own wording.
+The core names no agent tool. The caller passes a `RenderWording` with how to open a note, how to read an expired note anyway, and the command that loads a note. `zambil load` passes wording that runs `zambil load`. An adapter for an agent tool passes its own wording.
 
-`zambil show` exits with 1 when the name, the heading or the block does not resolve. For an expired note it exits with 0, because the warning is the answer.
+`zambil load` exits with 1 when the name, the heading or the block does not resolve. For an expired note it exits with 0, because the warning is the answer.
 
 ## Claude Code
 
-`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. At each hook, it adds the current notes whose `hooks` name that hook, filtered by `tools` at a tool hook. At `SubagentStart`, it also adds the `SessionStart` notes. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`. Its README describes the rules, the `z:<name>` syntax, the hook list and `zambil install`. The hook warnings of `zambil check` come from the adapter, with the hook list from the Claude Code hooks reference.
+`packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. At each hook, it adds the current notes whose `hooks` name that hook, filtered by `tools` at a tool hook. At `SubagentStart`, it also adds the `SessionStart` notes. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax, the hook list and `zambil install`. The hook warnings of `zambil check` come from the adapter, with the hook list from the Claude Code hooks reference.
 
 ## The core library
 
@@ -345,6 +355,7 @@ Later features import from `@zambil/core`. Each export is one file. A new export
 - `@zambil/core/note`. The `Note` type and its kinds. A note does not hold its text. Rendering reads the file of each note that it shows.
 - `@zambil/core/note-file`. The `NoteFile` type: a note file before it is read.
 - `@zambil/core/note-problem`. The `NoteProblem` type.
+- `@zambil/core/note-tags`. `noteBlock` and `noteOffer` write the tags around what zambil adds, and `escapeTags` keeps the text of a note inside its block.
 - `@zambil/core/parse-frontmatter`. `parseFrontmatter` reads frontmatter YAML the same way as the loader.
 - `@zambil/core/parse-json`. `parseJson` parses JSON text, or gives `undefined` when the text is not JSON.
 - `@zambil/core/parse-link-target`. `parseLinkTarget` returns the note name in a link such as `[[folder/name#heading]]`, or in a plain name.
