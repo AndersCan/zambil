@@ -1,8 +1,8 @@
 import { chmod, mkdir, mkdtemp } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { findSimilarNotes, readPrompt, searchableNotes } from "./find-similar-notes.ts";
-import { join } from "node:path";
 import { claudeCodeWording } from "../context/claude-code-wording.ts";
+import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { searchModel } from "@zambil/embed/search-model";
 import { tmpdir } from "node:os";
