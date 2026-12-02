@@ -2,7 +2,6 @@ import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { checkHookNames } from "@zambil/claude-code/check-hook-names";
 import { checkRepo } from "@zambil/core/check-repo";
 import { firstNoteHint } from "../save/first-note-hint.ts";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
 import type { NoteProblem } from "@zambil/core/note-problem";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
@@ -47,8 +46,7 @@ function runCheck(options: CommandRunOptions): ExitCode {
     output.error(`${repo.error}\n`);
     return 2;
   }
-  const { list } = loadHookList(options.config.environment);
-  const hookProblems = checkHookNames(repo.value.notes, { hookList: list });
+  const hookProblems = checkHookNames(repo.value.notes);
   const problems = [...checkRepo(repo.value), ...hookProblems].toSorted(byPath);
   for (const problem of problems) {
     output.write(`${problem.path}: ${problem.severity}: ${problem.message}\n`);

@@ -24,6 +24,13 @@ function whenExpiredProblem(note: Note, options: ProblemOptions): NoteProblem | 
   return { severity: "error", path: note.path, message };
 }
 
+function toolsProblem(note: Note): NoteProblem | undefined {
+  const isStale = note.kind !== "agent" && note.properties.tools !== undefined;
+  if (!isStale || note.properties.tools === null) return undefined;
+  const message = "`tools` is not a zambil property any more, so zambil ignores it. Remove it";
+  return { severity: "warning", path: note.path, message };
+}
+
 /**
  * Every problem in a loaded repo, sorted by path. It adds the checks that the loader skips to stay fast:
  * that each script file exists, and that each `when-expired` note exists. A script is checked with
@@ -36,6 +43,8 @@ export function checkRepo(repo: ConfigurationRepo): NoteProblem[] {
     if (script !== undefined) problems.push(script);
     const whenExpired = whenExpiredProblem(note, { repo });
     if (whenExpired !== undefined) problems.push(whenExpired);
+    const tools = toolsProblem(note);
+    if (tools !== undefined) problems.push(tools);
   }
   return problems.toSorted((first, second) => comparePaths(first.path, { other: second.path }));
 }

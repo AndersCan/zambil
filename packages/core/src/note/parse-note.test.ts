@@ -8,7 +8,7 @@ const skillFile: NoteFile = { path: "skills/release/SKILL.md", name: "release", 
 describe("parseNote", () => {
   test("reads a plain note with its properties and inline tags", () => {
     const text =
-      "---\ndescription: Deploy steps.\naliases: ship\ntags: [ops]\nhooks: [SessionStart]\n---\nRun it. #ops #prod\n";
+      "---\ndescription: Deploy steps.\naliases: ship\ntags: [ops]\nhooks: [session-start]\n---\nRun it. #ops #prod\n";
     expect(parseNote(text, { file: noteFile })).toEqual({
       note: {
         kind: "note",
@@ -17,8 +17,7 @@ describe("parseNote", () => {
         description: "Deploy steps.",
         aliases: ["ship"],
         tags: ["ops", "prod"],
-        hooks: ["SessionStart"],
-        tools: [],
+        hooks: ["session-start"],
         projects: [],
         paths: [],
         triggers: [],
@@ -27,7 +26,7 @@ describe("parseNote", () => {
           description: "Deploy steps.",
           aliases: "ship",
           tags: ["ops"],
-          hooks: ["SessionStart"],
+          hooks: ["session-start"],
         },
       },
       problems: [],
@@ -151,12 +150,12 @@ describe("parseNote", () => {
     ].join("\n");
     const parsed = parseNote(text, { file: noteFile });
     expect(parsed).toMatchObject({
-      note: { kind: "agent", name: "deploy", hooks: [], tools: [] },
+      note: { kind: "agent", name: "deploy", hooks: [] },
       problems: [],
     });
   });
 
-  test("gives no shape finding for `tools` or `hooks` of any shape in an agent", () => {
+  test("gives no shape finding for `hooks` of any shape in an agent", () => {
     const text = "---\nagent: true\ndescription: D.\ntools: {a: 1}\nhooks: [{b: 2}]\n---\n";
     expect(parseNote(text, { file: noteFile }).problems).toEqual([]);
   });
@@ -164,9 +163,9 @@ describe("parseNote", () => {
   test.each(["false", "", "null"])(
     "keeps a note plain, with its hooks, at `agent: %s`",
     (written) => {
-      const text = `---\nagent: ${written}\nhooks: [SessionStart]\ntools: Bash\n---\n`;
+      const text = `---\nagent: ${written}\nhooks: [session-start]\n---\n`;
       expect(parseNote(text, { file: noteFile })).toMatchObject({
-        note: { kind: "note", hooks: ["SessionStart"], tools: ["Bash"] },
+        note: { kind: "note", hooks: ["session-start"] },
         problems: [],
       });
     },
@@ -175,7 +174,7 @@ describe("parseNote", () => {
   test.each(["yes", "1", "[true]", "{a: 1}"])(
     "reports `agent: %s` and does not make an agent",
     (written) => {
-      const text = `---\nagent: ${written}\nhooks: [SessionStart]\nscript: run.sh\n---\n`;
+      const text = `---\nagent: ${written}\nhooks: [session-start]\nscript: run.sh\n---\n`;
       const parsed = parseNote(text, { file: noteFile });
       expect({
         kind: parsed.note.kind,
@@ -183,7 +182,7 @@ describe("parseNote", () => {
         messages: parsed.problems.map((problem) => `${problem.severity}: ${problem.message}`),
       }).toEqual({
         kind: "note",
-        hooks: ["SessionStart"],
+        hooks: ["session-start"],
         messages: ["error: `agent` must be true or false"],
       });
     },
@@ -217,9 +216,9 @@ describe("parseNote", () => {
   });
 
   test("reports `agent: true` in a SKILL.md, which stays a skill with its own hooks", () => {
-    const text = "---\nagent: true\ndescription: D.\nhooks: [SessionStart]\n---\n";
+    const text = "---\nagent: true\ndescription: D.\nhooks: [session-start]\n---\n";
     expect(parseNote(text, { file: skillFile })).toMatchObject({
-      note: { kind: "skill", hooks: ["SessionStart"] },
+      note: { kind: "skill", hooks: ["session-start"] },
       problems: [{ severity: "error", message: "a skill cannot have `agent: true`" }],
     });
   });

@@ -6,17 +6,16 @@ Obsidian is a Markdown editor that works on a folder of notes, a vault. The note
 
 To find every note on a hook, search for the `hooks` property in the search of Obsidian:
 
-| Search                   | Finds                                                            |
-| ------------------------ | ---------------------------------------------------------------- |
-| `[hooks:SessionStart]`   | Each note whose `hooks` holds `SessionStart`.                    |
-| `[hooks:/^PreToolUse$/]` | Each note whose `hooks` holds exactly `PreToolUse`.              |
-| `[hooks]`                | Each note that names a hook.                                     |
-| `[tools:Bash]`           | Each note for the `Bash` tool.                                   |
-| `tag:#ops`               | Each note with the tag `ops`, in the frontmatter or in the text. |
+| Search                  | Finds                                                            |
+| ----------------------- | ---------------------------------------------------------------- |
+| `[hooks:session-start]` | Each note whose `hooks` holds `session-start`.                   |
+| `[hooks:/^prompt$/]`    | Each note whose `hooks` holds exactly `prompt`.                  |
+| `[hooks]`               | Each note that names a hook.                                     |
+| `tag:#ops`              | Each note with the tag `ops`, in the frontmatter or in the text. |
 
-Obsidian ignores case in a search, and it also finds part of a name. So `[hooks:PostToolUse]` also finds `PostToolUseFailure`. The exact search with `/^PreToolUse$/` works only for a list, so write `hooks: [PreToolUse]`, not `hooks: PreToolUse`. Obsidian shows a list as a list property. It shows the short form as text.
+Obsidian ignores case in a search, and it also finds part of a name. So `[hooks:subagent]` also finds `subagent-start`. The exact search with `/^prompt$/` works only for a list, so write `hooks: [prompt]`, not `hooks: prompt`. Obsidian shows a list as a list property. It shows the short form as text.
 
-These results come from Obsidian 1.15.1 with the sample repo in `packages/core/fixtures/sample-repo`.
+The searches above were last checked in Obsidian 1.15.1 with the names that zambil had before its own hook names; check them again in your Obsidian.
 
 ## Links and names
 
@@ -39,12 +38,6 @@ views:
       - file.name
       - hooks
       - description
-  - type: table
-    name: By tool
-    order:
-      - file.name
-      - tools
-      - hooks
   - type: table
     name: By project
     order:

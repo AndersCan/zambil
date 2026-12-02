@@ -1,10 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import {
-  installHooks,
-  listZambilHooks,
-  listZambilMatchers,
-  uninstallHooks,
-} from "./settings-hooks.ts";
+import { installHooks, listZambilHooks, uninstallHooks } from "./settings-hooks.ts";
 
 const command =
   "NODE_COMPILE_CACHE=/home/ada/.cache/zambil/node-compile-cache /home/ada/.local/bin/zambil hook --repo /home/ada/notes";
@@ -18,7 +13,7 @@ const settings = {
   model: "opus",
   permissions: { allow: ["Bash(npm test)"] },
   hooks: {
-    PreToolUse: [{ matcher: "Bash", hooks: [lint] }],
+    SubagentStart: [{ matcher: "Bash", hooks: [lint] }],
     Stop: [{ hooks: [lint, { type: "command", command: "zambil hook", timeout: 10 }] }],
     SessionEnd: [],
   },
@@ -28,7 +23,7 @@ describe("installHooks", () => {
   test("adds one zambil hook per named hook, removes the others and keeps the rest", () => {
     const installed = installHooks(settings, {
       command,
-      hookNames: ["UserPromptSubmit", "PreToolUse"],
+      hookNames: ["UserPromptSubmit", "SubagentStart"],
     });
     expect(installed).toEqual({
       ok: true,
@@ -36,7 +31,7 @@ describe("installHooks", () => {
         model: "opus",
         permissions: { allow: ["Bash(npm test)"] },
         hooks: {
-          PreToolUse: [{ matcher: "Bash", hooks: [lint] }, { hooks: [zambil] }],
+          SubagentStart: [{ matcher: "Bash", hooks: [lint] }, { hooks: [zambil] }],
           Stop: [{ hooks: [lint] }],
           SessionEnd: [],
           UserPromptSubmit: [{ hooks: [zambil] }],
@@ -58,7 +53,7 @@ describe("installHooks", () => {
     expect({ second, stop: moved.value.hooks }).toEqual({
       second: first,
       stop: {
-        PreToolUse: [{ matcher: "Bash", hooks: [lint] }],
+        SubagentStart: [{ matcher: "Bash", hooks: [lint] }],
         Stop: [
           {
             hooks: [
@@ -78,10 +73,10 @@ describe("installHooks", () => {
   test("moves a zambil hook out of a group with a matcher and keeps one zambil hook per event", () => {
     const old = { type: "command", command: "zambil hook" };
     const narrow = {
-      hooks: { PreToolUse: [{ matcher: "Bash", hooks: [lint, old] }, { hooks: [old, old] }] },
+      hooks: { SubagentStart: [{ matcher: "Bash", hooks: [lint, old] }, { hooks: [old, old] }] },
     };
     const twice = { hooks: { Stop: [{ hooks: [old, lint, old] }] } };
-    const hookNames = ["PreToolUse", "Stop"];
+    const hookNames = ["SubagentStart", "Stop"];
     expect([
       installHooks(narrow, { command, hookNames }),
       installHooks(twice, { command, hookNames }),
@@ -90,81 +85,29 @@ describe("installHooks", () => {
         ok: true,
         value: {
           hooks: {
-            PreToolUse: [{ matcher: "Bash", hooks: [lint] }, { hooks: [zambil] }],
+            SubagentStart: [{ matcher: "Bash", hooks: [lint, zambil] }],
             Stop: [{ hooks: [zambil] }],
           },
         },
       },
       {
         ok: true,
-        value: { hooks: { Stop: [{ hooks: [zambil, lint] }], PreToolUse: [{ hooks: [zambil] }] } },
+        value: {
+          hooks: { Stop: [{ hooks: [zambil, lint] }], SubagentStart: [{ hooks: [zambil] }] },
+        },
       },
     ]);
   });
 
-  test("writes the matcher of a tool hook, and keeps the place and fields of the handler when the matcher changes", () => {
-    const hookNames = ["PreToolUse", "Stop"];
-    const narrow = installHooks(settings, {
-      command,
-      hookNames,
-      matchers: { PreToolUse: "Bash|Edit" },
-    });
-    if (!narrow.ok) throw new Error(narrow.error);
-    const again = installHooks(narrow.value, {
-      command,
-      hookNames,
-      matchers: { PreToolUse: "Bash|Edit" },
-    });
-    const wider = installHooks(narrow.value, { command, hookNames });
-    if (!wider.ok) throw new Error(wider.error);
+  test("keeps the matcher and the fields of a zambil handler that a user tuned", () => {
     const custom = { ...zambil, timeout: 30, statusMessage: "zambil notes" };
-    const tuned = { hooks: { PreToolUse: [{ matcher: "Bash", hooks: [lint, custom] }] } };
-    const moved = installHooks(tuned, {
-      command,
-      hookNames: ["PreToolUse"],
-      matchers: { PreToolUse: "Bash|Edit" },
-    });
-    expect({
-      narrow: narrow.value.hooks,
-      again: again.ok && again.value.hooks,
-      wider: wider.value.hooks,
-      matchers: [listZambilMatchers(narrow.value), listZambilMatchers(wider.value)],
-      moved,
-    }).toEqual({
-      narrow: {
-        PreToolUse: [
-          { matcher: "Bash", hooks: [lint] },
-          { matcher: "Bash|Edit", hooks: [zambil] },
-        ],
-        Stop: [{ hooks: [lint, zambil] }],
-        SessionEnd: [],
-      },
-      again: {
-        PreToolUse: [
-          { matcher: "Bash", hooks: [lint] },
-          { matcher: "Bash|Edit", hooks: [zambil] },
-        ],
-        Stop: [{ hooks: [lint, zambil] }],
-        SessionEnd: [],
-      },
-      wider: {
-        PreToolUse: [{ matcher: "Bash", hooks: [lint] }, { hooks: [zambil] }],
-        Stop: [{ hooks: [lint, zambil] }],
-        SessionEnd: [],
-      },
-      matchers: [
-        { ok: true, value: { PreToolUse: "Bash|Edit", Stop: undefined } },
-        { ok: true, value: { PreToolUse: undefined, Stop: undefined } },
-      ],
-      moved: {
-        ok: true,
-        value: {
-          hooks: {
-            PreToolUse: [
-              { matcher: "Bash", hooks: [lint] },
-              { matcher: "Bash|Edit", hooks: [custom] },
-            ],
-          },
+    const tuned = { hooks: { SubagentStart: [{ matcher: "Bash", hooks: [lint, custom] }] } };
+    const moved = installHooks(tuned, { command, hookNames: ["SubagentStart"] });
+    expect(moved).toEqual({
+      ok: true,
+      value: {
+        hooks: {
+          SubagentStart: [{ matcher: "Bash", hooks: [lint, { ...custom, command }] }],
         },
       },
     });
@@ -210,7 +153,7 @@ describe("uninstallHooks", () => {
           model: "opus",
           permissions: { allow: ["Bash(npm test)"] },
           hooks: {
-            PreToolUse: [{ matcher: "Bash", hooks: [lint] }],
+            SubagentStart: [{ matcher: "Bash", hooks: [lint] }],
             Stop: [{ hooks: [lint] }],
             SessionEnd: [],
           },

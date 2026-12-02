@@ -39,8 +39,7 @@ describe("loadRepo", () => {
       description: "How to write TypeScript in my projects.",
       aliases: ["ts-style"],
       tags: ["typescript", "style"],
-      hooks: ["PreToolUse"],
-      tools: ["Edit", "Write"],
+      hooks: ["subagent-start"],
       projects: [],
       paths: [],
       triggers: [],
@@ -49,8 +48,7 @@ describe("loadRepo", () => {
         description: "How to write TypeScript in my projects.",
         aliases: ["ts-style"],
         tags: ["typescript"],
-        hooks: ["PreToolUse"],
-        tools: ["Edit", "Write"],
+        hooks: ["subagent-start"],
       },
     });
   });

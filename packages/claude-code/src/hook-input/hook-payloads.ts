@@ -14,10 +14,3 @@ export type PayloadFields = Record<string, unknown>;
 export function hookPayload(hookEventName: string, fields: PayloadFields): string {
   return JSON.stringify({ ...commonFields, hook_event_name: hookEventName, ...fields });
 }
-
-/** A `PreToolUse` payload for one tool, for tests. */
-export function preToolUse(toolName: string): string {
-  const effort = { level: "medium" };
-  const fields = { effort, tool_name: toolName, tool_input: {}, tool_use_id: "toolu_01" };
-  return hookPayload("PreToolUse", fields);
-}

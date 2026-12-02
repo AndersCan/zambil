@@ -20,7 +20,6 @@ interface NoteFields {
   aliases: string[];
   tags: string[];
   hooks: string[];
-  tools: string[];
   projects: string[];
   paths: string[];
   triggers: string[];
@@ -46,8 +45,8 @@ export interface ScriptNote extends NoteFields {
 }
 
 /**
- * A note with `agent: true`: an agent file of the agent tool. Its `tools` and `hooks` belong to that
- * tool, so both lists are empty here.
+ * A note with `agent: true`: an agent file of the agent tool. Its `hooks` belong to that tool, so the
+ * list is empty here.
  */
 export interface AgentNote extends NoteFields {
   kind: "agent";

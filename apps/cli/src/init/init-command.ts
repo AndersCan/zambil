@@ -10,7 +10,6 @@ import type { FolderState } from "./notes-folder.ts";
 import { isNever } from "@zambil/core/is-never";
 import { left } from "@zambil/core/either";
 import { linkHint } from "../install/link-hint.ts";
-import { loadHookList } from "@zambil/claude-code/load-hook-list";
 import { loadRepo } from "@zambil/core/load-repo";
 import { locateRepo } from "@zambil/core/locate-repo";
 import { parseCommandArgs } from "../parse-command-args.ts";
@@ -209,8 +208,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${setUp.error}\n`);
     return 1;
   }
-  const { list } = loadHookList(config.environment);
-  const level = reportProblems(repo.value, { hookList: list, output });
+  const level = reportProblems(repo.value, { output });
   const vault = await findObsidianVault(root);
   output.write(nextSteps({ outcome, folder: folder.value, level, vault }));
   return level === "errors" ? 1 : 0;

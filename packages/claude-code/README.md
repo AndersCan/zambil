@@ -12,27 +12,23 @@ The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, 
 
 It adds the content of two kinds of note, and offers a third:
 
-1. Each current note whose `hooks` property names the hook that runs. A subagent starts with a context of its own and gets no `SessionStart`, so a note reaches it at `SubagentStart` only when it names `SubagentStart`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`. At a tool hook, a note with a `tools` property applies only to those tools. A note without `tools` applies to every tool. Names compare exactly, so write `PreToolUse` and `Bash` as Claude Code writes them.
+1. Each current note whose `hooks` property names the hook that runs. A subagent starts with a context of its own and gets no `session-start` notes, so a note reaches it at `subagent-start` only when it names `subagent-start`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`.
 2. At `UserPromptSubmit`, each note that the user names with `z:<name>` in the prompt. See [Name a note in a prompt](#name-a-note-in-a-prompt).
 3. At `UserPromptSubmit`, an offer for each current note whose description is similar to the prompt. See [Similar notes](#similar-notes).
 
-Everything that it adds is in tags, one block for each note. The Rendering section of `docs/notes.md` describes them. The tag gives the reason: `z`, `match`, or the hook, written `prompt` for `UserPromptSubmit` and `session-start`, `subagent-start` and so on for the other hooks.
+Everything that it adds is in tags, one block for each note. The Rendering section of `docs/notes.md` describes them. The tag gives the reason: `z`, `match`, or the hook name: `prompt`, `session-start` or `subagent-start`.
 
 zambil adds or offers each note once in a context. See [A note comes once in a context](#a-note-comes-once-in-a-context).
 
-Only some hooks can add context. zambil reads which ones from the hooks reference. See [The hook list](#the-hook-list). On 2026-11-27, the list was:
+zambil connects three Claude Code hooks. A note names them by zambil's own names, and zambil answers no other hook:
 
-| Hook                                                     | What zambil reads                                                                                       |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `SessionStart`, `UserPromptExpansion`, `PostModelSwitch` | The hook name.                                                                                          |
-| `SubagentStart`, `SubagentStop`, `Stop`                  | The hook name and `stop_hook_active`.                                                                   |
-| `UserPromptSubmit`                                       | The hook name and `prompt`.                                                                             |
-| `PreToolUse`, `PostToolUse`, `PostToolUseFailure`        | The hook name and `tool_name`.                                                                          |
-| `PostToolBatch`                                          | The hook name and each `tool_name` in `tool_calls`. If one tool in the batch matches, the note applies. |
+| zambil name      | Claude Code hook   | What zambil reads                                        |
+| ---------------- | ------------------ | -------------------------------------------------------- |
+| `session-start`  | `SessionStart`     | The `source`: `startup`, `resume`, `clear` or `compact`. |
+| `prompt`         | `UserPromptSubmit` | The `prompt`.                                            |
+| `subagent-start` | `SubagentStart`    | The `agent_id`.                                          |
 
-At every other hook, `zambil hook` prints nothing. A new context hook in the hook list gets the notes that name it, the same as `SessionStart`.
-
-A note at `Stop` or `SubagentStop` makes Claude continue the turn once, so that it can act on the note. When `stop_hook_active` is true, an earlier stop hook already made Claude continue. Then zambil prints nothing, so a note on `Stop` never makes a loop.
+`prompt` is always connected. The other two are connected only when a note names them. At every other hook, `zambil hook` prints nothing.
 
 ## Name a note in a prompt
 
@@ -60,7 +56,7 @@ The agent runs the command if the note fits the task. Claude Code asks you to al
 
 Run `zambil install` or `zambil index` once before you use the hook. Each downloads the model, about 23 MB, and embeds the descriptions ahead of time. `zambil save` adds the description of each note that it writes to the index. Run `zambil index` again after you change descriptions in your editor.
 
-The offers come after the notes that the prompt names and the notes of the hook. A note comes only once. A note that the prompt names with `z:<name>`, also in part, is not offered. Neither is a note that the hook already added. A note that names `SessionStart` and has no `projects` or `paths` is not offered either, because it is in the context for the whole session. A `SessionStart` note with a scope can come as an offer when the context does not hold it yet, for example after the agent moved to its project.
+The offers come after the notes that the prompt names and the notes of the hook. A note comes only once. A note that the prompt names with `z:<name>`, also in part, is not offered. Neither is a note that the hook already added. A note that names `session-start` and has no `projects` or `paths` is not offered either, because it is in the context for the whole session. A `session-start` note with a scope can come as an offer when the context does not hold it yet, for example after the agent moved to its project.
 
 A note that another note names in `when-expired`, and that names no hook itself, is not a similar note either. It tells how to verify the other note, so it is for the agent that reads the expiry warning, not for a prompt about the topic. The expiry warning and `z:<name>` still reach it. A helper note that names a hook is a note of its own, so it can still match. A note for another project or path is not a similar note either.
 
@@ -93,44 +89,23 @@ zambil keeps one small file for each context in `$XDG_CACHE_HOME/zambil/sessions
 - A note that you change gets a new hash, so it comes again at its hook. A note in the context, in any version, takes no place among the offers, so a lower match can take that place.
 - An offer is not the note. A later `z:<name>` or the hook of the note still adds the content. A note that was offered takes no place among the offers until it changes.
 - A note that you name with `z:<name>` always comes, because you asked for it.
-- A note at `Stop` or `SubagentStop` comes at each stop, because it makes the agent continue so that it acts on the note. `stop_hook_active` still stops a loop.
 - A note that did not fit, and became an offer at the end, is not in the file. It can come in full at a later hook.
-- `SessionStart` starts the list again, for each `source`: `startup`, `resume`, `clear` and `compact`. After `clear` or `compact`, the context lost the notes. After `resume`, zambil adds them again, because a repeat costs less than a lost note. `SubagentStart` starts the list of its subagent.
-- `SessionStart` also removes the files that no hook changed for 7 days.
+- `session-start` starts the list again, for each `source`: `startup`, `resume`, `clear` and `compact`. After `clear` or `compact`, the context lost the notes. After `resume`, zambil adds them again, because a repeat costs less than a lost note. `subagent-start` starts the list of its subagent.
+- `session-start` also removes the files that no hook changed for 7 days.
 - A hook input without `session_id` gets no file, so the hook adds every note that applies. So does an id with a character other than a letter, a digit, `_` or `-`.
 - A rewind (`/rewind`, or Esc twice) sends no hook. A note that a prompt after the rewind point added or offered is not in the context any more, but the file still lists it. It stays out until a clear, a compact or a new session. To get it back now, name it with `z:<name>`.
 
 If zambil cannot write the file, it prints why on standard error. The next hook can then add the notes again.
 
-## The hook list
-
-The hook list names every Claude Code hook, and the hooks that can add context. zambil reads it from the Markdown form of the hooks reference at https://code.claude.com/docs/en/hooks.md. It reads two parts of the page:
-
-- The table of hook events at the top of the page. Each row is a hook.
-- The section of each hook. If a sentence in it names `additionalContext` and does not say that the hook ignores it, the hook can add context. `Setup` and `PreModelSwitch` name it only to say that they ignore it.
-
-`zambil install` reads the page and keeps the list in `$XDG_CACHE_HOME/zambil/claude-code-hooks.json`, or in `~/.cache/zambil/claude-code-hooks.json`. `zambil hook` and `zambil check` read that file. If the file is missing or invalid, they use the list that ships with zambil, `src/hook-list/bundled-hook-list.json`. A hook never uses the network.
-
-If the page does not have the shape that zambil knows, the refresh fails and keeps the old list. The page must have the table of hook events, and it must say that `UserPromptSubmit` can add context.
-
-To update the bundled list, run `zambil install` and copy the file:
-
-```sh
-cp ~/.cache/zambil/claude-code-hooks.json packages/claude-code/src/hook-list/bundled-hook-list.json
-```
-
-`zambil check` reports each hook name in `hooks` that zambil never answers: a warning for a hook that cannot add context, and a warning for a name that is not in the list. Names compare exactly, so for `sessionstart` the warning says to write `SessionStart`.
-
 ## Install the hooks
 
 Run `zambil install`. The root `README.md` tells you how to install `zambil` first. `zambil install` does these steps:
 
-1. It refreshes the hook list. See [The hook list](#the-hook-list).
-2. It adds one hook handler to the Claude Code settings for `UserPromptSubmit` and for each other context hook that a note names, and for no other. The `UserPromptSubmit` hook is silent when no note matches the prompt, and `z:<name>` works without a note that names it. A subagent gets the `SessionStart` notes only when a note names `SubagentStart`, and the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session) needs a note that names `SessionStart`. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
-3. It removes the `zambil-save` skill of an earlier version, `skills/zambil-save/SKILL.md` in the same folder, if the file is the text that zambil 0.1.0 wrote. It keeps any other text, and says so. zambil installs no skill. To let the agent write a note, ask it to run `zambil save-guide`.
-4. It indexes the descriptions with `@zambil/embed`, the same as `zambil index`. The first run downloads the model.
+1. It adds one hook handler to the Claude Code settings for `UserPromptSubmit`, and for `SessionStart` and `SubagentStart` when a note names `session-start` or `subagent-start`, and for no other hook. The `UserPromptSubmit` hook is silent when no note matches the prompt, and `z:<name>` works without a note that names it. A subagent gets the `session-start` notes only when a note names `subagent-start`, and the warning in [The hook never blocks a session](#the-hook-never-blocks-a-session) needs a note that names `session-start`. The file is `$CLAUDE_CONFIG_DIR/settings.json`, or `~/.claude/settings.json`. A handler that is already there keeps its place, its other fields such as `timeout`, and gets the new command. A zambil handler at a hook that no note names any more goes away. The other keys and handlers stay as they are.
+2. It removes the `zambil-save` skill of an earlier version, `skills/zambil-save/SKILL.md` in the same folder, if the file is the text that zambil 0.1.0 wrote. It keeps any other text, and says so. zambil installs no skill. To let the agent write a note, ask it to run `zambil save-guide`.
+3. It indexes the descriptions with `@zambil/embed`, the same as `zambil index`. The first run downloads the model.
 
-`--offline` skips steps 1 and 4. If step 1 or 4 fails, `zambil install` prints why and does the other steps. If the settings file is not valid JSON, or its `hooks` value has the wrong shape, it changes nothing and exits with 1. If `zambil` is not on the `PATH`, it prints how to install it and exits with 2. With `--repo`, it also saves the repo in the user configuration file. At the end, it prints the problems that `zambil check` finds, and it exits with 1 if one is an error.
+`--offline` skips step 3. If step 3 fails, `zambil install` prints why and does the other steps. If the settings file is not valid JSON, or its `hooks` value has the wrong shape, it changes nothing and exits with 1. If `zambil` is not on the `PATH`, it prints how to install it and exits with 2. With `--repo`, it also saves the repo in the user configuration file. At the end, it prints the problems that `zambil check` finds, and it exits with 1 if one is an error.
 
 Each handler runs this command, with full paths:
 
@@ -146,11 +121,11 @@ With fnm, the folder of `zambil` on the `PATH` can be a link that lives only as 
 
 `NODE_COMPILE_CACHE` lets Node keep the compiled code between runs. It must be set before Node starts. With the full path of `zambil`, the hook does not depend on the `PATH` of Claude Code to find `zambil`. The full path of the repo makes it work from every project folder. `--repo` comes after `hook`, because `zambil --repo <path> hook` is a usage error that exits with 2, and Claude Code then blocks the event. Its `timeout` is 10 seconds.
 
-At `PreToolUse`, `PostToolUse` and `PostToolUseFailure`, Claude Code starts the handler only for the tools in its `matcher`. Each start of `zambil hook` costs 40 ms to 150 ms. So when each note on such a hook has a `tools` property, the handler gets a `matcher` with all of those tools, for example `Bash|Edit`. If one note on the hook has no `tools`, the handler has no matcher and runs for every tool. A tool name with a character other than a letter, a digit, `_` or `-` also gives no matcher, because Claude Code reads such a matcher as a pattern. `PostToolBatch` never gets a matcher. zambil still filters by `tools` itself. After a note changes its `tools`, run `zambil install` again. `zambil doctor` reports a matcher that differs from what install writes now.
+zambil connects no tool hook, so no `matcher` is written. Handlers that an earlier zambil wrote at tool hooks go away at the next `zambil install`. A `tools` property on a note is ignored, and `zambil check` warns about it.
 
 zambil knows its handlers by the words `zambil hook` in the command. `zambil uninstall` removes each such handler, and the `zambil-save` skill by the rule in step 3. If zambil emptied an event or the `hooks` object, it removes that too. It keeps an event that was empty before.
 
-To make sure that the hook finds your notes, run the command of a handler with a `SessionStart` payload. It must print a JSON object with your `SessionStart` notes. If no note names `SessionStart`, it prints nothing. A note with `projects` or `paths` applies only when `cwd` is in that project or under that path, so run the command from that project:
+To make sure that the hook finds your notes, run the command of a handler with a `SessionStart` payload. It must print a JSON object with your `session-start` notes. If no note names `session-start`, it prints nothing. A note with `projects` or `paths` applies only when `cwd` is in that project or under that path, so run the command from that project:
 
 ```sh
 echo '{"hook_event_name":"SessionStart","source":"startup","cwd":"'"$PWD"'"}' | zambil hook --repo ~/notes
@@ -166,11 +141,10 @@ At `SessionStart`, the hook also checks the setup and warns the user in one shor
 
 - zambil cannot find or read the notes folder, for example after you moved it.
 - A note names a hook that has no zambil handler in the user settings, for example after a new note. If the user settings have no zambil handler at all, the hook runs from other settings, such as those of a project, and this case gives no warning.
-- The `matcher` of a zambil handler leaves out a tool that a note names, for example after a note added `Edit` to its `tools`.
 - zambil cannot read the user settings of Claude Code.
 - A note has a description, but the model for similar notes is missing.
 
-The warning ends with `Run zambil doctor to see the fix.` It comes when a session starts, resumes or clears, and not after `compact`. The check reads the settings file and the sizes of the two model files, so it adds a few milliseconds to `SessionStart` only. If the check itself fails, the hook gives no warning and adds its notes as before. The warning comes only when a note names `SessionStart`, because only then does zambil run there.
+The warning ends with `Run zambil doctor to see the fix.` It comes when a session starts, resumes or clears, and not after `compact`. The check reads the settings file and the sizes of the two model files, so it adds a few milliseconds to `SessionStart` only. If the check itself fails, the hook gives no warning and adds its notes as before. The warning comes only when a note names `session-start`, because only then does zambil run there.
 
 ## Speed
 
@@ -183,7 +157,7 @@ Each event starts a new Node process that loads the whole repo. Measured in the 
 | 1,000 notes, `PreToolUse`                 | 86 ms                        | 46 ms        |
 | A hook that cannot add context            | not measured                 | 22 ms        |
 
-The table above was measured before the similarity search. At `UserPromptSubmit`, the search loads the model in each new process. `packages/embed/measurements.md` times the whole hook from a cold start, with `NODE_COMPILE_CACHE`. On the prose repo of 50 notes, the search adds about 60 ms to a short prompt. It adds about 100 ms to a prompt of 300 words. A slash command and a prompt with no letter add nothing, because the hook does not load the model for them. `packages/embed/README.md` says why zambil has no background process that keeps the model loaded.
+The tables of this section were measured at `PreToolUse`, a hook that zambil no longer connects. The first table was also measured before the similarity search. At `UserPromptSubmit`, the search loads the model in each new process. `packages/embed/measurements.md` times the whole hook from a cold start, with `NODE_COMPILE_CACHE`. On the prose repo of 50 notes, the search adds about 60 ms to a short prompt. It adds about 100 ms to a prompt of 300 words. A slash command and a prompt with no letter add nothing, because the hook does not load the model for them. `packages/embed/README.md` says why zambil has no background process that keeps the model loaded.
 
 zambil supports up to 20,000 notes in one repo. The CLI keeps the parsed notes in a cache, `$XDG_CACHE_HOME/zambil/notes/`. A note in the cache is used again while its file keeps its size, its modified time and its status change time. A change of time zone parses every note again. So a hook reads only the files that changed, and the text of each note that it adds. These times are the median of 7 runs on generated folders, without `NODE_COMPILE_CACHE`, before and after the cache:
 
@@ -199,8 +173,8 @@ The first hook after an update of zambil parses every note again. So does a hook
 
 - `src/answer-hook.ts`: `answerHook` turns a parsed hook input, a loaded repo and the similar notes into the standard output. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
 - `src/similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
-- `src/hook-input/`: the tool hook names, and `parseHookInput`, which reads the JSON from Claude Code.
-- `src/hook-list/`: the hook list. `parseHooksReference` reads the page, `refreshHookList` keeps the list in the cache, `loadHookList` reads it, and `checkHookNames` gives the hook name problems of `zambil check`.
+- `src/hook-input/`: `parseHookInput`, which reads the JSON from Claude Code for the three hooks that zambil connects.
+- `src/hook-names/`: zambil's three hook names and the Claude Code hook of each, and `checkHookNames`, which gives the hook name errors of `zambil check`.
 - `src/install/`: the changes to the Claude Code settings, the hook command and the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
 - `src/hook-notes/`: the notes that name the hook that runs.
 - `src/recall/`: `z:<name>` in a prompt.

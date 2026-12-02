@@ -12,9 +12,9 @@ import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const notes = {
-  "welcome.md": "---\ndescription: Welcome.\nhooks: [SessionStart]\n---\nHello.\n",
+  "welcome.md": "---\ndescription: Welcome.\nhooks: [session-start]\n---\nHello.\n",
   "shell.md":
-    "---\ndescription: Shell.\nhooks: [PreToolUse, Notification]\ntools: Bash\n---\nQuote paths.\n",
+    "---\ndescription: Shell.\nhooks: [subagent-start, Notification]\n---\nQuote paths.\n",
 };
 
 /** Settings of the user from before the install: other keys and a hook of their own. */
@@ -136,19 +136,18 @@ describe("zambil install and zambil uninstall", () => {
       userConfig: JSON.parse(await readFile(machine.userConfig, "utf8")),
     }).toEqual({
       first: {
-        code: 0,
+        code: 1,
         stdout: [
-          "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) in ${settings}.`,
+          "Skipped the model, because of --offline. Run this command again when you are online.",
+          `Installed the zambil hooks (SessionStart, UserPromptSubmit, SubagentStart) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
-          "Skipped Notification, because zambil never answers there.",
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
-          "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
+          "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
           "",
         ].join("\n"),
         stderr: [
-          "Checked 2 notes: 0 errors and 1 warning.",
-          expect.stringMatching(/^ {2}shell\.md: warning: `hooks` names "Notification"/),
+          "Checked 2 notes: 1 error and 0 warnings.",
+          expect.stringMatching(/^ {2}shell\.md: error: `hooks` names "Notification"/),
           "Run zambil check after a fix to see the problems that are left.",
           "",
         ],
@@ -156,18 +155,19 @@ describe("zambil install and zambil uninstall", () => {
       installed: {
         model: "opus",
         hooks: {
-          PreToolUse: [userSettings.hooks.PreToolUse[0], { matcher: "Bash", hooks: [handler] }],
+          PreToolUse: userSettings.hooks.PreToolUse,
           SessionStart: [{ hooks: [handler] }],
           UserPromptSubmit: [{ hooks: [handler] }],
+          SubagentStart: [{ hooks: [handler] }],
         },
       },
       hasSkillFolder: false,
       second: {
-        code: 0,
+        code: 1,
         stdout: expect.stringContaining(
-          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, PreToolUse (Bash)) are up to date.`,
+          `In ${settings}, the zambil hooks (SessionStart, UserPromptSubmit, SubagentStart) are up to date.`,
         ),
-        stderr: expect.stringContaining("Checked 2 notes: 0 errors and 1 warning."),
+        stderr: expect.stringContaining("Checked 2 notes: 1 error and 0 warnings."),
       },
       isSame: true,
       removed: {
@@ -248,7 +248,7 @@ describe("zambil install and zambil uninstall", () => {
   test("a SessionStart note gives only that hook, and install removes it when no note names it", async () => {
     const machine = await testMachine();
     const { config, settings } = machine;
-    const repo = await writeTestRepo({ "a.md": "---\nhooks: [SessionStart]\n---\nA.\n" });
+    const repo = await writeTestRepo({ "a.md": "---\nhooks: [session-start]\n---\nA.\n" });
     const args = ["--repo", repo, "--offline"];
     await run(installCommand, { config, args });
     const one = JSON.parse(await readFile(settings, "utf8")).hooks;
@@ -267,11 +267,11 @@ describe("zambil install and zambil uninstall", () => {
       one: ["PreToolUse", "SessionStart", "UserPromptSubmit"],
       foreign: userSettings.hooks.PreToolUse,
       dropped: [
-        "Skipped the hook list and the model, because of --offline. Run this command again when you are online.",
+        "Skipped the model, because of --offline. Run this command again when you are online.",
         `Installed the zambil hooks (UserPromptSubmit) in ${settings}.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
         "",
       ],
       none: ["PreToolUse", "UserPromptSubmit"],
@@ -279,7 +279,7 @@ describe("zambil install and zambil uninstall", () => {
         `In ${settings}, the zambil hooks (UserPromptSubmit) are up to date.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook or changes its tools, or after you change the version of Node.",
+        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
         "",
       ],
       isSame: true,
@@ -372,6 +372,29 @@ describe("zambil install and zambil uninstall", () => {
       locked: expect.stringContaining(`zambil cannot remove ${skill}: `),
       saysRemoved: false,
       isThere: true,
+    });
+  });
+});
+
+describe("zambil install with an old hook name", () => {
+  test("does not say that zambil never answers at a hook that it installs", async () => {
+    const machine = await testMachine();
+    await writeFile(
+      join(machine.repo, "old.md"),
+      "---\ndescription: Old.\nhooks: [SessionStart]\n---\nOld.\n",
+    );
+    const result = await run(installCommand, {
+      config: machine.config,
+      args: ["--repo", machine.repo, "--offline"],
+    });
+    const lines = result.stdout.split("\n");
+    const installed = lines.filter((line) => line.startsWith("Installed the zambil hooks"));
+    const neverAnswered = lines.filter(
+      (line) => line.includes("never answers") && line.includes("SessionStart"),
+    );
+    expect({ installed: installed.length, neverAnswered }).toEqual({
+      installed: 1,
+      neverAnswered: [],
     });
   });
 });

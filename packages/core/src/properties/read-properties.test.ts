@@ -8,7 +8,6 @@ const empty = {
   aliases: [],
   tags: [],
   hooks: [],
-  tools: [],
   projects: [],
   paths: [],
   triggers: [],
@@ -25,8 +24,7 @@ describe("readProperties", () => {
       description: "Ship a release.",
       aliases: ["ship", "deploy"],
       tags: ["#ops", "release/notes"],
-      hooks: ["SessionStart"],
-      tools: ["Bash"],
+      hooks: ["session-start"],
       projects: "webshop, blog",
       paths: ["~/git/webshop"],
       triggers: ["cut a release", "ship version 2"],
@@ -41,8 +39,7 @@ describe("readProperties", () => {
         description: "Ship a release.",
         aliases: ["ship", "deploy"],
         tags: ["ops", "release/notes"],
-        hooks: ["SessionStart"],
-        tools: ["Bash"],
+        hooks: ["session-start"],
         projects: ["webshop", "blog"],
         paths: ["~/git/webshop"],
         triggers: ["cut a release", "ship version 2"],
@@ -75,7 +72,7 @@ describe("readProperties", () => {
   });
 
   test("treats empty values as absent and numbers as text", () => {
-    const yaml = "description:\naliases:\n  -\n  - 2026\ntags: ''\ntools:\n";
+    const yaml = "description:\naliases:\n  -\n  - 2026\ntags: ''\nhooks:\n";
     const properties = parseFrontmatter(yaml);
     const reading = properties.ok ? readProperties(properties.value) : properties.error;
     expect(reading).toEqual({ known: { ...empty, aliases: ["2026"] }, problems: [] });

@@ -62,10 +62,10 @@ Quote every path. Use `set -euo pipefail` in scripts.
 A note reaches the agent in three ways:
 
 - You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.
-- The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [SessionStart]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `SubagentStart` too.
+- The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [session-start]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `subagent-start` too.
 - The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. Claude Code asks you to allow it.
 
-After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `UserPromptSubmit` is always connected, and zambil connects the other hooks only when a note names them. Then start a new Claude Code session.
+After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `prompt` (Claude Code's `UserPromptSubmit`) is always connected, and zambil connects the other two hooks only when a note names them. Then start a new Claude Code session.
 
 `zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil load <name>` prints the content of a note. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
@@ -93,11 +93,11 @@ Daily/launch.md: error: the name "launch" is used by 2 notes: Daily/launch.md, P
 
 ## When something is wrong
 
-Run `zambil doctor`. It checks the whole setup and changes nothing. For each problem, it prints a `Fix:` line with the command that fixes it. For example, after you add `hooks: [PreToolUse]` to `shell-style.md`, it prints:
+Run `zambil doctor`. It checks the whole setup and changes nothing. For each problem, it prints a `Fix:` line with the command that fixes it. For example, after you add `hooks: [subagent-start]` to `shell-style.md`, it prints:
 
 ```text
 fail  The zambil hooks in /home/ada/.claude/settings.json do not match what zambil install writes now.
-      PreToolUse has no zambil hook, but the note shell-style.md names it.
+      subagent-start has no zambil hook, but the note shell-style.md names it.
       Fix: zambil install
 ```
 
@@ -161,12 +161,12 @@ It removes the zambil hooks from `~/.claude/settings.json`, and the unedited `za
 
 `zambil uninstall` never changes your notes. It also leaves these files in place:
 
-| What                                                     | Where                                            | Size                                       |
-| -------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
-| zambil and its dependencies                              | The global folder of npm or pnpm                 | About 300 MB                               |
-| The path of the notes folder                             | `~/.config/zambil/config.json`                   | One file                                   |
-| The model, the index, the parsed notes and the hook list | `~/.cache/zambil`                                | About 23 MB, more for a large notes folder |
-| The files of ONNX Runtime, which runs the model          | `~/.cache/Microsoft/DeveloperTools/.onnxruntime` | About 40 KB                                |
+| What                                            | Where                                            | Size                                       |
+| ----------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| zambil and its dependencies                     | The global folder of npm or pnpm                 | About 300 MB                               |
+| The path of the notes folder                    | `~/.config/zambil/config.json`                   | One file                                   |
+| The model, the index and the parsed notes       | `~/.cache/zambil`                                | About 23 MB, more for a large notes folder |
+| The files of ONNX Runtime, which runs the model | `~/.cache/Microsoft/DeveloperTools/.onnxruntime` | About 40 KB                                |
 
 To remove zambil completely, run these commands after `zambil uninstall`. With pnpm, run `pnpm remove -g zambil` in place of the first one. They keep your notes:
 

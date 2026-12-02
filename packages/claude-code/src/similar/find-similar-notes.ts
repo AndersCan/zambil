@@ -101,13 +101,13 @@ function isOffered(note: Note, options: OfferedOptions): boolean {
 }
 
 /**
- * The notes that a prompt can match. A note or an offer that the context holds, a `SessionStart` note
+ * The notes that a prompt can match. A note or an offer that the context holds, a `session-start` note
  * without scope, a note for another place and an expiry helper with no hook take no match.
  */
 export function searchableNotes(repo: SearchRepo, options: SearchableNotesOptions): Note[] {
   const helpers = expiryHelpers(repo);
   return repo.notes.filter((note) => {
-    const isSessionNote = note.hooks.includes("SessionStart") && !isScoped(note);
+    const isSessionNote = note.hooks.includes("session-start") && !isScoped(note);
     const isInContext = isSessionNote || Object.hasOwn(options.inContext, nameKey(note.name));
     const isHelper = note.hooks.length === 0 && helpers.has(note);
     const isElsewhere = !appliesInPlace(note, { place: options.place });

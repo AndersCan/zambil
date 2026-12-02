@@ -15,6 +15,21 @@ describe("checkRepo", () => {
     expect(problemsIn(sampleRepo)).toEqual([]);
   });
 
+  test("warns once about a `tools` property, and leaves an agent file's own `tools` alone", async () => {
+    const root = await writeTestRepo({
+      "a.md": "---\ntools: [Edit]\n---\n",
+      "b.md": "---\ntools:\n---\n",
+      "agents/c.md": "---\nagent: true\ndescription: Reviews.\ntools: Read\n---\n",
+    });
+    expect(problemsIn(root)).toEqual([
+      {
+        severity: "warning",
+        path: "a.md",
+        message: "`tools` is not a zambil property any more, so zambil ignores it. Remove it",
+      },
+    ]);
+  });
+
   test("reports a missing script and a missing when-expired note, sorted by path", async () => {
     const root = await writeTestRepo({
       "z/backup.md": "---\nscript: backup.sh\n---\n",

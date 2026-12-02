@@ -2,12 +2,10 @@ import { checkHookNames } from "@zambil/claude-code/check-hook-names";
 import { checkRepo } from "@zambil/core/check-repo";
 import type { CheckResult } from "./check-result.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import type { HookList } from "@zambil/claude-code/hook-list";
 import { zambilCommand } from "./zambil-command.ts";
 
-/** The hook list to check the hook names against, and the `--repo` flag for the fix command. */
+/** The `--repo` flag for the fix command. */
 export interface CheckNotesOptions {
-  hookList: HookList;
   repoFlag: string | undefined;
 }
 
@@ -24,7 +22,7 @@ function count(amount: number, options: CountOptions): string {
 
 /** What `zambil check` would report: a fail for an error, a warning for warnings only. */
 export function checkNotes(repo: ConfigurationRepo, options: CheckNotesOptions): CheckResult {
-  const found = [...checkRepo(repo), ...checkHookNames(repo.notes, options)];
+  const found = [...checkRepo(repo), ...checkHookNames(repo.notes)];
   const problems = found.toSorted((first, second) => first.path.localeCompare(second.path));
   const notes = count(repo.notes.length, { noun: "note" });
   if (problems.length === 0) {

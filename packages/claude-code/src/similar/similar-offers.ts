@@ -22,7 +22,7 @@ export interface SimilarOffersOptions {
 type OfferRepo = Pick<ConfigurationRepo, "root" | "names" | "notes">;
 
 /** A note of this hook is in the context for the whole session, so a match does not offer it. */
-const sessionHook = "SessionStart";
+const sessionHook = "session-start";
 
 const reason = "match";
 
@@ -42,7 +42,7 @@ function recalledNotes(repo: OfferRepo, options: RecalledOptions): Set<string> {
 
 /**
  * The offer of each note that is similar to the prompt: its description and the command that loads it,
- * never its content. A note that the prompt names, or that `SessionStart` adds, is left out.
+ * never its content. A note that the prompt names, or that `session-start` adds, is left out.
  */
 export function similarOffers(repo: OfferRepo, options: SimilarOffersOptions): ContextBlock[] {
   const { now, wording } = options;

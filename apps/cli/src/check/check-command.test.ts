@@ -32,10 +32,10 @@ describe("checkCommand", () => {
     });
   });
 
-  test("warns about a hook name that zambil never answers, with the bundled hook list", async () => {
+  test("reports a hook name that zambil never answers, and gives the zambil name for a Claude Code name", async () => {
     const root = await writeTestRepo({
-      "alerts.md": "---\nhooks: [Notification, SessionStart]\n---\n",
-      "typo.md": "---\nhooks: userpromptsubmit\n---\n",
+      "alerts.md": "---\nhooks: [Stop, session-start]\n---\n",
+      "typo.md": "---\nhooks: SessionStart\n---\n",
     });
     const printed: string[] = [];
     const output = {
@@ -51,13 +51,35 @@ describe("checkCommand", () => {
       now: new Date(),
     });
     expect({ code, printed: printed.join("") }).toEqual({
-      code: 0,
+      code: 1,
       printed: [
-        'alerts.md: warning: `hooks` names "Notification", but that Claude Code hook cannot add context, so the note never shows there',
-        'typo.md: warning: `hooks` names "userpromptsubmit", but the Claude Code hooks reference of 2026-11-27 has no such hook. Names compare exactly: write "UserPromptSubmit"',
-        "0 errors and 2 warnings in 2 notes.",
+        'alerts.md: error: `hooks` names "Stop", but zambil has no such hook. Its hooks are session-start, prompt, subagent-start',
+        'typo.md: error: `hooks` names "SessionStart", the Claude Code name. Write "session-start"',
+        "2 errors and 0 warnings in 2 notes.",
         "",
       ].join("\n"),
+    });
+  });
+
+  test("reports a hook name that is an Object.prototype key", async () => {
+    const root = await writeTestRepo({ "proto.md": "---\nhooks: [toString]\n---\n" });
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const code = await checkCommand.run({
+      args: ["--repo", root],
+      config: { environment: { home: "/home/ada", workingFolder: "/" } },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 1,
+      printed: expect.stringContaining(
+        'proto.md: error: `hooks` names "toString", but zambil has no such hook.',
+      ),
     });
   });
 });
