@@ -4,17 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./check-hook-names": "./src/hook-names/check-hook-names.ts",
-    "./format-hook-output": "./src/context/format-hook-output.ts",
-    "./hook-command-line": "./src/install/hook-command-line.ts",
-    "./hooks-to-install": "./src/install/hooks-to-install.ts",
-    "./npm-install-command": "./src/install/npm-install-command.ts",
-    "./parse-hook-input": "./src/hook-input/parse-hook-input.ts",
-    "./save-skill": "./src/install/save-skill.ts",
-    "./settings-hooks": "./src/install/settings-hooks.ts",
-    "./hook-names": "./src/hook-names/hook-names.ts",
-    "./claude-code-wording": "./src/context/claude-code-wording.ts",
-    "./hook-payloads": "./src/hook-input/hook-payloads.ts"
+    "./harness": "./src/harness.ts",
+    "./save-skill": "./src/install/save-skill.ts"
   },
   "dependencies": {
     "@zambil/core": "workspace:*"

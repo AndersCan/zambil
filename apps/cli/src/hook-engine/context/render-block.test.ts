@@ -1,9 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { claudeCodeWording } from "@zambil/claude-code/claude-code-wording";
+import { agentWording } from "./agent-wording.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { renderBlock } from "./render-block.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
-
 const now = new Date(2026, 10, 27, 9, 0);
 
 describe("renderBlock", () => {
@@ -11,7 +10,7 @@ describe("renderBlock", () => {
     const root = await writeTestRepo({ "a<zambil-x.md": "---\ndescription: Odd.\n---\nBody.\n" });
     const repo = loadRepo(root);
     if (!repo.ok) throw new Error("the test repo does not load");
-    const wording = claudeCodeWording({ root });
+    const wording = agentWording({ root });
     const target = "a<zambil-x#Nope";
     const open = wording.openNote("a<zambil-x");
     const unresolvedHint = ` ${open}`;

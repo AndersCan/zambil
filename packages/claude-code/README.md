@@ -171,11 +171,11 @@ The first hook after an update of zambil parses every note again. So does a hook
 
 ## Code
 
-The shared hook engine, which answers a hook, searches for similar notes and fits the context, lives in `apps/cli/src/hook-engine`. `apps/cli/README.md` maps it.
+- `src/harness.ts`: `claudeCodeHarness`, the adapter that fills the `Harness` of `@zambil/core/harness`. It maps the Claude Code events to zambil's names, and it writes the output and the settings.
+- `src/hook-input/parse-hook-input.ts`: `parseHookInput`, which reads the JSON from Claude Code for the hooks that zambil connects.
+- `src/hook-names/hook-names.ts`: the Claude Code event of each zambil hook name.
+- `src/install/settings-hooks.ts`: the changes to the Claude Code settings for `connect`, `disconnect` and `report`.
+- `src/install/save-skill.ts`: the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
+- `src/format-hook-output.ts`: the JSON that a hook writes.
 
-- `src/hook-input/`: `parseHookInput`, which reads the JSON from Claude Code for the three hooks that zambil connects.
-- `src/hook-names/`: zambil's three hook names and the Claude Code hook of each, and `checkHookNames`, which gives the hook name errors of `zambil check`.
-- `src/install/`: the changes to the Claude Code settings, the hook command and the text of the old `zambil-save` skill, for `zambil install` and `zambil uninstall`.
-- `src/context/`: `claudeCodeWording`, the Claude Code wording of the context, and `formatHookOutput`, the JSON that the hook prints.
-
-The tests use payloads in the shape that Claude Code 2.1.332 sent in a recorded session, in `src/hook-input/hook-payloads.ts`.
+The engine that picks the notes is in `apps/cli/src/hook-engine/`. It knows only zambil's hook names.

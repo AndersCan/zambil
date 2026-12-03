@@ -1,12 +1,11 @@
+import { answerHook, type HookAnswer } from "./answer-hook.ts";
 import { describe, expect, test } from "vite-plus/test";
-import type { HookInput, HookRequest } from "@zambil/claude-code/parse-hook-input";
-import { hookPayload } from "@zambil/claude-code/hook-payloads";
-import { answerHook } from "./answer-hook.ts";
+import { harness } from "../harness.ts";
+import type { HookInput } from "@zambil/core/harness";
+import { hookPayload } from "./hook-payloads.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "./session/shown-notes.ts";
-import { parseHookInput } from "@zambil/claude-code/parse-hook-input";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
-
 const now = new Date(2026, 10, 27, 9, 0);
 
 const notes = {
@@ -33,6 +32,11 @@ const notes = {
     "---\ndescription: How to rebase.\n---\n# Steps\nRun git rebase.\n# Conflicts\nFix them.\n",
 };
 
+/** The standard output of the harness for one answer, as the hook prints it. */
+function write(answered: HookAnswer, input: HookInput): string {
+  return harness.writeOutput({ result: answered.result, input: input });
+}
+
 /** The names of the notes that a similarity search found, best first. */
 interface AnswerOptions {
   similar: string[];
@@ -41,14 +45,15 @@ interface AnswerOptions {
 async function answer(payload: string, options: AnswerOptions = { similar: [] }) {
   const root = await writeTestRepo(notes);
   const repo = loadRepo(root);
-  const request = parseHookInput(payload);
-  if (!repo.ok || !request.ok) return { root, stdout: "not answered" };
-  if (request.value.kind === "ignore") return { root, stdout: "not answered" };
+  const request = harness.readInput(payload);
+  if (!repo.ok) return { root, stdout: "not answered" };
+  if (!request.ok || request.value === undefined) return { root, stdout: "not answered" };
   const { input } = request.value;
   const similarNotes = options.similar.flatMap((name) =>
     repo.value.notes.filter((note) => note.name === name),
   );
-  return { root, stdout: answerHook(repo.value, { input, now, similarNotes }).output };
+  const answered = answerHook(repo.value, { input, now, similarNotes });
+  return { root, stdout: harness.writeOutput({ result: answered.result, input: input }) };
 }
 
 function contextOf(stdout: string): unknown {
@@ -73,8 +78,8 @@ function namesIn(stdout: string): string[] {
 }
 
 function inputOf(payload: string): HookInput {
-  const request = parseHookInput(payload);
-  const input = request.ok && request.value.kind === "answer" ? request.value.input : undefined;
+  const request = harness.readInput(payload);
+  const input = request.ok && request.value !== undefined ? request.value.input : undefined;
   if (input === undefined) throw new Error("no input");
   return input;
 }
@@ -112,8 +117,11 @@ describe("answerHook", () => {
       "two.md": "---\nhooks: session-start\n---\nTwo.\n",
     });
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
-    const { output } = answerHook(repo, { input, now });
-    expect(JSON.parse(output).hookSpecificOutput.additionalContext).toBe(
+    const { result } = answerHook(repo, { input, now });
+    expect(
+      JSON.parse(harness.writeOutput({ result: result, input: input })).hookSpecificOutput
+        .additionalContext,
+    ).toBe(
       [
         '<zambil-note name="one" kind="note" reason="session-start" path="one.md">',
         "Before.",
@@ -264,7 +272,7 @@ describe("answerHook", () => {
   test("gives an empty output for a prompt that matches and names no note", async () => {
     const { repo } = await loadFiles({ "a.md": "---\ndescription: A.\n---\nOne.\n" });
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "What is the capital?" }));
-    expect(answerHook(repo, { input, now })).toEqual({ output: "", shown: {} });
+    expect(answerHook(repo, { input, now })).toStrictEqual({ result: { context: "" }, shown: {} });
   });
 
   test("offers a note once in each version, and then still adds it for a z:<name>", async () => {
@@ -282,11 +290,11 @@ describe("answerHook", () => {
     const inContext = { ...shown, ...recalled.shown, [offerKey("rebase")]: "an older version" };
     const held = answerHook(repo, { ...options, shown: inContext });
     expect({
-      first: namesIn(first.output),
-      again: namesIn(again.output),
-      after: namesIn(after.output),
-      recalled: namesIn(recalled.output),
-      held: namesIn(held.output),
+      first: namesIn(write(first, asked)),
+      again: namesIn(write(again, asked)),
+      after: namesIn(write(after, asked)),
+      recalled: namesIn(write(recalled, named)),
+      held: namesIn(write(held, asked)),
     }).toEqual({
       first: ["deploy", "language", "rebase"],
       again: [],
@@ -301,7 +309,7 @@ describe("answerHook", () => {
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     const version = answerHook(repo, { input, now }).shown.welcome ?? "";
     const shown = { [offerKey("welcome")]: version };
-    expect(namesIn(answerHook(repo, { input, now, shown }).output)).toEqual(["welcome"]);
+    expect(namesIn(write(answerHook(repo, { input, now, shown }), input))).toEqual(["welcome"]);
   });
 
   test("puts an offer in place of a note that does not fit, and does not keep it", async () => {
@@ -309,7 +317,8 @@ describe("answerHook", () => {
     const files = { "long.md": `---\ndescription: Long.\n---\n${long}\n` };
     const { root, repo } = await loadFiles(files);
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
-    const { output, shown } = answerHook(repo, { input, now });
+    const { result, shown } = answerHook(repo, { input, now });
+    const output = harness.writeOutput({ result: result, input: input });
     const offer = `<zambil-offer name="long" kind="note" reason="z" load="zambil load long --repo ${root}">Long.</zambil-offer>`;
     expect([JSON.parse(output).hookSpecificOutput.additionalContext, shown]).toEqual([offer, {}]);
   });
@@ -331,21 +340,21 @@ describe("answerHook", () => {
 
   test("leaves out a note that the context holds in the same version, but a z:<name> and a changed note come again", async () => {
     const repo = loadRepo(await writeTestRepo(notes));
-    const request = parseHookInput(hookPayload("UserPromptSubmit", { prompt: "z:rebase" }));
-    const answered: HookRequest = request.ok ? request.value : { kind: "ignore" };
-    if (!repo.ok || answered.kind !== "answer") throw new Error("no answer");
-    const { input } = answered;
+    const request = harness.readInput(hookPayload("UserPromptSubmit", { prompt: "z:rebase" }));
+    if (!repo.ok) throw new Error("no repo");
+    if (!request.ok || request.value === undefined) throw new Error("no answer");
+    const { input } = request.value;
     const similarNotes = repo.value.notes.filter((note) => note.name === "check deploy");
     const first = answerHook(repo.value, { input, now, similarNotes });
     const again = answerHook(repo.value, { input, now, similarNotes, shown: first.shown });
     const changed = { ...first.shown, language: "an older version" };
     const afterChange = answerHook(repo.value, { input, now, similarNotes, shown: changed });
     expect({
-      first: namesIn(first.output),
+      first: namesIn(write(first, input)),
       shown: Object.keys(first.shown),
-      again: namesIn(again.output),
+      again: namesIn(write(again, input)),
       againShown: Object.keys(again.shown),
-      afterChange: namesIn(afterChange.output),
+      afterChange: namesIn(write(afterChange, input)),
     }).toEqual({
       first: ["rebase", "deploy", "language", "check deploy"],
       shown: ["rebase", "deploy", "language", offerKey("check deploy")],

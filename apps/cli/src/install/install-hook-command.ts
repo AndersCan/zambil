@@ -1,8 +1,7 @@
-import type { CliConfig } from "../config.ts";
-import { hookCommandLine } from "@zambil/claude-code/hook-command-line";
-import { join } from "node:path";
 import { nodeFolders, stableProgramPath } from "./node-folders.ts";
-
+import type { CliConfig } from "../config.ts";
+import { hookCommandLine } from "./hook-line/hook-command-line.ts";
+import { join } from "node:path";
 /** The startup config, and the full path of `zambil` on the `PATH`. */
 export interface InstallHookCommandOptions {
   config: CliConfig;

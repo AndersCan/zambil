@@ -10,6 +10,7 @@ import { checkUserConfig } from "./check-user-config.ts";
 import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
 import { findOnPath } from "../install/find-on-path.ts";
+import { harness } from "../harness.ts";
 
 /** The Node version that runs zambil, such as `24.3.0`. Tests pass their own. */
 export interface RunChecksOptions {
@@ -117,7 +118,7 @@ export const doctorCommand: Command = {
   usage: "Usage: zambil doctor [--repo <path>]",
   options: [repoOptionHelp],
   details: [
-    "It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the Claude Code hooks, and the model and the index for similar notes.",
+    `It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the ${harness.name} hooks, and the model and the index for similar notes.`,
     "It compares the hooks with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
     "It changes nothing and needs no network. It exits with 1 when something needs a fix.",
   ].join("\n"),

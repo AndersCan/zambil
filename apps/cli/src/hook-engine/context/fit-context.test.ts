@@ -1,6 +1,5 @@
 import { defaultBudget, fitContext } from "./fit-context.ts";
 import { describe, expect, test } from "vite-plus/test";
-
 interface BlockOptions {
   size: number;
 }

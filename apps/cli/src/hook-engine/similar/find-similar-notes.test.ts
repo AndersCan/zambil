@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { findSimilarNotes, readPrompt, searchableNotes } from "./find-similar-notes.ts";
-import { claudeCodeWording } from "@zambil/claude-code/claude-code-wording";
+import { agentWording } from "../context/agent-wording.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "../session/shown-notes.ts";
@@ -9,7 +9,6 @@ import { searchModel } from "@zambil/embed/search-model";
 import { targetVersion } from "../context/render-block.ts";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
-
 describe("readPrompt", () => {
   test("matches text and paths, and skips a slash command and a prompt without a letter", () => {
     const prompts = [
@@ -104,7 +103,7 @@ describe("searchableNotes", () => {
     const repo = loadRepo(root);
     if (!repo.ok) throw new Error(repo.error.message);
     const now = new Date(2026, 10, 27);
-    const wording = claudeCodeWording({ root });
+    const wording = agentWording({ root });
     const current = targetVersion(repo.value, { target: "a", now, wording });
     const inContext = { [offerKey("a")]: current, [offerKey("b")]: "an older version" };
     const notes = searchableNotes(repo.value, { inContext, now, place: undefined });

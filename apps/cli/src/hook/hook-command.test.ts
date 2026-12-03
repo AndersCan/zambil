@@ -3,12 +3,12 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { harness } from "../harness.ts";
 import { hookCommand } from "./hook-command.ts";
-import { installHooks } from "@zambil/claude-code/settings-hooks";
+import type { HookName } from "@zambil/core/harness";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
-
 const main = fileURLToPath(new URL("../main.ts", import.meta.url));
 
 interface HookRunOptions {
@@ -46,10 +46,10 @@ async function runHook(args: string[], options: HookRunOptions) {
   return { code, ...printed };
 }
 
-/** A Claude Code folder whose settings run `zambil hook` at these Claude Code hooks. */
-async function writeClaudeFolder(hookNames: string[]): Promise<string> {
+/** A Claude Code folder whose settings run `zambil hook` at these zambil hooks. */
+async function writeClaudeFolder(hooks: HookName[]): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "zambil-claude-"));
-  const settings = installHooks({}, { command: "zambil hook", hookNames });
+  const settings = harness.connect({}, { command: "zambil hook", hooks });
   if (!settings.ok) throw new Error(settings.error);
   await writeFile(join(folder, "settings.json"), JSON.stringify(settings.value));
   return folder;
@@ -110,7 +110,7 @@ describe("hookCommand", () => {
 
   test("runs as a program: reads the payload on standard input and prints the hook JSON", async () => {
     const repo = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const claude = await writeClaudeFolder(["SessionStart", "UserPromptSubmit", "SubagentStart"]);
+    const claude = await writeClaudeFolder(["session-start", "prompt", "subagent-start"]);
     const stdout = execFileSync(main, ["hook", "--repo", repo], {
       input: sessionStart,
       encoding: "utf8",
@@ -137,11 +137,11 @@ describe("hookCommand", () => {
       "a.md": "---\ndescription: Shell.\nhooks: [session-start, subagent-start]\n---\nA.\n",
     });
     const claudeConfigFolder = await writeClaudeFolder([
-      "SessionStart",
-      "UserPromptSubmit",
-      "SubagentStart",
+      "session-start",
+      "prompt",
+      "subagent-start",
     ]);
-    const withoutSubagents = await writeClaudeFolder(["SessionStart", "UserPromptSubmit"]);
+    const withoutSubagents = await writeClaudeFolder(["session-start", "prompt"]);
     const compact = JSON.stringify({ hook_event_name: "SessionStart", source: "compact" });
     const missing = { repo: "/no/such/repo", claudeConfigFolder };
     const results = await Promise.all([
@@ -175,6 +175,19 @@ describe("hookCommand", () => {
     });
   });
 
+  test("does not warn that the session start hook is missing when the session start itself runs", async () => {
+    const repo = await writeTestRepo({
+      "a.md": "---\ndescription: Shell.\nhooks: session-start\n---\nA.\n",
+    });
+    const claudeConfigFolder = await writeClaudeFolder(["prompt"]);
+    const result = await runHook([], { stdin: sessionStart, repo, claudeConfigFolder });
+    expect({ code: result.code, warning: JSON.parse(result.stdout).systemMessage }).toEqual({
+      code: 0,
+      warning:
+        "zambil: Similar notes are off, because the model is missing. Run zambil doctor to see the fix.",
+    });
+  });
+
   test("adds a note once in each context window, a z:<name> each time, and all notes again after a compact", async () => {
     const repo = await writeTestRepo({
       "a.md": "---\nhooks: [prompt]\n---\nA.\n",
@@ -183,9 +196,9 @@ describe("hookCommand", () => {
     });
     const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
     const claudeConfigFolder = await writeClaudeFolder([
-      "SessionStart",
-      "UserPromptSubmit",
-      "SubagentStart",
+      "session-start",
+      "prompt",
+      "subagent-start",
     ]);
     const compact = JSON.stringify({ ...ids, hook_event_name: "SessionStart", source: "compact" });
     const subagentStart = JSON.stringify({

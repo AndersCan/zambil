@@ -3,15 +3,14 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
 import { findNote } from "@zambil/core/find-note";
 import { findRecalls } from "./find-recalls.ts";
-import { listNotes } from "@zambil/claude-code/claude-code-wording";
+import { listNotes } from "../context/agent-wording.ts";
 import { nameKey } from "@zambil/core/index-names";
 import type { Note } from "@zambil/core/note";
 import { noteOffer } from "@zambil/core/note-tags";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 import type { Recall } from "./find-recalls.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
-
-/** The prompt as typed, the clock, and the wording for Claude Code. */
+/** The prompt as typed, the clock, and the wording for the harness. */
 export interface RecallBlocksOptions {
   prompt: string;
   now: Date;

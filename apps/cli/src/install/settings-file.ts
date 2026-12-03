@@ -2,8 +2,7 @@ import { left, right } from "@zambil/core/either";
 import { readOptionalText, replaceText } from "./text-file.ts";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
-import type { Settings } from "@zambil/claude-code/settings-hooks";
-
+import type { HarnessSettings as Settings } from "@zambil/core/harness";
 function unsafeParseJson(text: string): unknown {
   return JSON.parse(text);
 }

@@ -3,10 +3,9 @@ import { formatSessionFile, parseSessionFile } from "./parse-session-file.ts";
 import { left, right, wrap } from "@zambil/core/either";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import type { Either } from "@zambil/core/either";
-import type { HookSession } from "@zambil/claude-code/parse-hook-input";
+import type { HookSession } from "@zambil/core/harness";
 import type { ShownNotes } from "./shown-notes.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
-
 /** A session file older than this is from a session that ended, so a hook removes it. */
 export const sessionFileMaxAge = 7 * 24 * 60 * 60 * 1000;
 

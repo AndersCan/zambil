@@ -1,19 +1,18 @@
 import { appliesInPlace, isScoped } from "@zambil/core/applies-in-place";
-import { claudeCodeWording } from "@zambil/claude-code/claude-code-wording";
 import { left, right, wrap } from "@zambil/core/either";
+import { agentWording } from "../context/agent-wording.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { findNote } from "@zambil/core/find-note";
 import { nameKey } from "@zambil/core/index-names";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
+import { offerKey } from "../session/shown-notes.ts";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { searchTextsOf } from "@zambil/core/search-texts";
-import { offerKey } from "../session/shown-notes.ts";
 import type { ShownNotes } from "../session/shown-notes.ts";
 import { targetVersion } from "../context/render-block.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
-
 /**
  * The prompt as typed, the clock that decides which notes are expired, where the cache folder is, the
  * notes that the context already holds, by name key, and where the agent works.
@@ -41,7 +40,7 @@ export interface SimilarNotesError {
   message: string;
 }
 
-/** What a prompt holds: text to match, a slash command for Claude Code, or no letter at all. */
+/** What a prompt holds: text to match, a slash command for the harness, or no letter at all. */
 export type PromptKind = "text" | "command" | "no-text";
 
 /**
@@ -56,7 +55,7 @@ const letter = /\p{L}/u;
 /** A first word such as `/compact` or `/review:pr`. A path such as `/work/app.ts` has a second `/`. */
 const slashCommand = /^\/[^\s/]+(?:\s|$)/u;
 
-/** A slash command is for Claude Code, not a question for the notes, and a prompt with no letter carries no topic. */
+/** A slash command is for the harness, not a question for the notes, and a prompt with no letter carries no topic. */
 export function readPrompt(prompt: string): PromptKind {
   const trimmed = prompt.trim();
   if (slashCommand.test(trimmed)) return "command";
@@ -96,7 +95,7 @@ function isOffered(note: Note, options: OfferedOptions): boolean {
   const offered = options.inContext[offerKey(nameKey(note.name))];
   if (offered === undefined) return false;
   const { repo, now } = options;
-  const wording = claudeCodeWording({ root: repo.root });
+  const wording = agentWording({ root: repo.root });
   return offered === targetVersion(repo, { target: note.name, now, wording });
 }
 

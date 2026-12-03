@@ -2,7 +2,6 @@ import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
 import type { ShownNotes } from "./shown-notes.ts";
-
 /** The shown notes in a session file. Text that has not the shape of one gives no notes, so the agent gets them again. */
 export function parseSessionFile(text: string): ShownNotes {
   const parsed = parseJson(text);

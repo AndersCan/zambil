@@ -1,10 +1,8 @@
 import { appliesInPlace } from "@zambil/core/applies-in-place";
-import type { HookInput } from "@zambil/claude-code/parse-hook-input";
+import type { HookInput } from "@zambil/core/harness";
 import { isExpired } from "@zambil/core/is-expired";
-import { nameOf } from "@zambil/claude-code/hook-names";
 import type { Note } from "@zambil/core/note";
 import type { ProjectPlace } from "@zambil/core/project-place";
-
 /** The hook that runs, the clock that judges expiry, and where the agent works. */
 export interface SelectHookNotesOptions {
   input: HookInput;
@@ -14,8 +12,7 @@ export interface SelectHookNotesOptions {
 
 /** A note reaches a hook that it names. A subagent gets the `session-start` notes only when a note names `subagent-start`. */
 function namesHook(note: Note, options: SelectHookNotesOptions): boolean {
-  const name = nameOf(options.input.hookEventName);
-  return name !== undefined && note.hooks.includes(name);
+  return note.hooks.includes(options.input.hook);
 }
 
 /**

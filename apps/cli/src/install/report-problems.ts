@@ -1,8 +1,8 @@
-import { checkHookNames } from "@zambil/claude-code/check-hook-names";
+import { checkHookNames } from "../check/check-hook-names.ts";
 import { checkRepo } from "@zambil/core/check-repo";
 import type { CommandOutput } from "../command.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-
+import { harness } from "../harness.ts";
 /** Where to print. */
 export interface ReportProblemsOptions {
   output: CommandOutput;
@@ -28,7 +28,7 @@ export function reportProblems(
   options: ReportProblemsOptions,
 ): ProblemLevel {
   const { output } = options;
-  const found = [...checkRepo(repo), ...checkHookNames(repo.notes)];
+  const found = [...checkRepo(repo), ...checkHookNames(repo.notes, harness)];
   const problems = found.toSorted((first, second) => first.path.localeCompare(second.path));
   const notes = count(repo.notes.length, { noun: "note" });
   if (problems.length === 0) {

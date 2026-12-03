@@ -3,7 +3,6 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { noteVersion } from "../session/shown-notes.ts";
 import { renderNote } from "@zambil/core/render-note";
 import type { RenderWording } from "@zambil/core/render-wording";
-
 type BlockRepo = Pick<ConfigurationRepo, "root" | "names" | "notes">;
 
 /** The link target to render, the clock and the wording. */

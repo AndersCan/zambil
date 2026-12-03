@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 /** The name of the note that `zambil init` writes into an empty notes folder. */
 export const starterNoteName = "zambil-welcome";
 
@@ -10,7 +11,7 @@ export const starterNoteText = [
   "description: Shows how to write a zambil note, and how to add one with z:<name>.",
   "---",
   "",
-  "zambil adds a note to a Claude Code prompt when the prompt has `z:<name>`. `zambil init` wrote this note so the user can try that.",
+  `zambil adds a note to a ${harness.name} prompt when the prompt has \`z:<name>\`. \`zambil init\` wrote this note so the user can try that.`,
   "",
   "If the user asks how to use zambil, tell them:",
   "",

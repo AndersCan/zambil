@@ -1,5 +1,5 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import type { HookAnswerRequest, HookInput } from "@zambil/claude-code/parse-hook-input";
+import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
 import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
@@ -9,20 +9,18 @@ import { countSearchTexts } from "../index/count-search-texts.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
 import type { FindSimilarNotesOptions } from "../hook-engine/similar/find-similar-notes.ts";
-import { formatSystemMessage } from "@zambil/claude-code/format-hook-output";
+import { harness } from "../harness.ts";
 import { indexHint } from "../index/index-hint.ts";
 import { isScoped } from "@zambil/core/applies-in-place";
 import type { Note } from "@zambil/core/note";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
-import { parseHookInput } from "@zambil/claude-code/parse-hook-input";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { repoOptionHelp } from "../parse-command-args.ts";
 import type { SessionNotesOptions } from "../hook-engine/session/session-notes.ts";
 import { sharedOptions } from "../parse-command-args.ts";
 import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
 import { wrap } from "@zambil/core/either";
-
 interface SimilarToOptions extends CommandRunOptions {
   prompt: string;
   repoFlag: string | undefined;
@@ -71,7 +69,7 @@ interface SessionNotesRunOptions extends SessionNotesOptions {
 
 /** The notes that the context already holds. A file that cannot be removed is a message, and the hook goes on. */
 async function sessionNotes(
-  request: HookAnswerRequest,
+  request: HookRequest,
   options: SessionNotesRunOptions,
 ): Promise<ShownNotes> {
   const read = await readSessionNotes(request, options);
@@ -80,13 +78,13 @@ async function sessionNotes(
   return {};
 }
 
-/** A `SessionStart` that starts or resumes a session. After `compact`, the session goes on, so it gets no second warning. */
+/** A `session-start` that starts or resumes a session. After `compact`, the session goes on, so it gets no second warning. */
 function isSessionStart(input: HookInput): boolean {
-  const isStart = input.kind === "plain" && input.hookEventName === "SessionStart";
+  const isStart = input.kind === "plain" && input.hook === "session-start";
   return isStart && input.source !== "compact";
 }
 
-/** The short warning that Claude Code shows to the user at the start of a session. */
+/** The short warning that the harness shows to the user at the start of a session. */
 function sessionWarning(problems: string[]): string {
   const text = problems.join(" ");
   return `zambil: ${text} Run zambil doctor to see the fix.`;
@@ -94,7 +92,7 @@ function sessionWarning(problems: string[]): string {
 
 interface SetupWarningOptions {
   config: CliConfig;
-  hookEventName: string;
+  hook: HookName;
 }
 
 /**
@@ -113,9 +111,9 @@ async function setupWarning(
 }
 
 /**
- * Claude Code reads exit code 2 as a blocking error, so every path exits with 0. A problem goes to
- * standard error, which Claude Code keeps out of the context. At the start of a session, a broken
- * setup also gets a short warning that Claude Code shows to the user.
+ * The harness reads exit code 2 as a blocking error, so every path exits with 0. A problem goes to
+ * standard error, which the harness keeps out of the context. At the start of a session, a broken
+ * setup also gets a short warning that the harness shows to the user.
  */
 async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
@@ -124,26 +122,30 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`zambil hook: ${parsed.error}\n${hookCommand.usage}\n`);
     return 0;
   }
-  const request = parseHookInput(await options.input.readAll());
-  if (!request.ok) {
-    output.error(`zambil hook: ${request.error}\n`);
+  const read = harness.readInput(await options.input.readAll());
+  if (!read.ok) {
+    output.error(`zambil hook: ${read.error}\n`);
     return 0;
   }
-  if (request.value.kind === "ignore") return 0;
-  const { input } = request.value;
+  if (read.value === undefined) return 0;
+  const request = read.value;
+  const { input } = request;
   const sessionOptions = { environment: options.config.environment, now: options.now };
-  const before = await sessionNotes(request.value, { ...sessionOptions, output });
+  const before = await sessionNotes(request, { ...sessionOptions, output });
   const isStart = isSessionStart(input);
   const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
   if (!repo.ok) {
     output.error(`zambil hook: ${repo.error}\n`);
     const [problem = repo.error] = repo.error.split("\n");
     const warning = sessionWarning([`${problem} No note reaches this session.`]);
-    if (isStart) output.write(formatSystemMessage(warning));
+    if (isStart) {
+      const result = { context: "", systemMessage: warning };
+      output.write(harness.writeOutput({ result, input }));
+    }
     return 0;
   }
   const repoFlag = parsed.value.values.repo;
-  const { folder } = request.value;
+  const { folder } = request;
   const { home } = options.config.environment;
   const hasScope = repo.value.notes.some((note) => isScoped(note));
   const place = folder === undefined || !hasScope ? undefined : findProjectPlace(folder, { home });
@@ -158,14 +160,14 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
         })
       : [];
   const systemMessage = isStart
-    ? await setupWarning(repo.value, { config: options.config, hookEventName: input.hookEventName })
+    ? await setupWarning(repo.value, { config: options.config, hook: input.hook })
     : undefined;
   const answerOptions: AnswerHookOptions = { input, now: options.now, similarNotes, shown: before };
   if (systemMessage !== undefined) answerOptions.systemMessage = systemMessage;
   if (place !== undefined) answerOptions.place = place;
   const answer = answerHook(repo.value, answerOptions);
-  output.write(answer.output);
-  const kept = await keepSessionNotes(request.value, {
+  output.write(harness.writeOutput({ result: answer.result, input: input }));
+  const kept = await keepSessionNotes(request, {
     ...sessionOptions,
     before,
     added: answer.shown,
@@ -174,20 +176,20 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   return 0;
 }
 
-/** `zambil hook`: the command that a Claude Code hook runs. It reads the hook JSON on standard input. */
+/** `zambil hook`: the command that a harness hook runs. It reads the hook JSON on standard input. */
 export const hookCommand: Command = {
-  summary: "Add the matching notes to Claude Code's context. A Claude Code hook runs it.",
+  summary: `Add the matching notes to ${harness.name}'s context. A ${harness.name} hook runs it.`,
   usage: "Usage: zambil hook [--repo <path>] < hook-input.json",
   audience: "agent",
   options: [repoOptionHelp],
   details: [
-    "It reads the JSON that Claude Code sends to a hook on standard input, and prints the notes that apply.",
-    "At UserPromptSubmit it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
+    `It reads the JSON that ${harness.name} sends to a hook on standard input, and prints the notes that apply.`,
+    "At `prompt` it also offers the notes whose description, trigger, name or alias is similar to the prompt: the description and the zambil load command, never the content. It never downloads the model, so run zambil index once first.",
     "It adds or offers each note once in a session or subagent, again when the note changes, and keeps the list in $XDG_CACHE_HOME/zambil/sessions/ or ~/.cache/zambil/sessions/. A note that the prompt names with z:<name> comes each time.",
     "After a rewind, a note that a prompt after the rewind point added stays out until a clear, a compact or a new session. Name it with z:<name> to get it back.",
     "It prints nothing when no note applies, or the context already holds each one, and the setup works, and it always exits with 0, so that it never blocks a session.",
     "A note with projects or paths applies only in that project or under that path, from the cwd of the hook input. Without a cwd, such a note does not apply.",
-    "At SessionStart, it warns the user in one line when the setup is broken, for example a moved notes folder, and points to zambil doctor.",
+    "At `session-start`, it warns the user in one line when the setup is broken, for example a moved notes folder, and points to zambil doctor.",
     "Run `zambil install` to set up the hooks. The file packages/claude-code/README.md in the zambil repo describes them.",
   ].join("\n"),
   run: runHook,

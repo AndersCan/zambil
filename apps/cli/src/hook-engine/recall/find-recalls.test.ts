@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
 import { findRecalls } from "./find-recalls.ts";
-
 describe("findRecalls", () => {
   test("finds plain names, names with spaces, parts of notes and names at the end of a sentence", () => {
     const prompt =

@@ -1,5 +1,4 @@
 import { nameKey } from "@zambil/core/index-names";
-
 /** One `z:<name>` in a prompt: the text as the user typed it, and the link target it names. */
 export interface Recall {
   typed: string;

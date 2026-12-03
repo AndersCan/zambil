@@ -1,5 +1,6 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { findOnPath } from "./find-on-path.ts";
+import { harness } from "../harness.ts";
 import { linkHint } from "./link-hint.ts";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
@@ -39,18 +40,18 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
     flag === undefined ? "unchanged" : await rememberRepo(repo.value.root, { config, output });
   const level = reportProblems(repo.value, { output });
   output.write(
-    "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.\n",
+    `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.\n`,
   );
   const hasFailed = level === "errors" || remembered === "failed";
   return hasFailed ? 1 : 0;
 }
 
-/** `zambil install`: adds the hooks that the notes name to the Claude Code settings. */
+/** `zambil install`: adds the hooks that the notes name to the harness settings. */
 export const installCommand: Command = {
-  summary: "Install the hooks that your notes name in Claude Code.",
+  summary: `Install the hooks that your notes name in ${harness.name}.`,
   usage: "Usage: zambil install [--repo <path>] [--offline]",
   details: [
-    "It adds `zambil hook` at `SessionStart` (`session-start`), `UserPromptSubmit` (`prompt`) and `SubagentStart` (`subagent-start`), and removes it from every other hook. It always adds `UserPromptSubmit`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
+    "It adds `zambil hook` at `session-start`, `prompt` and `subagent-start`, and removes it from every other hook. It always adds `prompt`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
     "It indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
     "It also removes the zambil-save skill of an earlier version, unless someone edited it.",

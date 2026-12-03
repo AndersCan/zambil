@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { listCommand } from "../list/list-command.ts";
 import { starterNoteText } from "./starter-note.ts";
 import { tmpdir } from "node:os";
-
 interface Machine {
   config: CliConfig;
   home: string;
@@ -95,7 +94,7 @@ describe("zambil init", () => {
           `Wrote the starter note zambil-welcome.md in ${notes}.`,
           `Saved the configuration repo ${notes} in ${machine.userConfig}.`,
           "Skipped the model, because of --offline. Run this command again when you are online.",
-          `Installed the zambil hooks (UserPromptSubmit) in ${machine.settings}.`,
+          `Installed the zambil hooks (prompt) in ${machine.settings}.`,
           `The hooks read the configuration repo ${notes}.`,
           "Checked 1 note: no problems.",
           "",

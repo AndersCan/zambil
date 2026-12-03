@@ -10,7 +10,6 @@ import { noteVersion } from "../session/shown-notes.ts";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 import { renderNote } from "@zambil/core/render-note";
 import type { RenderWording } from "@zambil/core/render-wording";
-
 /** The notes that matched the prompt, best first, the prompt as typed, the clock and the wording. */
 export interface SimilarOffersOptions {
   notes: Note[];

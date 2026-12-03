@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-
 /**
  * The notes that one context window already holds: the key of each note, and the version of the
  * note that it got. A note with the same key and version is not added again. An offered note has the

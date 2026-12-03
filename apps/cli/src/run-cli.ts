@@ -2,6 +2,7 @@ import type { Command, CommandAudience, CommandRunOptions, ExitCode } from "./co
 import type { CliConfig } from "./config.ts";
 import { closestMatch } from "@zambil/core/closest-match";
 import { commands } from "./commands.ts";
+import { harness } from "./harness.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
 import { userConfigPath } from "@zambil/core/locate-repo";
 
@@ -14,9 +15,9 @@ const seeCommands = "Run `zambil help` to see every command.";
 
 const gettingStarted = [
   "Get started:",
-  "  1. Run `zambil init` to create your configuration repo and connect it to Claude Code.",
+  `  1. Run \`zambil init\` to create your configuration repo and connect it to ${harness.name}.`,
   "  2. Run `zambil list` to see your notes.",
-  "  3. Type z:<name> in a Claude Code prompt to add the note <name> to it.",
+  `  3. Type z:<name> in a ${harness.name} prompt to add the note <name> to it.`,
 ];
 
 interface WordOptions {
@@ -82,7 +83,7 @@ async function formatHelp(config: CliConfig): Promise<string> {
   const agentRows = commandRows(loaded, { audience: "agent" });
   const configPath = userConfigPath(config.environment);
   return [
-    "zambil adds the notes of your configuration repo, a folder of Markdown notes, to your Claude Code sessions.",
+    `zambil adds the notes of your configuration repo, a folder of Markdown notes, to your ${harness.name} sessions.`,
     "",
     "Usage: zambil <command> [options]",
     "",

@@ -1,11 +1,10 @@
 import { chmod, mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { hookCommandLine } from "./hook-command-line.ts";
-import { npmInstallCommand } from "./npm-install-command.ts";
 import { join } from "node:path";
+import { npmInstallCommand } from "./npm-install-command.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-
 interface ScriptOptions {
   text: string;
 }

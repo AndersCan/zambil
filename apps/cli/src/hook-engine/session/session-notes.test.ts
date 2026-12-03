@@ -1,28 +1,22 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { HookAnswerRequest, HookInput } from "@zambil/claude-code/parse-hook-input";
+import type { HookInput, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "./session-notes.ts";
 import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { sessionFileMaxAge } from "./session-file.ts";
 import { tmpdir } from "node:os";
-
 const now = new Date(2026, 10, 27, 9, 0);
 
 interface RequestOptions {
   sessionId: string;
 }
 
-/** A prompt reads the notes of its context, and a `SessionStart` starts that context again. */
-function request(
-  hookEventName: "SessionStart" | "UserPromptSubmit",
-  options: RequestOptions,
-): HookAnswerRequest {
+/** A prompt reads the notes of its context, and a `session-start` starts that context again. */
+function request(hook: "session-start" | "prompt", options: RequestOptions): HookRequest {
   const session = { sessionId: options.sessionId };
   const input: HookInput =
-    hookEventName === "UserPromptSubmit"
-      ? { kind: "prompt", hookEventName, prompt: "hi" }
-      : { kind: "plain", hookEventName };
-  return { kind: "answer", input, session };
+    hook === "prompt" ? { kind: "prompt", hook, prompt: "hi" } : { kind: "plain", hook };
+  return { input, session };
 }
 
 describe("session notes", () => {
@@ -35,22 +29,16 @@ describe("session notes", () => {
     await writeFile(join(folder, "old.json"), '{"notes":{"a":"v1"}}\n');
     const longAgo = new Date(now.getTime() - sessionFileMaxAge - 1000);
     await utimes(join(folder, "old.json"), longAgo, longAgo);
-    const unsafe = request("UserPromptSubmit", { sessionId: "../escape" });
+    const unsafe = request("prompt", { sessionId: "../escape" });
     const kept = await keepSessionNotes(unsafe, { ...options, before: {}, added: { a: "v1" } });
-    const broken = await readSessionNotes(
-      request("UserPromptSubmit", { sessionId: "broken" }),
-      options,
-    );
-    const written = await keepSessionNotes(request("UserPromptSubmit", { sessionId: "s1" }), {
+    const broken = await readSessionNotes(request("prompt", { sessionId: "broken" }), options);
+    const written = await keepSessionNotes(request("prompt", { sessionId: "s1" }), {
       ...options,
       before: { a: "v1" },
       added: { b: "v2" },
     });
-    const beforeStart = await readSessionNotes(
-      request("UserPromptSubmit", { sessionId: "s1" }),
-      options,
-    );
-    const started = await readSessionNotes(request("SessionStart", { sessionId: "s1" }), options);
+    const beforeStart = await readSessionNotes(request("prompt", { sessionId: "s1" }), options);
+    const started = await readSessionNotes(request("session-start", { sessionId: "s1" }), options);
     expect({
       kept,
       broken,
@@ -59,7 +47,7 @@ describe("session notes", () => {
       started,
       unsafe: await readSessionNotes(unsafe, options),
       files: await readdir(folder),
-      afterStart: await readSessionNotes(request("UserPromptSubmit", { sessionId: "s1" }), options),
+      afterStart: await readSessionNotes(request("prompt", { sessionId: "s1" }), options),
     }).toEqual({
       kept: { ok: true, value: undefined },
       broken: { ok: true, value: {} },
@@ -69,6 +57,26 @@ describe("session notes", () => {
       unsafe: { ok: true, value: {} },
       files: ["broken.json"],
       afterStart: { ok: true, value: {} },
+    });
+  });
+
+  test("a subagent-start starts the context of its subagent with no note, and a prompt of that subagent reads it", async () => {
+    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-sessions-"));
+    const options = { environment: { home: "/home/ada", workingFolder: "/", cacheHome }, now };
+    const subagent: HookRequest = {
+      input: { kind: "plain", hook: "subagent-start" },
+      session: { sessionId: "s1", agentId: "a1" },
+    };
+    const subagentPrompt: HookRequest = {
+      input: { kind: "prompt", hook: "prompt", prompt: "hi" },
+      session: { sessionId: "s1", agentId: "a1" },
+    };
+    await keepSessionNotes(subagent, { ...options, before: {}, added: { a: "v1" } });
+    const started = await readSessionNotes(subagent, options);
+    const later = await readSessionNotes(subagentPrompt, options);
+    expect({ started, later }).toEqual({
+      started: { ok: true, value: {} },
+      later: { ok: true, value: {} },
     });
   });
 });

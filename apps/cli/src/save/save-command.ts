@@ -25,7 +25,6 @@ import { saveNote } from "@zambil/core/save-note";
 import { searchTextsOf } from "@zambil/core/search-texts";
 import { sharedOptions } from "../parse-command-args.ts";
 import { updateIndex } from "./update-index.ts";
-
 const saveOptions = {
   ...sharedOptions,
   expires: { type: "string" },

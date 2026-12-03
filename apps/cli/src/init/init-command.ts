@@ -7,6 +7,7 @@ import type { Either } from "@zambil/core/either";
 import { findObsidianVault } from "./obsidian-vault.ts";
 import { findOnPath } from "../install/find-on-path.ts";
 import type { FolderState } from "./notes-folder.ts";
+import { harness } from "../harness.ts";
 import { isNever } from "@zambil/core/is-never";
 import { left } from "@zambil/core/either";
 import { linkHint } from "../install/link-hint.ts";
@@ -103,9 +104,9 @@ function obsidianStep(options: NextStepsOptions): string {
 
 function sessionStep(options: NextStepsOptions): string {
   if (options.outcome === "has-files") {
-    return "Start a new Claude Code session. Each note that names a hook reaches the agent at that hook.";
+    return `Start a new ${harness.name} session. Each note that names a hook reaches the agent at that hook.`;
   }
-  return `Start a new Claude Code session, and type z:${starterNoteName} in a prompt to add the ${starterNoteName} note to it.`;
+  return `Start a new ${harness.name} session, and type z:${starterNoteName} in a prompt to add the ${starterNoteName} note to it.`;
 }
 
 function nextSteps(options: NextStepsOptions): string {
@@ -216,11 +217,11 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
 
 /** `zambil init`: sets up zambil for a new user in one run. */
 export const initCommand: Command = {
-  summary: "Set up zambil: a notes folder, the user config file and the Claude Code hooks.",
+  summary: `Set up zambil: a notes folder, the user config file and the ${harness.name} hooks.`,
   usage: "Usage: zambil init [<folder>] [--repo <folder>] [--offline]",
   details: [
     "It uses <folder>, or the repo that zambil already knows, or ~/zambil-notes. It creates the folder if it is missing.",
-    "In a new or empty folder, it writes one starter note that shows up in the next Claude Code session. Hidden entries such as .obsidian do not count.",
+    `In a new or empty folder, it writes one starter note that shows up in the next ${harness.name} session. Hidden entries such as .obsidian do not count.`,
     "A folder with notes or other files, such as an Obsidian vault in use, stays as it is.",
     "It saves the folder in the user config file and keeps the other keys, then does what `zambil install` does and checks the notes.",
     "It exits with 1 if a note has an error. The hooks are installed then too.",
