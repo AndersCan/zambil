@@ -1,41 +1,16 @@
 import { describe, expect, test } from "vite-plus/test";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { formatNoteCache, parseNoteCache } from "./parse-note-cache.ts";
+import { existsSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
+import type { NoteFile } from "../note/note-file.ts";
 import { noteCachePath } from "./note-cache-file.ts";
+import { parseNoteFiles } from "./parse-note-files.ts";
+import { readTextFile } from "../repo/read-text-file.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "../repo/write-test-repo.ts";
 
 const minuteAgo = new Date(Date.now() - 60_000);
-
-/** The large repo has this many notes of about 1.5 KB each, as in the review of zambil. */
-const largeNoteCount = 10_000;
-
-const noteText = "Text of the note. ".repeat(80);
-
-function writeLargeRepo(): string {
-  const root = mkdtempSync(join(tmpdir(), "zambil-large-repo-"));
-  for (let position = 0; position < largeNoteCount; position += 1) {
-    const folderNumber = position % 50;
-    const folder = join(root, `folder-${folderNumber}`);
-    if (position < 50) mkdirSync(folder);
-    const path = join(folder, `note-${position}.md`);
-    writeFileSync(path, `---\ndescription: Note ${position}.\ntags: [cart]\n---\n${noteText}\n`);
-    utimesSync(path, minuteAgo, minuteAgo);
-  }
-  return root;
-}
 
 interface LoadOptions {
   cacheFolder?: string;
@@ -132,26 +107,37 @@ describe("parseNoteFiles", () => {
     });
   });
 
-  test(
-    "reads every unchanged note from the cache instead of parsing its file again",
-    { timeout: 120_000 },
-    () => {
-      const root = writeLargeRepo();
-      const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
-      try {
-        loadRepo(root, { cacheFolder });
-        const cachePath = noteCachePath(root, { cacheFolder });
-        const cache = parseNoteCache(readFileSync(cachePath, "utf8"));
-        if (cache === undefined) throw new Error("the first load wrote no cache");
-        for (const entry of cache.entries.values()) entry.note.description = "Read from the cache.";
-        writeFileSync(cachePath, formatNoteCache(cache));
-        const cached = loadRepo(root, { cacheFolder });
-        const read = cached.ok ? cached.value.notes.map((note) => note.description) : [];
-        expect(read).toEqual(Array(largeNoteCount).fill("Read from the cache."));
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-        rmSync(cacheFolder, { recursive: true, force: true });
-      }
-    },
-  );
+  test("reads no unchanged note file again when the cache holds its note", () => {
+    const root = mkdtempSync(join(tmpdir(), "zambil-repo-"));
+    const names = ["a.md", "b.md"];
+    const files: NoteFile[] = names.map((name) => ({
+      path: name,
+      name: name.slice(0, -3),
+      kind: "note",
+    }));
+    for (const [position, name] of names.entries()) {
+      const path = join(root, name);
+      writeFileSync(path, `---\ndescription: Note ${position}.\n---\n`);
+      utimesSync(path, minuteAgo, minuteAgo);
+    }
+    const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
+    const reads: string[] = [];
+    function readText(path: string) {
+      reads.push(path);
+      return readTextFile(path);
+    }
+    const options = { root, cacheFolder, readText };
+    const first = parseNoteFiles(files, options);
+    const firstReads = reads.splice(0);
+    const second = parseNoteFiles(files, options);
+    expect({
+      firstReads: firstReads.map((path) => path.slice(root.length + 1)),
+      secondReads: reads.map((path) => path.slice(root.length + 1)),
+      second: second.notes.map((note) => note.description),
+    }).toEqual({
+      firstReads: names,
+      secondReads: [],
+      second: first.notes.map((note) => note.description),
+    });
+  });
 });

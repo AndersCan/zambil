@@ -7,7 +7,6 @@ import type { NoteFile } from "../note/note-file.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNote } from "../note/parse-note.ts";
 import { parserKey } from "./parser-key.ts";
-import { readTextFile } from "../repo/read-text-file.ts";
 import type { Stats } from "node:fs";
 import { statSync } from "node:fs";
 
@@ -15,6 +14,8 @@ import { statSync } from "node:fs";
 export interface ParseNoteFilesOptions {
   root: string;
   cacheFolder: string | undefined;
+  /** Reads a note file. Every read of a note file goes through it, so a test can count them. */
+  readText: (path: string) => Either<unknown, string>;
 }
 
 /** The notes of the files, in the same order, and the problems of each note. */
@@ -48,11 +49,12 @@ function statFile(path: string): Either<unknown, Stats> {
 
 interface ParseFileOptions {
   root: string;
+  readText: (path: string) => Either<unknown, string>;
 }
 
 function parseFile(file: NoteFile, options: ParseFileOptions): Either<NoteProblem, CachedNote> {
   const stats = statFile(`${options.root}/${file.path}`);
-  const text = readTextFile(`${options.root}/${file.path}`);
+  const text = options.readText(`${options.root}/${file.path}`);
   if (!text.ok) {
     const message = `zambil cannot read this note: ${describeError(text.error)}`;
     return left({ severity: "error", path: file.path, message });
@@ -109,6 +111,7 @@ function cacheTarget(options: ParseNoteFilesOptions): CacheTarget | undefined {
  */
 export function parseNoteFiles(files: NoteFile[], options: ParseNoteFilesOptions): ParsedNoteFiles {
   const { root } = options;
+  const { readText } = options;
   const target = cacheTarget(options);
   const previous = target === undefined ? new Map() : readNoteCache(root, target);
   const entries = new Map<string, CachedNote>();
@@ -117,7 +120,7 @@ export function parseNoteFiles(files: NoteFile[], options: ParseNoteFilesOptions
   let hasNewEntry = false;
   for (const file of files) {
     const cached = target === undefined ? undefined : reuse(file, { root, previous });
-    const entry = cached === undefined ? parseFile(file, { root }) : right(cached);
+    const entry = cached === undefined ? parseFile(file, { root, readText }) : right(cached);
     if (!entry.ok) {
       parsed.problems.push(entry.error);
       continue;
