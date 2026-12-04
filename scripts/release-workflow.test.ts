@@ -86,7 +86,9 @@ function runReleaseStep(
       "#!/bin/sh",
       'echo "$@" >> "$GH_LOG"',
       'case "$1 $2" in',
-      '  "release view") [ "$STUB_RELEASE_EXISTS" = 1 ] ;;',
+      '  "release view")',
+      '    [ "$STUB_VIEW_FAIL" != 1 ] || { echo "HTTP 500" >&2; exit 1; }',
+      '    [ "$STUB_RELEASE_EXISTS" = 1 ] ;;',
       '  "release create") [ "$STUB_CREATE_FAIL" != 1 ] ;;',
       "  *) exit 2 ;;",
       "esac",
@@ -154,13 +156,27 @@ test("the release step fails without creating anything when no commit sets the v
   }).toEqual({ failed: true, message: true, created: false });
 });
 
-test("the release step fails without creating a second release when gh cannot create it", () => {
+test("the release step fails after one create call when gh cannot create the release", () => {
   const { dir } = repoWithVersionCommits(["0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "true", STUB_CREATE_FAIL: "1" });
   expect({
     failed: result.status !== 0,
     creates: result.calls.filter((call) => call.startsWith("release create")).length,
   }).toEqual({ failed: true, creates: 1 });
+});
+
+test("the release step still creates the release when gh fails to view it", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "true", STUB_VIEW_FAIL: "1" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the tag job times out after 5 minutes", () => {
+  expect(isRecord(tagJob) ? tagJob["timeout-minutes"] : undefined).toBe(5);
 });
 
 test("the tag job checks out the full history, because the release step reads older commits", () => {
