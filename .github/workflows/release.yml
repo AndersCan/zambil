@@ -107,17 +107,35 @@ jobs:
       - name: Publish to npm
         run: npm publish ./*.tgz --access public
 
+  # publish is skipped when npm already has the version, so the tag runs then too. It does not run when packing or publishing failed.
   tag:
     needs: [plan, publish]
+    if: always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.plan.outputs.publish == 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A push to main whose version npm already has runs this job too, so the release may exist.
       - name: Create the tag and the GitHub release
-        run: >-
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          # publish ran: tag the commit npm received. Otherwise npm already had the version: tag the commit that first set it.
+          if [ "$PUBLISHED" = true ]; then
+            commit=$GITHUB_SHA
+          else
+            commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
+            test -n "$commit" || { echo "No commit sets zambil $VERSION in apps/cli/package.json" >&2; exit 1; }
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$commit" \
+            --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PUBLISHED: ${{ needs.publish.result == 'success' }}

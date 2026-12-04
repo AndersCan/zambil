@@ -13,6 +13,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@varlock/bumpy": "catalog:",
+    "js-yaml": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
