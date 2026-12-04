@@ -107,8 +107,10 @@ jobs:
       - name: Publish to npm
         run: npm publish ./*.tgz --access public
 
+  # publish is skipped when npm already has the version, so the tag runs then too. It does not run when packing or publishing failed.
   tag:
     needs: [plan, publish]
+    if: always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.plan.outputs.publish == 'false')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
