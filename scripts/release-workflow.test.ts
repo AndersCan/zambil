@@ -9,6 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
@@ -41,6 +42,28 @@ function releaseScript(text: string): string {
 
 const script = releaseScript(job);
 const dirs: string[] = [];
+
+type Results = { plan: string; publish: string; planPublish: string };
+
+/** Evaluates an expression of the tag job for these results of the jobs it needs. */
+function evaluate(expression: string, results: Results): string {
+  const code = expression
+    .replaceAll("needs.plan.outputs.publish", "results.planPublish")
+    .replaceAll("needs.plan.result", "results.plan")
+    .replaceAll("needs.publish.result", "results.publish")
+    .replaceAll("always()", "true")
+    .replaceAll("success()", '(results.plan === "success" && results.publish === "success")');
+  return String(runInNewContext(code, { results }));
+}
+
+/** Whether the tag job's `if:` lets it run. GitHub adds `success()` to a condition that calls no status function. */
+function tagRuns(results: Results): boolean {
+  const condition = /^    if: (.+)$/m.exec(job)?.[1] ?? "";
+  const expression = /\b(always|success)\(\)/.test(condition)
+    ? condition
+    : `success() && (${condition})`;
+  return evaluate(expression, results) === "true";
+}
 
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
@@ -162,4 +185,58 @@ test("the release step fails without creating anything when no commit sets the v
     message: result.stderr.includes("No commit sets zambil 9.9.9"),
     created: result.calls.some((call) => call.startsWith("release create")),
   }).toEqual({ failed: true, message: true, created: false });
+});
+
+/** A repo with one commit per version, in order. Each commit sets `"version"` in apps/cli/package.json. */
+function repoWithVersionCommits(versions: string[]): { dir: string; commits: string[] } {
+  const dir = mkdtempSync(join(tmpdir(), "release-repo-"));
+  dirs.push(dir);
+  git(dir, "init", "-q", "-b", "main");
+  mkdirSync(join(dir, "apps/cli"), { recursive: true });
+  const pkg = join(dir, "apps/cli/package.json");
+  const commits = versions.map((version) => {
+    writeFileSync(pkg, `{\n  "version": "${version}"\n}\n`);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", `Set ${version}`);
+    return git(dir, "rev-parse", "HEAD");
+  });
+  return { dir, commits };
+}
+
+test("the release step tags the oldest commit that set the version", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step fails without creating a second release when gh cannot create it", () => {
+  const { dir } = repoWithVersions();
+  const result = runReleaseStep(dir, { PUBLISHED: "true", STUB_CREATE_FAIL: "1" });
+  expect({
+    failed: result.status !== 0,
+    creates: result.calls.filter((call) => call.startsWith("release create")).length,
+  }).toEqual({ failed: true, creates: 1 });
+});
+
+test("the tag job runs when publish succeeded or npm already had the version, and not otherwise", () => {
+  const cases: [Results, boolean][] = [
+    [{ plan: "success", publish: "success", planPublish: "true" }, true],
+    [{ plan: "success", publish: "skipped", planPublish: "false" }, true],
+    [{ plan: "success", publish: "failure", planPublish: "true" }, false],
+    [{ plan: "success", publish: "skipped", planPublish: "true" }, false],
+    [{ plan: "failure", publish: "skipped", planPublish: "false" }, false],
+  ];
+  expect(cases.map(([results]) => tagRuns(results))).toEqual(cases.map(([, runs]) => runs));
+});
+
+test("the tag job sets PUBLISHED only when publish succeeded", () => {
+  const expression = /PUBLISHED: \$\{\{ (.+?) \}\}/.exec(job)?.[1] ?? "";
+  const values = ["success", "skipped", "failure"].map((publish) =>
+    evaluate(expression, { plan: "success", publish, planPublish: "true" }),
+  );
+  expect(values).toEqual(["true", "false", "false"]);
 });
