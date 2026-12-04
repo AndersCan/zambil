@@ -1,14 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import {
-  isRecord,
-  offers,
-  startMockModel,
-  textReply,
-  toolCallReply,
-  toolResultCount,
-} from "./mock-model.ts";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { offers, startMockModel, textReply, toolCallReply, toolResultCount } from "./mock-model.ts";
 import type { MockModel, RequestBody } from "./mock-model.ts";
 import { config } from "./config.ts";
 import { join } from "node:path";
@@ -42,22 +35,10 @@ interface LogLine {
   text: string;
 }
 
-function isLogLine(value: unknown): value is LogLine {
-  return (
-    isRecord(value) &&
-    typeof value.sessionID === "string" &&
-    (value.parentID === undefined || typeof value.parentID === "string") &&
-    typeof value.text === "string"
-  );
-}
-
 function readLog(path: string): LogLine[] {
   const lines: LogLine[] = [];
-  if (!existsSync(path)) return lines;
   for (const raw of readFileSync(path, "utf8").split("\n")) {
-    if (raw === "") continue;
-    const parsed: unknown = JSON.parse(raw);
-    if (isLogLine(parsed)) lines.push(parsed);
+    if (raw !== "") lines.push(JSON.parse(raw));
   }
   return lines;
 }
@@ -134,10 +115,6 @@ function runOpencode(options: RunOptions): Promise<RunResult> {
     child.stdout.on("data", (chunk: Buffer) => (output += chunk));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk));
     const timer = setTimeout(() => child.kill("SIGKILL"), 240_000);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      resolve({ status: undefined, output: output + String(error) });
-    });
     child.on("close", (status) => {
       clearTimeout(timer);
       resolve({ status: status ?? undefined, output });
@@ -192,7 +169,6 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
           expect(run.status).toBe(0);
 
           const topRequest = mock.requests.find((body) => offers(body, { name: "task" }));
-          expect(bodyText(topRequest).includes("SPIKE-PROMPT")).toBe(true);
           expect(topRequest?.messages).toContainEqual(
             expect.objectContaining({
               role: "user",
@@ -200,7 +176,12 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
             }),
           );
 
-          expect(lines.length > 0).toBe(true);
+          expect(topRequest?.messages).toContainEqual(
+            expect.objectContaining({
+              role: "user",
+              content: expect.arrayContaining([{ type: "text", text: "SPIKE-PROMPT" }]),
+            }),
+          );
         },
       });
     },

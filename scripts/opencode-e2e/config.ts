@@ -1,10 +1,5 @@
-/** The OpenCode binary the spike runs: OPENCODE_BIN, else `opencode` on PATH. */
-export function opencodeBinFrom(env: NodeJS.ProcessEnv): string {
-  return env.OPENCODE_BIN ?? "opencode";
-}
-
-/** Everything the spike reads from the process, once, at load. */
+/** The one module that reads the environment: the OpenCode binary (OPENCODE_BIN, else `opencode` on PATH) and PATH. */
 export const config = {
-  opencodeBin: opencodeBinFrom(process.env),
+  opencodeBin: process.env.OPENCODE_BIN ?? "opencode",
   shellPath: process.env.PATH,
 };

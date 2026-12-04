@@ -82,16 +82,6 @@ export function toolCallReply(options: ToolCallOptions): string {
   return streamOf({ delta: { role: "assistant", tool_calls: [call] }, finish: "tool_calls" });
 }
 
-/** The request body as an object, or undefined when it is not a JSON object. */
-function parseBody(raw: string): RequestBody | undefined {
-  try {
-    const value: unknown = JSON.parse(raw);
-    return isRecord(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Starts a local OpenAI-compatible server that answers each request with `reply`. */
 export function startMockModel(reply: Reply): Promise<MockModel> {
   const requests: RequestBody[] = [];
@@ -102,15 +92,10 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
     });
     request.on("end", () => {
       const raw = Buffer.concat(chunks);
-      const parsed = parseBody(raw.toString("utf8"));
-      if (parsed === undefined) {
-        response.writeHead(400);
-        response.end();
-        return;
-      }
-      requests.push(parsed);
+      const body: RequestBody = JSON.parse(raw.toString("utf8"));
+      requests.push(body);
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end(reply(parsed));
+      response.end(reply(body));
     });
   });
   return new Promise((resolve) => {
