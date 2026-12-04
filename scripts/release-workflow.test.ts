@@ -15,16 +15,8 @@ import { tmpdir } from "node:os";
 
 const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
 
-/** The text of the job `tag`: its lines up to the next job or the end of the file. */
-function tagJob(text: string): string {
-  const start = text.indexOf("\n  tag:\n");
-  if (start === -1) return "";
-  const rest = text.slice(start + 1);
-  const next = rest.slice(1).search(/\n  [a-z-]+:\n/);
-  return next === -1 ? rest : rest.slice(0, next + 1);
-}
-
-const job = tagJob(workflow);
+// The tag job is the last job in the workflow, so its text runs to the end of the file.
+const job = workflow.slice(workflow.indexOf("\n  tag:\n"));
 
 /** The shell script of the tag job's release step, dedented. */
 function releaseScript(text: string): string {
@@ -41,7 +33,13 @@ function releaseScript(text: string): string {
 }
 
 const script = releaseScript(job);
+if (script === "") throw new Error("The tag job has no release script");
+
 const dirs: string[] = [];
+
+afterAll(() => {
+  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
 
 type Results = { plan: string; publish: string; planPublish: string };
 
@@ -62,10 +60,6 @@ function tagRuns(results: Results): boolean {
   return evaluate(condition, results) === "true";
 }
 
-afterAll(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-});
-
 function git(dir: string, ...args: string[]): string {
   const result = spawnSync("git", args, {
     cwd: dir,
@@ -82,22 +76,20 @@ function git(dir: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-/** A repo whose history sets zambil 0.2.0 in one commit and then changes the file again. */
-function repoWithVersions(): { dir: string; settingCommit: string } {
+/** A repo with one commit per version, in order. Each commit sets `"version"` in apps/cli/package.json. */
+function repoWithVersionCommits(versions: string[]): { dir: string; commits: string[] } {
   const dir = mkdtempSync(join(tmpdir(), "release-repo-"));
   dirs.push(dir);
   git(dir, "init", "-q", "-b", "main");
   mkdirSync(join(dir, "apps/cli"), { recursive: true });
   const pkg = join(dir, "apps/cli/package.json");
-  writeFileSync(pkg, '{\n  "version": "0.1.0"\n}\n');
-  git(dir, "add", ".");
-  git(dir, "commit", "-q", "-m", "0.1.0");
-  writeFileSync(pkg, '{\n  "version": "0.2.0"\n}\n');
-  git(dir, "commit", "-q", "-am", "Set 0.2.0");
-  const settingCommit = git(dir, "rev-parse", "HEAD");
-  writeFileSync(pkg, '{\n  "version": "0.2.0",\n  "name": "zambil"\n}\n');
-  git(dir, "commit", "-q", "-am", "Rename");
-  return { dir, settingCommit };
+  const commits = versions.map((version) => {
+    writeFileSync(pkg, `{\n  "version": "${version}"\n}\n`);
+    git(dir, "add", ".");
+    git(dir, "commit", "-q", "-m", `Set ${version}`);
+    return git(dir, "rev-parse", "HEAD");
+  });
+  return { dir, commits };
 }
 
 /** Runs the release step with a stub `gh` that logs its calls. */
@@ -139,68 +131,20 @@ function runReleaseStep(
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
-  if (script === "") throw new Error("The tag job has no release script");
   return { status: result.status ?? 1, stderr: result.stderr, calls };
 }
 
 test("the release step tags the commit that the push ran on when publish succeeded", () => {
-  const { dir } = repoWithVersions();
-  const head = git(dir, "rev-parse", "HEAD");
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "true" });
   const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
   expect({
     status: result.status,
     target: /--target (\S+)/.exec(create)?.[1],
-  }).toEqual({ status: 0, target: head });
+  }).toEqual({ status: 0, target: commits[2] });
 });
 
-test("the release step tags the commit that first set the version when npm already had it", () => {
-  const { dir, settingCommit } = repoWithVersions();
-  const result = runReleaseStep(dir, { PUBLISHED: "false" });
-  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
-  expect({
-    status: result.status,
-    target: /--target (\S+)/.exec(create)?.[1],
-  }).toEqual({ status: 0, target: settingCommit });
-});
-
-test("the release step checks for the release and creates nothing when it exists", () => {
-  const { dir } = repoWithVersions();
-  const result = runReleaseStep(dir, { STUB_RELEASE_EXISTS: "1" });
-  expect({
-    status: result.status,
-    viewed: result.calls.some((call) => call.startsWith("release view v0.2.0")),
-    created: result.calls.some((call) => call.startsWith("release create")),
-  }).toEqual({ status: 0, viewed: true, created: false });
-});
-
-test("the release step fails without creating anything when no commit sets the version", () => {
-  const { dir } = repoWithVersions();
-  const result = runReleaseStep(dir, { PUBLISHED: "false", VERSION: "9.9.9" });
-  expect({
-    failed: result.status !== 0,
-    message: result.stderr.includes("No commit sets zambil 9.9.9"),
-    created: result.calls.some((call) => call.startsWith("release create")),
-  }).toEqual({ failed: true, message: true, created: false });
-});
-
-/** A repo with one commit per version, in order. Each commit sets `"version"` in apps/cli/package.json. */
-function repoWithVersionCommits(versions: string[]): { dir: string; commits: string[] } {
-  const dir = mkdtempSync(join(tmpdir(), "release-repo-"));
-  dirs.push(dir);
-  git(dir, "init", "-q", "-b", "main");
-  mkdirSync(join(dir, "apps/cli"), { recursive: true });
-  const pkg = join(dir, "apps/cli/package.json");
-  const commits = versions.map((version) => {
-    writeFileSync(pkg, `{\n  "version": "${version}"\n}\n`);
-    git(dir, "add", ".");
-    git(dir, "commit", "-q", "-m", `Set ${version}`);
-    return git(dir, "rev-parse", "HEAD");
-  });
-  return { dir, commits };
-}
-
-test("the release step tags the oldest commit that set the version", () => {
+test("the release step tags the oldest commit that set the version when npm already had it", () => {
   const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "false" });
   const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
@@ -210,8 +154,28 @@ test("the release step tags the oldest commit that set the version", () => {
   }).toEqual({ status: 0, target: commits[0] });
 });
 
+test("the release step checks for the release and creates nothing when it exists", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { STUB_RELEASE_EXISTS: "1" });
+  expect({
+    status: result.status,
+    viewed: result.calls.some((call) => call.startsWith("release view v0.2.0")),
+    created: result.calls.some((call) => call.startsWith("release create")),
+  }).toEqual({ status: 0, viewed: true, created: false });
+});
+
+test("the release step fails without creating anything when no commit sets the version", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false", VERSION: "9.9.9" });
+  expect({
+    failed: result.status !== 0,
+    message: result.stderr.includes("No commit sets zambil 9.9.9"),
+    created: result.calls.some((call) => call.startsWith("release create")),
+  }).toEqual({ failed: true, message: true, created: false });
+});
+
 test("the release step fails without creating a second release when gh cannot create it", () => {
-  const { dir } = repoWithVersions();
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "true", STUB_CREATE_FAIL: "1" });
   expect({
     failed: result.status !== 0,
