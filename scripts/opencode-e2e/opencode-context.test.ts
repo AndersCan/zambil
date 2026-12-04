@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
-import { opencodeBin, shellPath } from "./config.ts";
 import { spikePluginSource } from "./fixture-plugin.ts";
 import {
   isRecord,
@@ -14,6 +13,10 @@ import {
   toolResultCount,
 } from "./mock-model.ts";
 import type { MockModel, RequestBody } from "./mock-model.ts";
+
+/** The OpenCode binary the spike runs: OPENCODE_BIN, else `opencode` on PATH. */
+const opencodeBin: string = process.env.OPENCODE_BIN ?? "opencode";
+const shellPath: string = process.env.PATH ?? "";
 
 const versionCheck = spawnSync(opencodeBin, ["--version"], { encoding: "utf8" });
 const skipReason =
@@ -133,6 +136,10 @@ function runOpencode(options: RunOptions): Promise<RunResult> {
     child.stdout.on("data", (chunk: Buffer) => (output += chunk));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk));
     const timer = setTimeout(() => child.kill("SIGKILL"), 240_000);
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ status: undefined, output: output + String(error) });
+    });
     child.on("close", (status) => {
       clearTimeout(timer);
       resolve({ status: status ?? undefined, output });
@@ -145,32 +152,54 @@ function bodyText(body: RequestBody | undefined): string {
   return JSON.stringify(body ?? {});
 }
 
+interface SpikeSession {
+  run: RunResult;
+  mock: MockModel;
+  lines: LogLine[];
+}
+
+interface SpikeRunOptions {
+  prompt: string;
+  check: (session: SpikeSession) => void;
+}
+
+/** Starts the mock and the fixture, runs OpenCode once, and always cleans up what it made. */
+async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
+  const logDir = mkdtempSync(join(tmpdir(), "zambil-spike-log-"));
+  const logPath = join(logDir, "spike.jsonl");
+  let mock: MockModel | undefined;
+  let fixture: Fixture | undefined;
+  try {
+    mock = await startMockModel(reply);
+    fixture = makeFixture({ baseURL: mock.url, logPath });
+    const run = await runOpencode({ fixture, prompt: options.prompt });
+    options.check({ run, mock, lines: readLog(logPath) });
+  } finally {
+    mock?.close();
+    if (fixture !== undefined) rmSync(fixture.dir, { recursive: true, force: true });
+    rmSync(logDir, { recursive: true, force: true });
+  }
+}
+
 describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the model", () => {
   test(
     "a synthetic text part is in the first request, next to the user's text",
     { timeout: 300_000 },
     async () => {
-      const logDir = mkdtempSync(join(tmpdir(), "zambil-spike-log-"));
-      const logPath = join(logDir, "spike.jsonl");
-      const mock: MockModel = await startMockModel(reply);
-      const fixture = makeFixture({ baseURL: mock.url, logPath });
-      try {
-        const run = await runOpencode({ fixture, prompt: "hello" });
-        expect(run.status).toBe(0);
+      await withSpikeRun({
+        prompt: "hello",
+        check: ({ run, mock, lines }) => {
+          expect(run.status).toBe(0);
 
-        const topRequest = mock.requests.find((body) => offers(body, "task"));
-        const topText = bodyText(topRequest);
-        expect(topText.includes("SPIKE-PROMPT")).toBe(true);
-        expect(topText.includes("hello")).toBe(true);
+          const topRequest = mock.requests.find((body) => offers(body, "task"));
+          const topText = bodyText(topRequest);
+          expect(topText.includes("SPIKE-PROMPT")).toBe(true);
+          expect(topText.includes("hello")).toBe(true);
 
-        const lines = readLog(logPath);
-        expect(lines.length > 0).toBe(true);
-        expect(lines.filter((line) => line.status !== "ok")).toEqual([]);
-      } finally {
-        mock.close();
-        rmSync(fixture.dir, { recursive: true, force: true });
-        rmSync(logDir, { recursive: true, force: true });
-      }
+          expect(lines.length > 0).toBe(true);
+          expect(lines.filter((line) => line.status !== "ok")).toEqual([]);
+        },
+      });
     },
   );
 
@@ -178,37 +207,30 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
     "a subagent's session has its parent, and its own text reaches its request",
     { timeout: 300_000 },
     async () => {
-      const logDir = mkdtempSync(join(tmpdir(), "zambil-spike-log-"));
-      const logPath = join(logDir, "spike.jsonl");
-      const mock: MockModel = await startMockModel(reply);
-      const fixture = makeFixture({ baseURL: mock.url, logPath });
-      try {
-        const run = await runOpencode({ fixture, prompt: "delegate" });
-        expect(run.status).toBe(0);
+      await withSpikeRun({
+        prompt: "delegate",
+        check: ({ run, mock, lines }) => {
+          expect(run.status).toBe(0);
 
-        const lines = readLog(logPath);
-        const top = lines.find((line) => line.parentID === undefined);
-        const child = lines.find((line) => line.parentID !== undefined);
-        expect({
-          top: top?.text,
-          child: child?.text,
-          childStatus: child?.status,
-          childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
-          childRequestHasText: mock.requests.some(
-            (body) => !offers(body, "task") && bodyText(body).includes("SPIKE-CHILD"),
-          ),
-        }).toEqual({
-          top: "SPIKE-PROMPT",
-          child: "SPIKE-CHILD",
-          childStatus: "ok",
-          childParentIsTop: true,
-          childRequestHasText: true,
-        });
-      } finally {
-        mock.close();
-        rmSync(fixture.dir, { recursive: true, force: true });
-        rmSync(logDir, { recursive: true, force: true });
-      }
+          const top = lines.find((line) => line.parentID === undefined);
+          const child = lines.find((line) => line.parentID !== undefined);
+          expect({
+            top: top?.text,
+            child: child?.text,
+            childStatus: child?.status,
+            childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
+            childRequestHasText: mock.requests.some(
+              (body) => !offers(body, "task") && bodyText(body).includes("SPIKE-CHILD"),
+            ),
+          }).toEqual({
+            top: "SPIKE-PROMPT",
+            child: "SPIKE-CHILD",
+            childStatus: "ok",
+            childParentIsTop: true,
+            childRequestHasText: true,
+          });
+        },
+      });
     },
   );
 });

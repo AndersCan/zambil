@@ -22,7 +22,10 @@ export async function SpikePlugin({ client }) {
   async function chatMessage(input, output) {
     const sessionID = input.sessionID;
     const lookup = await client.session.get({ path: { id: sessionID } }).then(
-      (got) => ({ parentID: got && got.data ? got.data.parentID : undefined, status: "ok" }),
+      (got) =>
+        got && got.error
+          ? { parentID: undefined, status: "failed: " + JSON.stringify(got.error) }
+          : { parentID: got && got.data ? got.data.parentID : undefined, status: "ok" },
       (error) => ({ parentID: undefined, status: "failed: " + String(error) }),
     );
     const text = lookup.parentID === undefined ? "SPIKE-PROMPT" : "SPIKE-CHILD";

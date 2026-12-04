@@ -26,11 +26,11 @@ export interface ToolCallOptions {
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== undefined && !Array.isArray(value);
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** The names of the tools a request offers. */
-export function toolNames(body: RequestBody): string[] {
+function toolNames(body: RequestBody): string[] {
   const names: string[] = [];
   const tools: unknown = body.tools;
   if (!Array.isArray(tools)) return names;
@@ -55,7 +55,7 @@ export function toolResultCount(body: RequestBody): number {
 }
 
 /** Server-sent events for one streamed reply, ending with the done marker. */
-export function streamOf(options: StreamOptions): string {
+function streamOf(options: StreamOptions): string {
   const base = { id: "chatcmpl-acme", object: "chat.completion.chunk", created: 0, model: "acme" };
   const events = [
     { ...base, choices: [{ index: 0, delta: options.delta, finish_reason: undefined }] },
@@ -84,10 +84,20 @@ export function toolCallReply(options: ToolCallOptions): string {
 export function startMockModel(reply: Reply): Promise<MockModel> {
   const requests: RequestBody[] = [];
   const server = createServer((request: IncomingMessage, response: ServerResponse) => {
-    let raw = "";
-    request.on("data", (chunk: Buffer) => (raw += chunk));
+    const chunks: Buffer[] = [];
+    request.on("data", (chunk: Buffer) => {
+      chunks.push(chunk);
+    });
     request.on("end", () => {
-      const parsed: unknown = JSON.parse(raw);
+      const raw = Buffer.concat(chunks).toString("utf8");
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        response.writeHead(400);
+        response.end();
+        return;
+      }
       const body: RequestBody = isRecord(parsed) ? parsed : {};
       requests.push(body);
       response.writeHead(200, { "content-type": "text/event-stream" });
