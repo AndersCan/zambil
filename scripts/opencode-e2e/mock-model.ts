@@ -1,7 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { parseJson } from "./parse-json.ts";
 
 /** One chat request body the mock model received. Only the fields the cases read are typed. */
 export interface RequestBody {
@@ -77,7 +76,7 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
     });
     request.on("end", () => {
       const raw = Buffer.concat(chunks);
-      const body = parseJson<RequestBody>(raw.toString("utf8"));
+      const body: RequestBody = JSON.parse(raw.toString("utf8"));
       requests.push(body);
       response.writeHead(200, { "content-type": "text/event-stream" });
       response.end(reply(body));

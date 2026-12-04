@@ -5,7 +5,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "./config.ts";
 import { spikePluginSource } from "./fixture-plugin.ts";
-import { parseJson } from "./parse-json.ts";
 import {
   startMockModel,
   textReply,
@@ -16,9 +15,10 @@ import {
 import type { MockModel, RequestBody } from "./mock-model.ts";
 
 const opencodeBin = config.opencodeBin;
-// spawnSync throws on an empty path, so an unset OPENCODE_BIN is checked before the spawn.
-const runnable = opencodeBin !== "" && spawnSync(opencodeBin, ["--version"]).status === 0;
-if (!runnable) console.warn("opencode-context: set OPENCODE_BIN to an OpenCode 1.19.6 binary");
+const runnable = spawnSync(opencodeBin, ["--version"]).status === 0;
+const suiteName = runnable
+  ? "OpenCode plugin text reaches the model"
+  : "skipped: no OpenCode binary (set OPENCODE_BIN to OpenCode 1.19.6, or put opencode on PATH)";
 
 const MODEL = "mock/acme";
 const TASK_ARGS = { description: "look around", prompt: "look around", subagent_type: "general" };
@@ -42,7 +42,10 @@ interface LogLine {
 function readLog(path: string): LogLine[] {
   const text = readFileSync(path, "utf8");
   const lines: LogLine[] = [];
-  for (const line of text.trimEnd().split("\n")) lines.push(parseJson<LogLine>(line));
+  for (const line of text.trimEnd().split("\n")) {
+    const entry: LogLine = JSON.parse(line);
+    lines.push(entry);
+  }
   return lines;
 }
 
@@ -137,17 +140,20 @@ interface SpikeRunOptions {
 /** Starts the mock and the fixture, runs OpenCode once, and always cleans up what it made. */
 async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
   const mock = await startMockModel(reply);
-  const fixture = makeFixture(mock.url);
   try {
-    const run = await runOpencode({ fixture, prompt: options.prompt });
-    options.check({ run, mock, logPath: fixture.logPath });
+    const fixture = makeFixture(mock.url);
+    try {
+      const run = await runOpencode({ fixture, prompt: options.prompt });
+      options.check({ run, mock, logPath: fixture.logPath });
+    } finally {
+      rmSync(fixture.dir, { recursive: true, force: true });
+    }
   } finally {
     mock.close();
-    rmSync(fixture.dir, { recursive: true, force: true });
   }
 }
 
-describe.skipIf(!runnable)("OpenCode plugin text reaches the model", () => {
+describe.skipIf(!runnable)(suiteName, () => {
   test(
     "a synthetic text part is in the first request, next to the user's text",
     { timeout: 300_000 },
