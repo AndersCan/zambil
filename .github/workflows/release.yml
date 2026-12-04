@@ -116,10 +116,12 @@ jobs:
     permissions:
       contents: write
     steps:
+      # A push to main whose version npm already has runs this job too, so the release may exist.
       - name: Create the tag and the GitHub release
-        run: >-
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
+        run: |
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
