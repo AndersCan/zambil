@@ -7,7 +7,9 @@ printf '%s\n' \
   "" \
   "To switch to the npm package:" \
   "" \
-  "  1. Remove the old command and its clone. These are the default paths:" \
+  "  1. Remove the old command and its clone. These are the default paths." \
+  "     If you made commits in the clone, keep them first, as the README says under" \
+  "     Switch from the install script. Removing the clone deletes them." \
   "       rm ~/.local/bin/zambil" \
   "       rm -rf ~/.local/share/zambil" \
   "  2. Install zambil with npm, or with pnpm:" \
