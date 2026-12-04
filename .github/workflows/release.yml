@@ -126,11 +126,16 @@ jobs:
       - name: Create the tag and the GitHub release
         run: |
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
-          # The tag targets the commit that first set this version, the one npm received, not the push that runs this job.
-          commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
-          test -n "$commit" || { echo "No commit sets zambil $VERSION in apps/cli/package.json" >&2; exit 1; }
+          # publish ran: tag the commit npm received. Otherwise npm already had the version: tag the commit that first set it.
+          if [ "$PUBLISHED" = true ]; then
+            commit=$GITHUB_SHA
+          else
+            commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
+            test -n "$commit" || { echo "No commit sets zambil $VERSION in apps/cli/package.json" >&2; exit 1; }
+          fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$commit" \
             --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.plan.outputs.version }}
+          PUBLISHED: ${{ needs.publish.result == 'success' }}

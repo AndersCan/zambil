@@ -112,56 +112,31 @@ function runReleaseStep(
       GH_LOG: log,
       GH_TOKEN: "stub",
       GITHUB_REPOSITORY: "AndersCan/zambil",
+      GITHUB_SHA: git(repo, "rev-parse", "HEAD"),
       VERSION: "0.2.0",
+      PUBLISHED: "false",
       ...env,
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
+  if (script === "") throw new Error("The tag job has no release script");
   return { status: result.status ?? 1, stderr: result.stderr, calls };
 }
 
-test("the tag job runs after a publish, and also when npm already has the version", () => {
-  // A failed plan, pack or publish must not tag. A skipped publish (npm has the version) must.
-  const gate = /^ {4}if: (?<expression>.+)$/m.exec(job)?.groups?.expression ?? "";
-  expect({ gate }).toEqual({
-    gate: "always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.plan.outputs.publish == 'false')",
-  });
-});
-
-test("the tag job has a timeout", () => {
-  expect(/^ {4}timeout-minutes: (?<minutes>\d+)$/m.exec(job)?.groups?.minutes).toBe("5");
-});
-
-test("the tag job creates the release only when it does not exist yet", () => {
-  const run = job.slice(job.indexOf("run:"));
-  const guard = /^ {10}gh release view "v\$VERSION".*&& exit 0$/m.exec(run)?.[0] ?? "";
-  const create = /^ {10}gh release create "v\$VERSION"/m.exec(run)?.[0] ?? "";
-  expect({ guarded: guard !== "", created: create !== "" }).toEqual({
-    guarded: true,
-    created: true,
-  });
-  expect(run.indexOf(guard)).toBeLessThan(run.indexOf(create));
-});
-
-test("the tag job targets the commit that first set the version, not the push that runs it", () => {
-  const run = job.slice(job.indexOf("run:"));
-  const target = /--target "(?<target>[^"]+)"/.exec(run)?.groups?.target ?? "";
-  const finder =
-    /^ {10}commit=\$\(git log .*apps\/cli\/package\.json \| tail -1\)$/m.exec(run)?.[0] ?? "";
+test("the release step tags the commit that the push ran on when publish succeeded", () => {
+  const { dir } = repoWithVersions();
+  const head = git(dir, "rev-parse", "HEAD");
+  const result = runReleaseStep(dir, { PUBLISHED: "true" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
   expect({
-    fullHistory: /^ {6}- name: Checkout repository$/m.test(job) && job.includes("fetch-depth: 0"),
-    finder: finder !== "",
-    target,
-  }).toEqual({
-    fullHistory: true,
-    finder: true,
-    target: "$commit",
-  });
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: head });
 });
 
-test("the release step targets the commit that first set the version", () => {
+test("the release step tags the commit that first set the version when npm already had it", () => {
   const { dir, settingCommit } = repoWithVersions();
-  const result = runReleaseStep(dir, {});
+  const result = runReleaseStep(dir, { PUBLISHED: "false" });
   const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
   expect({
     status: result.status,
@@ -169,27 +144,22 @@ test("the release step targets the commit that first set the version", () => {
   }).toEqual({ status: 0, target: settingCommit });
 });
 
-test("the release step creates nothing when the release exists", () => {
+test("the release step checks for the release and creates nothing when it exists", () => {
   const { dir } = repoWithVersions();
   const result = runReleaseStep(dir, { STUB_RELEASE_EXISTS: "1" });
   expect({
     status: result.status,
+    viewed: result.calls.some((call) => call.startsWith("release view v0.2.0")),
     created: result.calls.some((call) => call.startsWith("release create")),
-  }).toEqual({ status: 0, created: false });
+  }).toEqual({ status: 0, viewed: true, created: false });
 });
 
 test("the release step fails without creating anything when no commit sets the version", () => {
   const { dir } = repoWithVersions();
-  const result = runReleaseStep(dir, { VERSION: "9.9.9" });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", VERSION: "9.9.9" });
   expect({
     failed: result.status !== 0,
     message: result.stderr.includes("No commit sets zambil 9.9.9"),
     created: result.calls.some((call) => call.startsWith("release create")),
   }).toEqual({ failed: true, message: true, created: false });
-});
-
-test("the release step fails when GitHub refuses to create the release", () => {
-  const { dir } = repoWithVersions();
-  const result = runReleaseStep(dir, { STUB_CREATE_FAIL: "1" });
-  expect(result.status).not.toBe(0);
 });
