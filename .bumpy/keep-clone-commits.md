@@ -1,5 +1,5 @@
 ---
-zambil: patch
+"zambil": patch
 ---
 
-[user]: The switch from install.sh now saves the old clone's branches and tags to a bundle file before the clone is removed.
+The switch steps from the install script now save the old clone's branches and tags to a bundle file before the clone is removed.
