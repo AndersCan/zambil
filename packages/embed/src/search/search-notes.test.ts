@@ -1,6 +1,7 @@
 import { caseLabel, matchCases, noMatchCases, proseRepo } from "../measure/prose-cases.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { cacheFolder } from "../model/cache-folder.ts";
+import { indexNotes } from "../index/index-notes.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { mkdtemp } from "node:fs/promises";
@@ -31,6 +32,12 @@ describe("searchNotes", () => {
       if (!repo.ok) throw new Error(repo.error.message);
       const embedder = await openSearchModel();
       const emptyCache = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const indexed = await indexNotes(repo.value, {
+        embedder,
+        cacheFolder: emptyCache,
+        removedTexts: "drop",
+      });
+      if (!indexed.ok) throw new Error(indexed.error);
       const found: string[] = [];
       const falseMatches: string[] = [];
       const options = { embedder, now: new Date(), cacheFolder: emptyCache };
