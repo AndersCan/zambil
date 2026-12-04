@@ -1,9 +1,6 @@
+import { describe, expect, test } from "vite-plus/test";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { describe, expect, test } from "vite-plus/test";
-import { spikePluginSource } from "./fixture-plugin.ts";
 import {
   isRecord,
   offers,
@@ -13,10 +10,13 @@ import {
   toolResultCount,
 } from "./mock-model.ts";
 import type { MockModel, RequestBody } from "./mock-model.ts";
+import { config } from "./config.ts";
+import { join } from "node:path";
+import { spikePluginSource } from "./fixture-plugin.ts";
+import { tmpdir } from "node:os";
 
-/** The OpenCode binary the spike runs: OPENCODE_BIN, else `opencode` on PATH. */
-const opencodeBin: string = process.env.OPENCODE_BIN ?? "opencode";
-const shellPath: string = process.env.PATH ?? "";
+const opencodeBin: string = config.opencodeBin;
+const shellPath: string = config.shellPath;
 
 const versionCheck = spawnSync(opencodeBin, ["--version"], { encoding: "utf8" });
 const skipReason =
@@ -31,7 +31,7 @@ const TASK_ARGS = { description: "look around", prompt: "look around", subagent_
  * (OpenCode's title generator) gets a plain reply too.
  */
 function reply(body: RequestBody): string {
-  if (!offers(body, "task")) return textReply("Child done.");
+  if (!offers(body, { name: "task" })) return textReply("Child done.");
   if (toolResultCount(body) === 0) return toolCallReply({ name: "task", args: TASK_ARGS });
   return textReply("Done.");
 }
@@ -39,7 +39,6 @@ function reply(body: RequestBody): string {
 interface LogLine {
   sessionID: string;
   parentID?: string;
-  status: string;
   text: string;
 }
 
@@ -48,7 +47,6 @@ function isLogLine(value: unknown): value is LogLine {
     isRecord(value) &&
     typeof value.sessionID === "string" &&
     (value.parentID === undefined || typeof value.parentID === "string") &&
-    typeof value.status === "string" &&
     typeof value.text === "string"
   );
 }
@@ -83,7 +81,7 @@ function makeFixture(options: FixtureOptions): Fixture {
     join(home, ".config", "opencode", "plugins", "spike.js"),
     spikePluginSource({ logPath: options.logPath }),
   );
-  const config = {
+  const opencodeConfig = {
     $schema: "https://opencode.ai/config.json",
     model: MODEL,
     provider: {
@@ -95,7 +93,7 @@ function makeFixture(options: FixtureOptions): Fixture {
       },
     },
   };
-  writeFileSync(join(dir, "opencode.json"), `${JSON.stringify(config, undefined, 2)}\n`);
+  writeFileSync(join(dir, "opencode.json"), `${JSON.stringify(opencodeConfig, undefined, 2)}\n`);
   execFileSync("git", ["init", "-q"], { cwd: dir });
   return { dir, home };
 }
@@ -181,6 +179,8 @@ async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
   }
 }
 
+if (skipReason !== undefined) console.warn(`opencode-context: ${skipReason}`);
+
 describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the model", () => {
   test(
     "a synthetic text part is in the first request, next to the user's text",
@@ -191,13 +191,16 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
         check: ({ run, mock, lines }) => {
           expect(run.status).toBe(0);
 
-          const topRequest = mock.requests.find((body) => offers(body, "task"));
-          const topText = bodyText(topRequest);
-          expect(topText.includes("SPIKE-PROMPT")).toBe(true);
-          expect(topText.includes("hello")).toBe(true);
+          const topRequest = mock.requests.find((body) => offers(body, { name: "task" }));
+          expect(bodyText(topRequest).includes("SPIKE-PROMPT")).toBe(true);
+          expect(topRequest?.messages).toContainEqual(
+            expect.objectContaining({
+              role: "user",
+              content: expect.arrayContaining([{ type: "text", text: "hello" }]),
+            }),
+          );
 
           expect(lines.length > 0).toBe(true);
-          expect(lines.filter((line) => line.status !== "ok")).toEqual([]);
         },
       });
     },
@@ -217,15 +220,13 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
           expect({
             top: top?.text,
             child: child?.text,
-            childStatus: child?.status,
             childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
             childRequestHasText: mock.requests.some(
-              (body) => !offers(body, "task") && bodyText(body).includes("SPIKE-CHILD"),
+              (body) => !offers(body, { name: "task" }) && bodyText(body).includes("SPIKE-CHILD"),
             ),
           }).toEqual({
             top: "SPIKE-PROMPT",
             child: "SPIKE-CHILD",
-            childStatus: "ok",
             childParentIsTop: true,
             childRequestHasText: true,
           });

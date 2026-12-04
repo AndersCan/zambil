@@ -29,29 +29,31 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The names of the tools a request offers. */
-function toolNames(body: RequestBody): string[] {
-  const names: string[] = [];
-  const tools: unknown = body.tools;
-  if (!Array.isArray(tools)) return names;
-  for (const tool of tools) {
-    const definition: unknown = isRecord(tool) ? tool.function : undefined;
-    const toolName: unknown = isRecord(definition) ? definition.name : undefined;
-    if (typeof toolName === "string") names.push(toolName);
-  }
-  return names;
+export interface ToolOptions {
+  name: string;
 }
 
 /** Whether a request offers the named tool. */
-export function offers(body: RequestBody, name: string): boolean {
-  return toolNames(body).includes(name);
+export function offers(body: RequestBody, options: ToolOptions): boolean {
+  const tools: unknown = body.tools;
+  if (!Array.isArray(tools)) return false;
+  for (const tool of tools) {
+    const definition: unknown = isRecord(tool) ? tool.function : undefined;
+    const toolName: unknown = isRecord(definition) ? definition.name : undefined;
+    if (toolName === options.name) return true;
+  }
+  return false;
 }
 
 /** How many tool-role messages a request carries. */
 export function toolResultCount(body: RequestBody): number {
   const messages: unknown = body.messages;
   if (!Array.isArray(messages)) return 0;
-  return messages.filter((message) => isRecord(message) && message.role === "tool").length;
+  let count = 0;
+  for (const message of messages) {
+    if (isRecord(message) && message.role === "tool") count += 1;
+  }
+  return count;
 }
 
 /** Server-sent events for one streamed reply, ending with the done marker. */
@@ -80,6 +82,16 @@ export function toolCallReply(options: ToolCallOptions): string {
   return streamOf({ delta: { role: "assistant", tool_calls: [call] }, finish: "tool_calls" });
 }
 
+/** The request body as an object, or undefined when it is not a JSON object. */
+function parseBody(raw: string): RequestBody | undefined {
+  try {
+    const value: unknown = JSON.parse(raw);
+    return isRecord(value) ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Starts a local OpenAI-compatible server that answers each request with `reply`. */
 export function startMockModel(reply: Reply): Promise<MockModel> {
   const requests: RequestBody[] = [];
@@ -89,19 +101,16 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
       chunks.push(chunk);
     });
     request.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
+      const raw = Buffer.concat(chunks);
+      const parsed = parseBody(raw.toString("utf8"));
+      if (parsed === undefined) {
         response.writeHead(400);
         response.end();
         return;
       }
-      const body: RequestBody = isRecord(parsed) ? parsed : {};
-      requests.push(body);
+      requests.push(parsed);
       response.writeHead(200, { "content-type": "text/event-stream" });
-      response.end(reply(body));
+      response.end(reply(parsed));
     });
   });
   return new Promise((resolve) => {
