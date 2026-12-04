@@ -9,30 +9,29 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { runInNewContext } from "node:vm";
+import { load } from "js-yaml";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
-const workflow = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
-
-// The tag job is the last job in the workflow, so its text runs to the end of the file.
-const job = workflow.slice(workflow.indexOf("\n  tag:\n"));
-
-/** The shell script of the tag job's release step, dedented. */
-function releaseScript(text: string): string {
-  const lines = text
-    .slice(text.indexOf("run: |") + "run: |".length)
-    .split("\n")
-    .slice(1);
-  const body: string[] = [];
-  for (const line of lines) {
-    if (line.trim() !== "" && !line.startsWith(" ".repeat(10))) break;
-    body.push(line.slice(10));
-  }
-  return body.join("\n");
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-const script = releaseScript(job);
+function stepsOf(job: unknown): Record<string, unknown>[] {
+  if (!isRecord(job) || !Array.isArray(job.steps)) return [];
+  return job.steps.filter(isRecord);
+}
+
+const workflow: unknown = load(
+  readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8"),
+);
+const tagJob = isRecord(workflow) && isRecord(workflow.jobs) ? workflow.jobs.tag : undefined;
+const steps = stepsOf(tagJob);
+const checkout = steps.find(
+  (step) => typeof step.uses === "string" && step.uses.startsWith("actions/checkout"),
+);
+const releaseStep = steps.find((step) => step.name === "Create the tag and the GitHub release");
+const script = typeof releaseStep?.run === "string" ? releaseStep.run : "";
 if (script === "") throw new Error("The tag job has no release script");
 
 const dirs: string[] = [];
@@ -40,25 +39,6 @@ const dirs: string[] = [];
 afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
-
-type Results = { plan: string; publish: string; planPublish: string };
-
-/** Evaluates an expression of the tag job for these results of the jobs it needs. */
-function evaluate(expression: string, results: Results): string {
-  const code = expression
-    .replaceAll("needs.plan.outputs.publish", "results.planPublish")
-    .replaceAll("needs.plan.result", "results.plan")
-    .replaceAll("needs.publish.result", "results.publish")
-    .replaceAll("always()", "true");
-  return String(runInNewContext(code, { results }));
-}
-
-/** Whether the tag job's `if:` lets it run. Its condition calls `always()`, so GitHub adds no `success()` to it. */
-function tagRuns(results: Results): boolean {
-  const condition = /^    if: (.+)$/m.exec(job)?.[1] ?? "";
-  if (!condition.includes("always()")) throw new Error("The tag job's if: must call always()");
-  return evaluate(condition, results) === "true";
-}
 
 function git(dir: string, ...args: string[]): string {
   const result = spawnSync("git", args, {
@@ -183,21 +163,19 @@ test("the release step fails without creating a second release when gh cannot cr
   }).toEqual({ failed: true, creates: 1 });
 });
 
+test("the tag job checks out the full history, because the release step reads older commits", () => {
+  expect(isRecord(checkout?.with) ? checkout.with["fetch-depth"] : undefined).toBe(0);
+});
+
+// GitHub evaluates these expressions on its side, so the test pins their text: any change to them is a change to the gate.
 test("the tag job runs when publish succeeded or npm already had the version, and not otherwise", () => {
-  const cases: [Results, boolean][] = [
-    [{ plan: "success", publish: "success", planPublish: "true" }, true],
-    [{ plan: "success", publish: "skipped", planPublish: "false" }, true],
-    [{ plan: "success", publish: "failure", planPublish: "true" }, false],
-    [{ plan: "success", publish: "skipped", planPublish: "true" }, false],
-    [{ plan: "failure", publish: "skipped", planPublish: "false" }, false],
-  ];
-  expect(cases.map(([results]) => tagRuns(results))).toEqual(cases.map(([, runs]) => runs));
+  expect(isRecord(tagJob) ? tagJob.if : undefined).toBe(
+    "always() && needs.plan.result == 'success' && (needs.publish.result == 'success' || needs.plan.outputs.publish == 'false')",
+  );
 });
 
 test("the tag job sets PUBLISHED only when publish succeeded", () => {
-  const expression = /PUBLISHED: \$\{\{ (.+?) \}\}/.exec(job)?.[1] ?? "";
-  const values = ["success", "skipped", "failure"].map((publish) =>
-    evaluate(expression, { plan: "success", publish, planPublish: "true" }),
+  expect(isRecord(releaseStep?.env) ? releaseStep.env.PUBLISHED : undefined).toBe(
+    "${{ needs.publish.result == 'success' }}",
   );
-  expect(values).toEqual(["true", "false", "false"]);
 });
