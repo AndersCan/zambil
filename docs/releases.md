@@ -60,12 +60,13 @@ npm does not check these values until a publish. A new trusted publisher expires
 
 ## After the release
 
-Install the release into an empty folder, and run the `zambil` of that install:
+Install the release into an empty folder, and run the `zambil` of that install. Set `version` to the release you made, which is the `version` in `apps/cli/package.json` on `main`:
 
 ```sh
+version=X.Y.Z
 prefix=$(mktemp -d)
-cd "$prefix" && ONNXRUNTIME_NODE_INSTALL=skip npm install -g --prefix "$prefix" zambil@0.1.0
+cd "$prefix" && ONNXRUNTIME_NODE_INSTALL=skip npm install -g --prefix "$prefix" zambil@"$version"
 "$prefix/bin/zambil" --version
 ```
 
-Make sure that the last command prints `zambil 0.1.0`.
+Make sure that the last command prints `zambil` followed by the same `$version`, for example `zambil 0.2.0` for the release `0.2.0`.
