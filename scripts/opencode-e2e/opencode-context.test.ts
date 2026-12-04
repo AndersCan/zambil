@@ -15,8 +15,8 @@ import { join } from "node:path";
 import { spikePluginSource } from "./fixture-plugin.ts";
 import { tmpdir } from "node:os";
 
-const opencodeBin: string = config.opencodeBin;
-const shellPath: string = config.shellPath;
+const opencodeBin = config.opencodeBin;
+const shellPath = config.shellPath;
 
 const versionCheck = spawnSync(opencodeBin, ["--version"], { encoding: "utf8" });
 const skipReason =

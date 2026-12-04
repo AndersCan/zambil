@@ -1,9 +1,6 @@
 /**
- * The spike plugin for T1. It is not zambil's plugin: it only shows what OpenCode accepts.
- * For each user message it looks up the session's parent with client.session.get, appends one
- * line to the log at `logPath`, and adds one synthetic text part: SPIKE-CHILD in a subagent
- * session, SPIKE-PROMPT in a top-level one. A failed lookup throws, so the test fails.
- * It imports only node:fs.
+ * The T1 spike plugin, not zambil's. Per user message it finds the parent session with
+ * client.session.get, falling back to the session.created event, and logs which one worked.
  */
 
 export interface SpikePluginOptions {
@@ -18,12 +15,39 @@ export function spikePluginSource(options: SpikePluginOptions): string {
 const LOG = ${JSON.stringify(options.logPath)};
 
 export async function SpikePlugin({ client }) {
-  return { "chat.message": chatMessage };
+  const parents = new Map();
+  return {
+    event: async ({ event }) => {
+      const info = event && event.properties ? event.properties.info : undefined;
+      if (event && event.type === "session.created" && info && info.parentID !== undefined) {
+        parents.set(info.id, info.parentID);
+      }
+    },
+    "chat.message": chatMessage,
+  };
 
   async function chatMessage(input, output) {
     const sessionID = input.sessionID;
-    const got = await client.session.get({ path: { id: sessionID } });
-    const parentID = got.data.parentID;
+    const got = await client.session.get({ path: { id: sessionID } }).then(
+      (result) =>
+        result && result.error
+          ? { ok: false, error: JSON.stringify(result.error) }
+          : { ok: true, parentID: result && result.data ? result.data.parentID : undefined },
+      (error) => ({ ok: false, error: String(error) }),
+    );
+    let parentID;
+    let lookup;
+    let status = "ok";
+    if (got.ok) {
+      parentID = got.parentID;
+      lookup = "session.get";
+    } else if (parents.has(sessionID)) {
+      parentID = parents.get(sessionID);
+      lookup = "event";
+    } else {
+      lookup = "none";
+      status = "failed: " + got.error;
+    }
     const text = parentID === undefined ? "SPIKE-PROMPT" : "SPIKE-CHILD";
     output.parts.push({
       type: "text",
@@ -33,7 +57,7 @@ export async function SpikePlugin({ client }) {
       sessionID,
       messageID: output.message.id,
     });
-    const line = { sessionID, parentID, text };
+    const line = { sessionID, parentID, lookup, status, text };
     appendFileSync(LOG, JSON.stringify(line) + "\\n");
   }
 }
