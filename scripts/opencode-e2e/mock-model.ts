@@ -1,8 +1,14 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { parseJson } from "./parse-json.ts";
 
-/** One request body the mock model received, parsed as JSON. */
-export type RequestBody = Record<string, unknown>;
+/** One chat request body the mock model received. Only the fields the cases read are typed. */
+export interface RequestBody {
+  /** Absent on OpenCode's title-generator request. */
+  tools?: { function: { name: string } }[];
+  messages: { role: string }[];
+}
 
 /** Decides the streamed reply to one request body. */
 export type Reply = (body: RequestBody) => string;
@@ -25,35 +31,14 @@ export interface ToolCallOptions {
   args: Record<string, unknown>;
 }
 
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-export interface ToolOptions {
-  name: string;
-}
-
-/** Whether a request offers the named tool. */
-export function offers(body: RequestBody, options: ToolOptions): boolean {
-  const tools: unknown = body.tools;
-  if (!Array.isArray(tools)) return false;
-  for (const tool of tools) {
-    const definition: unknown = isRecord(tool) ? tool.function : undefined;
-    const toolName: unknown = isRecord(definition) ? definition.name : undefined;
-    if (toolName === options.name) return true;
-  }
-  return false;
+/** The names of the tools a request offers. */
+export function toolNames(body: RequestBody): string[] {
+  return (body.tools ?? []).map((tool) => tool.function.name);
 }
 
 /** How many tool-role messages a request carries. */
 export function toolResultCount(body: RequestBody): number {
-  const messages: unknown = body.messages;
-  if (!Array.isArray(messages)) return 0;
-  let count = 0;
-  for (const message of messages) {
-    if (isRecord(message) && message.role === "tool") count += 1;
-  }
-  return count;
+  return body.messages.filter((message) => message.role === "tool").length;
 }
 
 /** Server-sent events for one streamed reply, ending with the done marker. */
@@ -92,7 +77,7 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
     });
     request.on("end", () => {
       const raw = Buffer.concat(chunks);
-      const body: RequestBody = JSON.parse(raw.toString("utf8"));
+      const body = parseJson<RequestBody>(raw.toString("utf8"));
       requests.push(body);
       response.writeHead(200, { "content-type": "text/event-stream" });
       response.end(reply(body));
@@ -100,8 +85,7 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
   });
   return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
+      const { port } = server.address() as AddressInfo;
       resolve({
         server,
         url: `http://127.0.0.1:${String(port)}/v1`,

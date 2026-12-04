@@ -1,30 +1,34 @@
 import { describe, expect, test } from "vite-plus/test";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { offers, startMockModel, textReply, toolCallReply, toolResultCount } from "./mock-model.ts";
-import type { MockModel, RequestBody } from "./mock-model.ts";
-import { config } from "./config.ts";
-import { join } from "node:path";
-import { spikePluginSource } from "./fixture-plugin.ts";
 import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { config } from "./config.ts";
+import { spikePluginSource } from "./fixture-plugin.ts";
+import { parseJson } from "./parse-json.ts";
+import {
+  startMockModel,
+  textReply,
+  toolCallReply,
+  toolNames,
+  toolResultCount,
+} from "./mock-model.ts";
+import type { MockModel, RequestBody } from "./mock-model.ts";
 
 const opencodeBin = config.opencodeBin;
-const shellPath = config.shellPath;
-
-const versionCheck = spawnSync(opencodeBin, ["--version"], { encoding: "utf8" });
-const skipReason =
-  versionCheck.status === 0 ? undefined : `no runnable ${opencodeBin}; set OPENCODE_BIN`;
+// spawnSync throws on an empty path, so an unset OPENCODE_BIN is checked before the spawn.
+const runnable = opencodeBin !== "" && spawnSync(opencodeBin, ["--version"]).status === 0;
+if (!runnable) console.warn("opencode-context: set OPENCODE_BIN to an OpenCode 1.19.6 binary");
 
 const MODEL = "mock/acme";
 const TASK_ARGS = { description: "look around", prompt: "look around", subagent_type: "general" };
 
 /**
- * The mock model's replies. A top-level session offers the task tool: it calls task once, then
- * answers. A subagent session does not offer it, so it answers with plain text. Any other request
- * (OpenCode's title generator) gets a plain reply too.
+ * A top-level session offers the task tool: it calls task once, then answers. A subagent session
+ * does not offer it, so it answers with plain text. Any other request gets a plain reply too.
  */
 function reply(body: RequestBody): string {
-  if (!offers(body, { name: "task" })) return textReply("Child done.");
+  if (!toolNames(body).includes("task")) return textReply("Child done.");
   if (toolResultCount(body) === 0) return toolCallReply({ name: "task", args: TASK_ARGS });
   return textReply("Done.");
 }
@@ -36,31 +40,27 @@ interface LogLine {
 }
 
 function readLog(path: string): LogLine[] {
+  const text = readFileSync(path, "utf8");
   const lines: LogLine[] = [];
-  for (const raw of readFileSync(path, "utf8").split("\n")) {
-    if (raw !== "") lines.push(JSON.parse(raw));
-  }
+  for (const line of text.trimEnd().split("\n")) lines.push(parseJson<LogLine>(line));
   return lines;
-}
-
-interface FixtureOptions {
-  baseURL: string;
-  logPath: string;
 }
 
 interface Fixture {
   dir: string;
   home: string;
+  logPath: string;
 }
 
-/** A git repo whose provider points at the mock, with the spike plugin in the temp home. */
-function makeFixture(options: FixtureOptions): Fixture {
+/** A git repo whose provider points at the mock, with the spike plugin in a temp home. */
+function makeFixture(baseURL: string): Fixture {
   const dir = mkdtempSync(join(tmpdir(), "zambil-opencode-spike-"));
   const home = join(dir, "home");
+  const logPath = join(home, "spike.jsonl");
   mkdirSync(join(home, ".config", "opencode", "plugins"), { recursive: true });
   writeFileSync(
     join(home, ".config", "opencode", "plugins", "spike.js"),
-    spikePluginSource({ logPath: options.logPath }),
+    spikePluginSource({ logPath }),
   );
   const opencodeConfig = {
     $schema: "https://opencode.ai/config.json",
@@ -69,24 +69,24 @@ function makeFixture(options: FixtureOptions): Fixture {
       mock: {
         npm: "@ai-sdk/openai-compatible",
         name: "mock",
-        options: { baseURL: options.baseURL, apiKey: "unused" },
+        options: { baseURL, apiKey: "unused" },
         models: { acme: { name: "acme", tool_call: true } },
       },
     },
   };
   writeFileSync(join(dir, "opencode.json"), `${JSON.stringify(opencodeConfig, undefined, 2)}\n`);
   execFileSync("git", ["init", "-q"], { cwd: dir });
-  return { dir, home };
-}
-
-interface RunOptions {
-  fixture: Fixture;
-  prompt: string;
+  return { dir, home, logPath };
 }
 
 interface RunResult {
   status: number | undefined;
   output: string;
+}
+
+interface RunOptions {
+  fixture: Fixture;
+  prompt: string;
 }
 
 /** Runs `opencode run` in the fixture repo with every XDG folder inside the temp home. */
@@ -101,7 +101,7 @@ function runOpencode(options: RunOptions): Promise<RunResult> {
         // An open stdin pipe stalls OpenCode at startup, so it gets none.
         stdio: ["ignore", "pipe", "pipe"],
         env: {
-          PATH: shellPath,
+          PATH: config.shellPath,
           HOME: home,
           XDG_CONFIG_HOME: join(home, ".config"),
           XDG_CACHE_HOME: join(home, ".cache"),
@@ -114,6 +114,7 @@ function runOpencode(options: RunOptions): Promise<RunResult> {
     let output = "";
     child.stdout.on("data", (chunk: Buffer) => (output += chunk));
     child.stderr.on("data", (chunk: Buffer) => (output += chunk));
+    // A hung OpenCode is killed, and its case fails with the output it printed.
     const timer = setTimeout(() => child.kill("SIGKILL"), 240_000);
     child.on("close", (status) => {
       clearTimeout(timer);
@@ -122,60 +123,46 @@ function runOpencode(options: RunOptions): Promise<RunResult> {
   });
 }
 
-/** The body as JSON text, so a string is found wherever OpenCode puts it. */
-function bodyText(body: RequestBody | undefined): string {
-  return JSON.stringify(body ?? {});
-}
-
-interface SpikeSession {
+interface SpikeResult {
   run: RunResult;
   mock: MockModel;
-  lines: LogLine[];
+  logPath: string;
 }
 
 interface SpikeRunOptions {
   prompt: string;
-  check: (session: SpikeSession) => void;
+  check: (result: SpikeResult) => void;
 }
 
 /** Starts the mock and the fixture, runs OpenCode once, and always cleans up what it made. */
 async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
-  const logDir = mkdtempSync(join(tmpdir(), "zambil-spike-log-"));
-  const logPath = join(logDir, "spike.jsonl");
-  let mock: MockModel | undefined;
-  let fixture: Fixture | undefined;
+  const mock = await startMockModel(reply);
+  const fixture = makeFixture(mock.url);
   try {
-    mock = await startMockModel(reply);
-    fixture = makeFixture({ baseURL: mock.url, logPath });
     const run = await runOpencode({ fixture, prompt: options.prompt });
-    options.check({ run, mock, lines: readLog(logPath) });
+    options.check({ run, mock, logPath: fixture.logPath });
   } finally {
-    mock?.close();
-    if (fixture !== undefined) rmSync(fixture.dir, { recursive: true, force: true });
-    rmSync(logDir, { recursive: true, force: true });
+    mock.close();
+    rmSync(fixture.dir, { recursive: true, force: true });
   }
 }
 
-if (skipReason !== undefined) console.warn(`opencode-context: ${skipReason}`);
-
-describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the model", () => {
+describe.skipIf(!runnable)("OpenCode plugin text reaches the model", () => {
   test(
     "a synthetic text part is in the first request, next to the user's text",
     { timeout: 300_000 },
     async () => {
       await withSpikeRun({
         prompt: "hello",
-        check: ({ run, mock, lines }) => {
-          expect(run.status).toBe(0);
-
-          const topRequest = mock.requests.find((body) => offers(body, { name: "task" }));
+        check: ({ run, mock }) => {
+          expect({ ...run }).toMatchObject({ status: 0 });
+          const topRequest = mock.requests.find((body) => toolNames(body).includes("task"));
           expect(topRequest?.messages).toContainEqual(
             expect.objectContaining({
               role: "user",
               content: expect.arrayContaining([{ type: "text", text: "hello" }]),
             }),
           );
-
           expect(topRequest?.messages).toContainEqual(
             expect.objectContaining({
               role: "user",
@@ -193,9 +180,9 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
     async () => {
       await withSpikeRun({
         prompt: "delegate",
-        check: ({ run, mock, lines }) => {
-          expect(run.status).toBe(0);
-
+        check: ({ run, mock, logPath }) => {
+          expect({ ...run }).toMatchObject({ status: 0 });
+          const lines = readLog(logPath);
           const top = lines.find((line) => line.parentID === undefined);
           const child = lines.find((line) => line.parentID !== undefined);
           expect({
@@ -203,7 +190,8 @@ describe.skipIf(skipReason !== undefined)("OpenCode plugin text reaches the mode
             child: child?.text,
             childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
             childRequestHasText: mock.requests.some(
-              (body) => !offers(body, { name: "task" }) && bodyText(body).includes("SPIKE-CHILD"),
+              (body) =>
+                !toolNames(body).includes("task") && JSON.stringify(body).includes("SPIKE-CHILD"),
             ),
           }).toEqual({
             top: "SPIKE-PROMPT",
