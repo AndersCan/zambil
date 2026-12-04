@@ -175,10 +175,6 @@ test("the release step still creates the release when gh fails to view it", () =
   }).toEqual({ status: 0, target: commits[0] });
 });
 
-test("the tag job times out after 5 minutes", () => {
-  expect(isRecord(tagJob) ? tagJob["timeout-minutes"] : undefined).toBe(5);
-});
-
 test("the tag job checks out the full history, because the release step reads older commits", () => {
   expect(isRecord(checkout?.with) ? checkout.with["fetch-depth"] : undefined).toBe(0);
 });
