@@ -51,18 +51,15 @@ function evaluate(expression: string, results: Results): string {
     .replaceAll("needs.plan.outputs.publish", "results.planPublish")
     .replaceAll("needs.plan.result", "results.plan")
     .replaceAll("needs.publish.result", "results.publish")
-    .replaceAll("always()", "true")
-    .replaceAll("success()", '(results.plan === "success" && results.publish === "success")');
+    .replaceAll("always()", "true");
   return String(runInNewContext(code, { results }));
 }
 
-/** Whether the tag job's `if:` lets it run. GitHub adds `success()` to a condition that calls no status function. */
+/** Whether the tag job's `if:` lets it run. Its condition calls `always()`, so GitHub adds no `success()` to it. */
 function tagRuns(results: Results): boolean {
   const condition = /^    if: (.+)$/m.exec(job)?.[1] ?? "";
-  const expression = /\b(always|success)\(\)/.test(condition)
-    ? condition
-    : `success() && (${condition})`;
-  return evaluate(expression, results) === "true";
+  if (!condition.includes("always()")) throw new Error("The tag job's if: must call always()");
+  return evaluate(condition, results) === "true";
 }
 
 afterAll(() => {
