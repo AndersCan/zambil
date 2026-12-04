@@ -116,11 +116,20 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       # A push to main whose version npm already has runs this job too, so the release may exist.
       - name: Create the tag and the GitHub release
         run: |
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          # The tag targets the commit that first set this version, the one npm received, not the push that runs this job.
+          commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
+          test -n "$commit" || { echo "No commit sets zambil $VERSION in apps/cli/package.json" >&2; exit 1; }
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$commit" \
             --title "zambil $VERSION" --notes "See the $VERSION section of apps/cli/CHANGELOG.md."
         env:
           GH_TOKEN: ${{ github.token }}

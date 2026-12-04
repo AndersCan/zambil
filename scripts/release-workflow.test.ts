@@ -32,3 +32,19 @@ test("the tag job creates the release only when it does not exist yet", () => {
   });
   expect(run.indexOf(guard)).toBeLessThan(run.indexOf(create));
 });
+
+test("the tag job targets the commit that first set the version, not the push that runs it", () => {
+  const run = job.slice(job.indexOf("run:"));
+  const target = /--target "(?<target>[^"]+)"/.exec(run)?.groups?.target ?? "";
+  const finder =
+    /^ {10}commit=\$\(git log .*apps\/cli\/package\.json \| tail -1\)$/m.exec(run)?.[0] ?? "";
+  expect({
+    fullHistory: /^ {6}- name: Checkout repository$/m.test(job) && job.includes("fetch-depth: 0"),
+    finder: finder !== "",
+    target,
+  }).toEqual({
+    fullHistory: true,
+    finder: true,
+    target: "$commit",
+  });
+});
