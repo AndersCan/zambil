@@ -1,4 +1,4 @@
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:http";
 
@@ -13,7 +13,6 @@ export interface RequestBody {
 export type Reply = (body: RequestBody) => string;
 
 export interface MockModel {
-  server: Server;
   /** The OpenAI-compatible base URL for the provider config. */
   url: string;
   requests: RequestBody[];
@@ -86,7 +85,6 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
     server.listen(0, "127.0.0.1", () => {
       const { port } = server.address() as AddressInfo;
       resolve({
-        server,
         url: `http://127.0.0.1:${String(port)}/v1`,
         requests,
         close: () => server.close(),

@@ -1,5 +1,5 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
-import { describe, expect, test } from "vite-plus/test";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { MockModel, RequestBody } from "./mock-model.ts";
 import {
@@ -80,7 +80,7 @@ function makeFixture(baseURL: string): Fixture {
 }
 
 interface RunResult {
-  status: number | undefined;
+  status: ChildProcess["exitCode"];
   output: string;
 }
 
@@ -115,7 +115,7 @@ function startOpencode(options: RunOptions): { child: ChildProcess; done: Promis
   child.stderr.on("data", (chunk: Buffer) => (output += chunk));
   const done = new Promise<RunResult>((resolve) => {
     child.on("close", (status) => {
-      resolve({ status: status ?? undefined, output });
+      resolve({ status, output });
     });
   });
   return { child, done };
@@ -132,22 +132,20 @@ interface SpikeRunOptions {
   check: (result: SpikeResult) => void;
 }
 
-/** Starts the mock and the fixture, runs OpenCode once, and always cleans up what it made. */
+/** Starts the mock and the fixture, runs OpenCode once, and cleans up when the test ends, even at its timeout. */
 async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
   const mock = await startMockModel(reply);
-  try {
-    const fixture = makeFixture(mock.url);
-    const { child, done } = startOpencode({ fixture, prompt: options.prompt });
-    try {
-      const run = await done;
-      options.check({ run, mock, logPath: fixture.logPath });
-    } finally {
-      child.kill("SIGKILL");
-      rmSync(fixture.dir, { recursive: true, force: true });
-    }
-  } finally {
+  onTestFinished(() => {
     mock.close();
-  }
+  });
+  const fixture = makeFixture(mock.url);
+  const { child, done } = startOpencode({ fixture, prompt: options.prompt });
+  onTestFinished(() => {
+    child.kill("SIGKILL");
+    rmSync(fixture.dir, { recursive: true, force: true });
+  });
+  const run = await done;
+  options.check({ run, mock, logPath: fixture.logPath });
 }
 
 describe.skipIf(!runnable)(
