@@ -30,6 +30,14 @@ describe("the zambil.json hooks", () => {
     expect(disconnectHooks(connected)).toEqual({ ok: true, value: { other: true, hooks: {} } });
   });
 
+  test("disconnect removes a zambil command run by absolute path", () => {
+    const absolute = "/usr/bin/zambil hook --harness opencode --repo /home/u/proj";
+    expect(disconnectHooks({ other: true, hooks: { prompt: [absolute] } })).toEqual({
+      ok: true,
+      value: { other: true, hooks: {} },
+    });
+  });
+
   test("report gives the connected hooks, and a left when they are malformed", () => {
     expect(reportHooks({ hooks: { prompt: [command] } })).toEqual({
       ok: true,
@@ -41,6 +49,10 @@ describe("the zambil.json hooks", () => {
       error: "its `hooks` value is not an object",
     });
     expect(reportHooks({ hooks: { prompt: command } })).toEqual({
+      ok: false,
+      error: "its `hooks.prompt` value is not a list of commands",
+    });
+    expect(reportHooks({ hooks: { prompt: [1] } })).toEqual({
       ok: false,
       error: "its `hooks.prompt` value is not a list of commands",
     });
