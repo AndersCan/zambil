@@ -12,7 +12,7 @@ You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
    npm install -g zambil
    ```
 
-   With pnpm, run `pnpm add -g zambil`. The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
+   With pnpm, run `pnpm setup` once and open a new terminal, then run `pnpm add -g zambil`. Without `pnpm setup`, pnpm stops with `ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH`. The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
 
    On Linux with an x64 processor, the install script of ONNX Runtime also downloads files for NVIDIA GPUs. zambil does not use them. To leave them out, set `ONNXRUNTIME_NODE_INSTALL`:
 
