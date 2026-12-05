@@ -1,10 +1,7 @@
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { describe, expect, test } from "vite-plus/test";
-import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { config } from "./config.ts";
-import { spikePluginSource } from "./fixture-plugin.ts";
+import type { MockModel, RequestBody } from "./mock-model.ts";
 import {
   startMockModel,
   textReply,
@@ -12,13 +9,13 @@ import {
   toolNames,
   toolResultCount,
 } from "./mock-model.ts";
-import type { MockModel, RequestBody } from "./mock-model.ts";
+import { config } from "./config.ts";
+import { join } from "node:path";
+import { spikePluginSource } from "./fixture-plugin.ts";
+import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
 const runnable = spawnSync(opencodeBin, ["--version"]).status === 0;
-const suiteName = runnable
-  ? "OpenCode plugin text reaches the model"
-  : "skipped: no OpenCode binary (set OPENCODE_BIN to OpenCode 1.19.6, or put opencode on PATH)";
 
 const MODEL = "mock/acme";
 const TASK_ARGS = { description: "look around", prompt: "look around", subagent_type: "general" };
@@ -92,38 +89,36 @@ interface RunOptions {
   prompt: string;
 }
 
-/** Runs `opencode run` in the fixture repo with every XDG folder inside the temp home. */
-function runOpencode(options: RunOptions): Promise<RunResult> {
+/** Starts `opencode run` in the fixture repo with every XDG folder inside the temp home. */
+function startOpencode(options: RunOptions): { child: ChildProcess; done: Promise<RunResult> } {
   const { dir, home } = options.fixture;
-  return new Promise((resolve) => {
-    const child = spawn(
-      opencodeBin,
-      ["run", "--dir", dir, "--auto", "--model", MODEL, options.prompt],
-      {
-        cwd: dir,
-        // An open stdin pipe stalls OpenCode at startup, so it gets none.
-        stdio: ["ignore", "pipe", "pipe"],
-        env: {
-          PATH: config.shellPath,
-          HOME: home,
-          XDG_CONFIG_HOME: join(home, ".config"),
-          XDG_CACHE_HOME: join(home, ".cache"),
-          XDG_DATA_HOME: join(home, ".local", "share"),
-          XDG_STATE_HOME: join(home, ".local", "state"),
-          TMPDIR: dir,
-        },
+  const child = spawn(
+    opencodeBin,
+    ["run", "--dir", dir, "--auto", "--model", MODEL, options.prompt],
+    {
+      cwd: dir,
+      // An open stdin pipe stalls OpenCode at startup, so it gets none.
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        PATH: config.shellPath,
+        HOME: home,
+        XDG_CONFIG_HOME: join(home, ".config"),
+        XDG_CACHE_HOME: join(home, ".cache"),
+        XDG_DATA_HOME: join(home, ".local", "share"),
+        XDG_STATE_HOME: join(home, ".local", "state"),
+        TMPDIR: dir,
       },
-    );
-    let output = "";
-    child.stdout.on("data", (chunk: Buffer) => (output += chunk));
-    child.stderr.on("data", (chunk: Buffer) => (output += chunk));
-    // A hung OpenCode is killed, and its case fails with the output it printed.
-    const timer = setTimeout(() => child.kill("SIGKILL"), 240_000);
+    },
+  );
+  let output = "";
+  child.stdout.on("data", (chunk: Buffer) => (output += chunk));
+  child.stderr.on("data", (chunk: Buffer) => (output += chunk));
+  const done = new Promise<RunResult>((resolve) => {
     child.on("close", (status) => {
-      clearTimeout(timer);
       resolve({ status: status ?? undefined, output });
     });
   });
+  return { child, done };
 }
 
 interface SpikeResult {
@@ -142,10 +137,12 @@ async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
   const mock = await startMockModel(reply);
   try {
     const fixture = makeFixture(mock.url);
+    const { child, done } = startOpencode({ fixture, prompt: options.prompt });
     try {
-      const run = await runOpencode({ fixture, prompt: options.prompt });
+      const run = await done;
       options.check({ run, mock, logPath: fixture.logPath });
     } finally {
+      child.kill("SIGKILL");
       rmSync(fixture.dir, { recursive: true, force: true });
     }
   } finally {
@@ -153,60 +150,69 @@ async function withSpikeRun(options: SpikeRunOptions): Promise<void> {
   }
 }
 
-describe.skipIf(!runnable)(suiteName, () => {
-  test(
-    "a synthetic text part is in the first request, next to the user's text",
-    { timeout: 300_000 },
-    async () => {
-      await withSpikeRun({
-        prompt: "hello",
-        check: ({ run, mock }) => {
-          expect({ ...run }).toMatchObject({ status: 0 });
-          const topRequest = mock.requests.find((body) => toolNames(body).includes("task"));
-          expect(topRequest?.messages).toContainEqual(
-            expect.objectContaining({
-              role: "user",
-              content: expect.arrayContaining([{ type: "text", text: "hello" }]),
-            }),
-          );
-          expect(topRequest?.messages).toContainEqual(
-            expect.objectContaining({
-              role: "user",
-              content: expect.arrayContaining([{ type: "text", text: "SPIKE-PROMPT" }]),
-            }),
-          );
-        },
-      });
-    },
-  );
+describe.skipIf(!runnable)(
+  "OpenCode plugin text reaches the model (needs OPENCODE_BIN at OpenCode 1.19.6, or opencode on PATH)",
+  () => {
+    test(
+      "a synthetic text part is in the first request, next to the user's text",
+      { timeout: 300_000 },
+      async () => {
+        await withSpikeRun({
+          prompt: "hello",
+          check: ({ run, mock }) => {
+            expect({ ...run }).toMatchObject({ status: 0 });
+            const topRequest = mock.requests.find((body) => toolNames(body).includes("task"));
+            expect(topRequest?.messages).toContainEqual(
+              expect.objectContaining({
+                role: "user",
+                content: expect.arrayContaining([{ type: "text", text: "hello" }]),
+              }),
+            );
+            expect(topRequest?.messages).toContainEqual(
+              expect.objectContaining({
+                role: "user",
+                content: expect.arrayContaining([{ type: "text", text: "SPIKE-PROMPT" }]),
+              }),
+            );
+          },
+        });
+      },
+    );
 
-  test(
-    "a subagent's session has its parent, and its own text reaches its request",
-    { timeout: 300_000 },
-    async () => {
-      await withSpikeRun({
-        prompt: "delegate",
-        check: ({ run, mock, logPath }) => {
-          expect({ ...run }).toMatchObject({ status: 0 });
-          const lines = readLog(logPath);
-          const top = lines.find((line) => line.parentID === undefined);
-          const child = lines.find((line) => line.parentID !== undefined);
-          expect({
-            top: top?.text,
-            child: child?.text,
-            childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
-            childRequestHasText: mock.requests.some(
-              (body) =>
-                !toolNames(body).includes("task") && JSON.stringify(body).includes("SPIKE-CHILD"),
-            ),
-          }).toEqual({
-            top: "SPIKE-PROMPT",
-            child: "SPIKE-CHILD",
-            childParentIsTop: true,
-            childRequestHasText: true,
-          });
-        },
-      });
-    },
-  );
-});
+    test(
+      "a subagent's session has its parent, and its own text reaches its request",
+      { timeout: 300_000 },
+      async () => {
+        await withSpikeRun({
+          prompt: "delegate",
+          check: ({ run, mock, logPath }) => {
+            expect({ ...run }).toMatchObject({ status: 0 });
+            const lines = readLog(logPath);
+            const tops = lines.filter((line) => line.parentID === undefined);
+            const children = lines.filter((line) => line.parentID !== undefined);
+            const top = tops[0];
+            const child = children[0];
+            expect({
+              topLines: tops.length,
+              childLines: children.length,
+              top: top?.text,
+              child: child?.text,
+              childParentIsTop: child?.parentID !== undefined && child.parentID === top?.sessionID,
+              childRequestHasText: mock.requests.some(
+                (body) =>
+                  !toolNames(body).includes("task") && JSON.stringify(body).includes("SPIKE-CHILD"),
+              ),
+            }).toEqual({
+              topLines: 1,
+              childLines: 1,
+              top: "SPIKE-PROMPT",
+              child: "SPIKE-CHILD",
+              childParentIsTop: true,
+              childRequestHasText: true,
+            });
+          },
+        });
+      },
+    );
+  },
+);

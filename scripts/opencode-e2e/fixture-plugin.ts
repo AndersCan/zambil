@@ -19,7 +19,7 @@ export async function SpikePlugin({ client }) {
     "chat.message": async (input, output) => {
       const sessionID = input.sessionID;
       const result = await client.session.get({ path: { id: sessionID } });
-      const parentID = result.data.parentID ?? undefined;
+      const parentID = result.data.parentID;
       const text = parentID === undefined ? "SPIKE-PROMPT" : "SPIKE-CHILD";
       output.parts.push({
         type: "text",

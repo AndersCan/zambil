@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
-import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { createServer } from "node:http";
 
 /** One chat request body the mock model received. Only the fields the cases read are typed. */
 export interface RequestBody {
