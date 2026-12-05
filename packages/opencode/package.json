@@ -1,0 +1,13 @@
+{
+  "name": "@zambil/opencode",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./harness": "./src/harness.ts",
+    "./plugin": "./src/plugin.ts"
+  },
+  "dependencies": {
+    "@zambil/core": "workspace:*"
+  }
+}
