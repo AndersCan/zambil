@@ -1,12 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import { createServer } from "node:http";
-
-function isAddressInfo(value: unknown): value is AddressInfo {
-  return (
-    typeof value === "object" && value !== null && "port" in value && typeof value.port === "number"
-  );
-}
 
 /** One chat request body the mock model received. Only the fields the cases read are typed. */
 export interface RequestBody {
@@ -87,14 +80,9 @@ export function startMockModel(reply: Reply): Promise<MockModel> {
       response.end(reply(body));
     });
   });
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      if (!isAddressInfo(address)) {
-        reject(new Error("mock model has no TCP address"));
-        return;
-      }
-      const { port } = address;
+      const { port } = Object.assign({ port: 0 }, server.address());
       resolve({
         url: `http://127.0.0.1:${String(port)}/v1`,
         requests,
