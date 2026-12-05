@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { parseHarnessId, pluginPath, settingsPath } from "./harness.ts";
+import { harnessOf, parseHarnessId, pluginPath, settingsPath } from "./harness.ts";
+import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
+import { opencodeHarness } from "@zambil/opencode/harness";
 
 interface ConfigOptions {
   configHome?: string;
@@ -54,5 +56,14 @@ describe("parseHarnessId", () => {
       opencode: { ok: true, value: "opencode" },
       unknown: { ok: false, error: '--harness takes claude-code or opencode, not "foo".' },
     });
+  });
+});
+
+describe("harnessOf", () => {
+  test("gives the adapter of each harness name", () => {
+    expect({
+      claude: harnessOf("claude-code") === claudeCodeHarness,
+      opencode: harnessOf("opencode") === opencodeHarness,
+    }).toEqual({ claude: true, opencode: true });
   });
 });

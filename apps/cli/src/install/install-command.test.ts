@@ -397,3 +397,17 @@ describe("zambil install with an old hook name", () => {
     });
   });
 });
+
+describe("zambil install --harness with an unknown name", () => {
+  test("exits with exactly 2 and names the harnesses", async () => {
+    const { config, repo } = await testMachine();
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--harness", "foo"],
+    });
+    expect({ code: result.code, first: result.stderr.split("\n")[0] }).toEqual({
+      code: 2,
+      first: '--harness takes claude-code or opencode, not "foo".',
+    });
+  });
+});
