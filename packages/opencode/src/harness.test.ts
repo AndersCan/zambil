@@ -24,4 +24,28 @@ describe("the OpenCode output", () => {
     expect(opencodeHarness.zambilNameOf("prompt")).toBe("prompt");
     expect(opencodeHarness.zambilNameOf("stop")).toBeUndefined();
   });
+
+  test("connect, report and disconnect read and write zambil.json through the harness", () => {
+    const command = "zambil hook --harness opencode";
+    const connected = opencodeHarness.connect(
+      { other: true },
+      { hooks: ["prompt", "session-start"], command },
+    );
+    expect(connected).toEqual({
+      ok: true,
+      value: { other: true, hooks: { prompt: [command], "session-start": [command] } },
+    });
+    expect(opencodeHarness.report({ hooks: { prompt: [command] } })).toEqual({
+      ok: true,
+      value: { prompt: [command] },
+    });
+    expect(opencodeHarness.disconnect({ other: true, hooks: { prompt: [command] } })).toEqual({
+      ok: true,
+      value: { other: true, hooks: {} },
+    });
+    expect(opencodeHarness.report({ hooks: "prompt" })).toEqual({
+      ok: false,
+      error: "its `hooks` value is not an object",
+    });
+  });
 });

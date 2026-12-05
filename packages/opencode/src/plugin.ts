@@ -9,7 +9,7 @@ export interface OpencodePluginOptions {
 
 /**
  * The plugin source that `zambil install --harness opencode` writes. It imports only Node built-ins,
- * and it runs `zambil hook --harness opencode` for each user message, so OpenCode needs no package.
+ * and it runs the hook commands that `zambil.json` connects for each user message, so OpenCode needs no package.
  * It fails open: any error leaves the user's message as it was.
  */
 export function opencodePlugin(options: OpencodePluginOptions): string {
@@ -20,9 +20,15 @@ import { readFileSync } from "node:fs";
 const SETTINGS_PATH = ${JSON.stringify(options.settingsPath)};
 const WIRE_VERSION = 1;
 const TIMEOUT_MS = 10000;
+const MAX_REMEMBERED = 1000;
 const parentIds = new Map();
 const seenSessions = new Set();
+const handledMessages = new Set();
 let partCount = 0;
+
+function evictOldest(collection) {
+  if (collection.size >= MAX_REMEMBERED) collection.delete(collection.keys().next().value);
+}
 
 function readHooks() {
   try {
@@ -41,6 +47,7 @@ function commandOf(hooks, name) {
 async function parentOf(client, sessionID) {
   if (!parentIds.has(sessionID)) {
     const result = await client.session.get({ path: { id: sessionID } });
+    evictOldest(parentIds);
     parentIds.set(sessionID, (result.data && result.data.parentID) ?? null);
   }
   return parentIds.get(sessionID);
@@ -49,19 +56,17 @@ async function parentOf(client, sessionID) {
 function runHook(command, request, cwd) {
   return new Promise((resolve) => {
     const child = spawn("/bin/sh", ["-c", command], { cwd, stdio: ["pipe", "pipe", "ignore"] });
-    let stdout = "";
+    const chunks = [];
     const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
     child.stdin.on("error", () => {});
-    child.stdout.on("data", (chunk) => {
-      stdout += chunk;
-    });
+    child.stdout.on("data", (chunk) => chunks.push(chunk));
     child.on("error", () => {
       clearTimeout(timer);
       resolve(undefined);
     });
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve(code === 0 ? stdout : undefined);
+      resolve(code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined);
     });
     child.stdin.end(JSON.stringify(request));
   });
@@ -98,7 +103,6 @@ async function addNotes(client, directory, input, output) {
   if (hooks === undefined) return;
   const parentID = await parentOf(client, sessionID);
   const isFirst = !seenSessions.has(sessionID);
-  seenSessions.add(sessionID);
   const prompt = output.parts
     .filter((part) => part.type === "text" && !part.synthetic)
     .map((part) => part.text)
@@ -123,17 +127,31 @@ async function addNotes(client, directory, input, output) {
       request: { v: WIRE_VERSION, hook: "prompt", sessionId: sessionID, prompt, cwd: directory },
     });
   }
+  let started = !isFirst;
   for (const step of steps) {
     const command = commandOf(hooks, step.name);
     if (command === undefined) continue;
-    const text = contextOf(await runHook(command, step.request, directory));
+    const stdout = await runHook(command, step.request, directory);
+    if (step.name !== "prompt" && stdout !== undefined) started = true;
+    const text = contextOf(stdout);
     if (text !== "") output.parts.push(notePart(text, input, output));
+  }
+  // A session counts as started only once its start hook has answered, so a failed start is run again.
+  if (started) {
+    evictOldest(seenSessions);
+    seenSessions.add(sessionID);
   }
 }
 
 export const ZambilPlugin = async ({ client, directory }) => ({
   "chat.message": async (input, output) => {
     try {
+      const messageID = output.message && output.message.id;
+      if (messageID !== undefined) {
+        if (handledMessages.has(messageID)) return;
+        evictOldest(handledMessages);
+        handledMessages.add(messageID);
+      }
       await addNotes(client, directory, input, output);
     } catch {
       // The user's message goes on unchanged when zambil cannot answer.
