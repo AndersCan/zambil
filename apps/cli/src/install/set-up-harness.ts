@@ -1,26 +1,27 @@
+import { harnessOf, isWrittenSaveSkill, isZambilPlugin, opencodePlugin, pluginPath, saveSkillPath, settingsPath } from "../harness.ts";
 import { left, right, wrap } from "@zambil/core/either";
+import { readOptionalText, replaceText } from "./text-file.ts";
 import { rm, rmdir } from "node:fs/promises";
-import { saveSkillPath, settingsPath } from "../harness.ts";
 import { changeSettings } from "./settings-file.ts";
 import type { CommandRunOptions } from "../command.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { countSearchTexts } from "../index/count-search-texts.ts";
 import { dirname } from "node:path";
 import type { Either } from "@zambil/core/either";
-import { harness } from "../harness.ts";
+import type { HarnessId } from "../harness.ts";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "./install-hook-command.ts";
 import { isNever } from "@zambil/core/is-never";
-import { isWrittenSaveSkill } from "../harness.ts";
-import { readOptionalText } from "./text-file.ts";
 import type { SaveResult } from "./settings-file.ts";
+
 /** `offline` skips the model download. */
 export type NetworkMode = "online" | "offline";
 
-/** The full path of `zambil` on the `PATH`, the network mode, and what the command got. */
-export interface SetUpClaudeCodeOptions {
+/** The full path of `zambil` on the `PATH`, the network mode, the harness, and what the command got. */
+export interface SetUpHarnessOptions {
   zambilPath: string;
   network: NetworkMode;
+  harness: HarnessId;
   run: CommandRunOptions;
 }
 
@@ -88,8 +89,37 @@ function describeSave(result: SaveResult, options: DescribeSaveOptions): string 
   return result === "changed" ? options.changed : options.unchanged;
 }
 
+/**
+ * Writes the OpenCode plugin that runs the hooks. A file with any other text is the user's, so it stays
+ * and nothing else changes.
+ */
+async function writePlugin(
+  settingsFile: string,
+  options: InstallHandlersOptions,
+): Promise<Either<string, undefined>> {
+  const { config, output } = options.run;
+  const path = pluginPath(config);
+  const text = opencodePlugin({ settingsPath: settingsFile });
+  const current = await readOptionalText(path);
+  if (!current.ok) return left(`zambil changed nothing in ${path}: ${current.error}`);
+  if (current.value !== undefined && !isZambilPlugin(current.value)) {
+    return left(
+      `zambil changed nothing: ${path} is not a plugin that zambil wrote. Move it, then run zambil install --harness opencode again.`,
+    );
+  }
+  if (current.value === text) {
+    output.write(`In ${path}, the zambil plugin is up to date.\n`);
+    return right(undefined);
+  }
+  const written = await replaceText(path, { text });
+  if (!written.ok) return left(`zambil changed nothing in ${path}: ${written.error}`);
+  output.write(`Installed the zambil plugin in ${path}.\n`);
+  return right(undefined);
+}
+
 interface InstallHandlersOptions {
   zambilPath: string;
+  harness: HarnessId;
   run: CommandRunOptions;
 }
 
@@ -98,10 +128,19 @@ async function installHandlers(
   options: InstallHandlersOptions,
 ): Promise<Either<string, undefined>> {
   const { config, output } = options.run;
+  const harness = harnessOf(options.harness);
   const hookNames = hooksToInstall(repo.notes, harness);
   const { zambilPath } = options;
-  const command = await installHookCommand(repo.root, { config, zambilPath });
-  const path = settingsPath(config);
+  const command = await installHookCommand(repo.root, {
+    config,
+    zambilPath,
+    harness: options.harness,
+  });
+  const path = settingsPath(config, options.harness);
+  if (options.harness === "opencode") {
+    const plugin = await writePlugin(path, options);
+    if (!plugin.ok) return plugin;
+  }
   const saved = await changeSettings(path, {
     change: (settings) => harness.connect(settings, { hooks: hookNames, command }),
   });
@@ -113,12 +152,17 @@ async function installHandlers(
     unchanged: `In ${path}, ${hooks} are up to date.`,
   });
   output.write(`${hooksMessage}\n`);
+  if (options.harness === "opencode" && hookNames.includes("session-start")) {
+    output.write(
+      "OpenCode cannot add notes when a session starts, so zambil adds the session-start notes at the first prompt.\n",
+    );
+  }
   output.write(`The hooks read the configuration repo ${repo.root}.\n`);
   return right(undefined);
 }
 
 /** Offline, it skips the model download and says so. */
-function offlineStep(options: SetUpClaudeCodeOptions): void {
+function offlineStep(options: SetUpHarnessOptions): void {
   switch (options.network) {
     case "online":
       return;
@@ -133,7 +177,7 @@ function offlineStep(options: SetUpClaudeCodeOptions): void {
 }
 
 /** Online, it indexes the notes last, so that a slow model download never holds back the hooks. */
-async function indexStep(repo: ConfigurationRepo, options: SetUpClaudeCodeOptions): Promise<void> {
+async function indexStep(repo: ConfigurationRepo, options: SetUpHarnessOptions): Promise<void> {
   switch (options.network) {
     case "online":
       await indexNotes(repo, options.run);
@@ -147,17 +191,17 @@ async function indexStep(repo: ConfigurationRepo, options: SetUpClaudeCodeOption
 
 /**
  * Adds the hooks that the notes name to the harness, and removes the zambil-save skill of an earlier
- * version. Online, it indexes the notes last. It never changes a note. A failed index is reported, not
- * an error.
+ * version of Claude Code. OpenCode also gets the plugin that runs the hooks. Online, it indexes the
+ * notes last. It never changes a note. A failed index is reported, not an error.
  */
-export async function setUpClaudeCode(
+export async function setUpHarness(
   repo: ConfigurationRepo,
-  options: SetUpClaudeCodeOptions,
+  options: SetUpHarnessOptions,
 ): Promise<Either<string, undefined>> {
   offlineStep(options);
   const handlers = await installHandlers(repo, options);
   if (!handlers.ok) return handlers;
-  await removeSaveSkill(options.run);
+  if (options.harness === "claude-code") await removeSaveSkill(options.run);
   await indexStep(repo, options);
   return right(undefined);
 }

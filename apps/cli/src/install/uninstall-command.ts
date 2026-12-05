@@ -1,21 +1,71 @@
+import { changeSettings, readSettings } from "./settings-file.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, settingsPath } from "../harness.ts";
-import { changeSettings } from "./settings-file.ts";
-import { parseCommandArgs } from "../parse-command-args.ts";
-import { removeSaveSkill } from "./set-up-claude-code.ts";
-import { sharedOptions } from "../parse-command-args.ts";
+import { harnessOf, parseHarnessId, pluginPath, settingsPath } from "../harness.ts";
+import { harnessOption, harnessOptionHelp, parseCommandArgs, sharedOptions } from "../parse-command-args.ts";
+import type { HarnessId } from "../harness.ts";
+import { isZambilPlugin } from "../harness.ts";
+import { readOptionalText } from "./text-file.ts";
+import { removeSaveSkill } from "./set-up-harness.ts";
+import { rm } from "node:fs/promises";
+
+/** Removes the OpenCode plugin when zambil wrote it. Any other text is the user's, so it stays. */
+async function removePlugin(options: CommandRunOptions): Promise<void> {
+  const { output } = options;
+  const path = pluginPath(options.config);
+  const text = await readOptionalText(path);
+  if (!text.ok) {
+    output.error(`zambil cannot read ${path}: ${text.error}\n`);
+    return;
+  }
+  if (text.value === undefined) return;
+  if (!isZambilPlugin(text.value)) {
+    output.write(`Kept ${path}, because it is not the text that zambil wrote.\n`);
+    return;
+  }
+  const removed = await rm(path).then(
+    () => true,
+    () => false,
+  );
+  if (removed) output.write(`Removed the zambil plugin from ${path}.\n`);
+  else output.error(`zambil cannot remove ${path}\n`);
+}
+
+/** `zambil.json` is zambil's own file. When no hook is left in it, it goes. */
+async function removeEmptyHooksFile(path: string): Promise<void> {
+  const settings = await readSettings(path);
+  if (!settings.ok) return;
+  const keys = Object.keys(settings.value);
+  const hooks: unknown = settings.value.hooks;
+  const isEmpty = keys.length === 0 || (keys.length === 1 && isEmptyObject(hooks));
+  if (isEmpty) await rm(path, { force: true });
+}
+
+function isEmptyObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && Object.keys(value).length === 0;
+}
+
 async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
-  const parsed = parseCommandArgs({ args: options.args, options: sharedOptions });
+  const parsed = parseCommandArgs({
+    args: options.args,
+    options: { ...sharedOptions, ...harnessOption },
+  });
   if (!parsed.ok) {
     output.error(`${parsed.error}\n${uninstallCommand.usage}\n`);
     return 2;
   }
-  const path = settingsPath(options.config);
+  const harnessId = parseHarnessId(parsed.value.values.harness);
+  if (!harnessId.ok) {
+    output.error(`${harnessId.error}\n${uninstallCommand.usage}\n`);
+    return 2;
+  }
+  const id: HarnessId = harnessId.value;
+  const harness = harnessOf(id);
+  const path = settingsPath(options.config, id);
   const saved = await changeSettings(path, { change: (settings) => harness.disconnect(settings) });
   if (!saved.ok) {
     output.error(`zambil changed nothing in ${path}: ${saved.error}\n`);
-    await removeSaveSkill(options);
+    if (id === "claude-code") await removeSaveSkill(options);
     return 1;
   }
   const message =
@@ -23,7 +73,12 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
       ? `Removed the zambil hooks from ${path}.`
       : `${path} has no zambil hooks.`;
   output.write(`${message}\n`);
-  await removeSaveSkill(options);
+  if (id === "opencode") {
+    await removeEmptyHooksFile(path);
+    await removePlugin(options);
+  } else {
+    await removeSaveSkill(options);
+  }
   const advice =
     saved.value === "changed" ? ` Start a new ${harness.name} session to stop the hooks.` : "";
   output.write(`zambil changed no note.${advice}\n`);
@@ -33,7 +88,7 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
 /** `zambil uninstall`: removes what `zambil install` added to the harness, and nothing else. */
 export const uninstallCommand: Command = {
   summary: `Remove the zambil hooks from ${harness.name}.`,
-  usage: "Usage: zambil uninstall [--repo <path>]",
+  usage: "Usage: zambil uninstall [--repo <path>] [--harness claude-code|opencode]",
   details:
     "It removes every hook that runs `zambil hook` and keeps every other setting and hook. It also removes the zambil-save skill of an earlier version, unless someone edited it. It never changes a note.",
   options: [
@@ -41,6 +96,7 @@ export const uninstallCommand: Command = {
       flag: "--repo <path>",
       text: "Accepted, so that the same --repo works for every command. It does not read the repo.",
     },
+    harnessOptionHelp,
   ],
   run: runUninstall,
 };

@@ -4,11 +4,13 @@ import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /**
  * Everything the CLI reads from the process at startup. Commands read this, never `process.env`.
- * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, and `searchPath` holds the folders of `PATH`.
+ * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, `opencodeConfigFolder` is `OPENCODE_CONFIG_DIR`, and
+ * `searchPath` holds the folders of `PATH`.
  */
 export interface CliConfig {
   environment: UserEnvironment;
   claudeConfigFolder?: string;
+  opencodeConfigFolder?: string;
   searchPath?: string[];
 }
 
@@ -34,5 +36,7 @@ export function readCliConfig(): CliConfig {
   };
   const claudeConfigFolder = nonEmpty(process.env.CLAUDE_CONFIG_DIR);
   if (claudeConfigFolder !== undefined) config.claudeConfigFolder = claudeConfigFolder;
+  const opencodeConfigFolder = nonEmpty(process.env.OPENCODE_CONFIG_DIR);
+  if (opencodeConfigFolder !== undefined) config.opencodeConfigFolder = opencodeConfigFolder;
   return config;
 }

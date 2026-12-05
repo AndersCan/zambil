@@ -18,7 +18,7 @@ import type { ProblemLevel } from "../install/report-problems.ts";
 import { reportProblems } from "../install/report-problems.ts";
 import { right } from "@zambil/core/either";
 import { savedRepoPath } from "../user-config/user-config-file.ts";
-import { setUpClaudeCode } from "../install/set-up-claude-code.ts";
+import { setUpHarness } from "../install/set-up-harness.ts";
 import { sharedOptions } from "../parse-command-args.ts";
 import { starterNoteName } from "./starter-note.ts";
 
@@ -204,7 +204,12 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   }
 
   const network = values.offline === true ? "offline" : "online";
-  const setUp = await setUpClaudeCode(repo.value, { zambilPath, network, run: options });
+  const setUp = await setUpHarness(repo.value, {
+    zambilPath,
+    network,
+    harness: "claude-code",
+    run: options,
+  });
   if (!setUp.ok) {
     output.error(`${setUp.error}\n`);
     return 1;
