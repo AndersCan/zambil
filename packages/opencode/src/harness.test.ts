@@ -19,4 +19,9 @@ describe("the OpenCode output", () => {
       opencodeHarness.writeOutput({ result: { context: "", systemMessage: "Setup" }, input }),
     ).toBe('{"v":1,"context":"","systemMessage":"Setup"}');
   });
+
+  test("names zambil's own hook events and no others", () => {
+    expect(opencodeHarness.zambilNameOf("prompt")).toBe("prompt");
+    expect(opencodeHarness.zambilNameOf("stop")).toBeUndefined();
+  });
 });

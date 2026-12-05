@@ -11,8 +11,7 @@ function parseJson(text: string): Either<string, unknown> {
   try {
     return right(JSON.parse(text));
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
-    return left(`the input is not JSON: ${message}`);
+    return left(`the input is not JSON: ${String(error)}`);
   }
 }
 

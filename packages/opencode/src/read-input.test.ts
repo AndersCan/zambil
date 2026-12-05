@@ -89,4 +89,28 @@ describe("readInput", () => {
       error: "prompt input has no prompt",
     });
   });
+
+  test("leaves out an empty session id, agent id or folder", () => {
+    expect(
+      readInput(JSON.stringify({ v: 1, hook: "prompt", sessionId: "", prompt: "hi" })),
+    ).toEqual({
+      ok: true,
+      value: { input: { kind: "prompt", hook: "prompt", prompt: "hi" } },
+    });
+    expect(
+      readInput(
+        JSON.stringify({
+          v: 1,
+          hook: "prompt",
+          sessionId: "ses_A",
+          agentId: "",
+          cwd: "",
+          prompt: "hi",
+        }),
+      ),
+    ).toEqual({
+      ok: true,
+      value: { input: { kind: "prompt", hook: "prompt", prompt: "hi" }, session },
+    });
+  });
 });
