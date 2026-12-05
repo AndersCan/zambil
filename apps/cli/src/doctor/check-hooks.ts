@@ -72,7 +72,7 @@ function commandProblems(command: string, options: CommandProblemsOptions): stri
 function expectedCommand(options: CheckHooksOptions): Promise<string | undefined> {
   const { repo, zambilPath, config } = options;
   if (repo === undefined || zambilPath === undefined) return Promise.resolve(undefined);
-  return installHookCommand(repo.root, { config, zambilPath });
+  return installHookCommand(repo.root, { config, zambilPath, harness: "claude-code" });
 }
 
 /** Whether the zambil hooks in the harness settings point at paths that exist and match what install writes now. */

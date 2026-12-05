@@ -1,4 +1,12 @@
-import { harnessOf, isWrittenSaveSkill, isZambilPlugin, opencodePlugin, pluginPath, saveSkillPath, settingsPath } from "../harness.ts";
+import {
+  harnessOf,
+  isWrittenSaveSkill,
+  isZambilPlugin,
+  opencodePlugin,
+  pluginPath,
+  saveSkillPath,
+  settingsPath,
+} from "../harness.ts";
 import { left, right, wrap } from "@zambil/core/either";
 import { readOptionalText, replaceText } from "./text-file.ts";
 import { rm, rmdir } from "node:fs/promises";

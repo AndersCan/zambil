@@ -1,7 +1,12 @@
 import { changeSettings, readSettings } from "./settings-file.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { harnessOf, parseHarnessId, pluginPath, settingsPath } from "../harness.ts";
-import { harnessOption, harnessOptionHelp, parseCommandArgs, sharedOptions } from "../parse-command-args.ts";
+import {
+  harnessOption,
+  harnessOptionHelp,
+  parseCommandArgs,
+  sharedOptions,
+} from "../parse-command-args.ts";
 import type { HarnessId } from "../harness.ts";
 import { isZambilPlugin } from "../harness.ts";
 import { readOptionalText } from "./text-file.ts";
@@ -87,7 +92,7 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
 
 /** `zambil uninstall`: removes what `zambil install` added to the harness, and nothing else. */
 export const uninstallCommand: Command = {
-  summary: `Remove the zambil hooks from ${harness.name}.`,
+  summary: "Remove the zambil hooks from the harness.",
   usage: "Usage: zambil uninstall [--repo <path>] [--harness claude-code|opencode]",
   details:
     "It removes every hook that runs `zambil hook` and keeps every other setting and hook. It also removes the zambil-save skill of an earlier version, unless someone edited it. It never changes a note.",

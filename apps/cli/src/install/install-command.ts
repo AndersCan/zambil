@@ -63,7 +63,7 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
 
 /** `zambil install`: adds the hooks that the notes name to the harness settings. */
 export const installCommand: Command = {
-  summary: `Install the hooks that your notes name in ${harness.name}.`,
+  summary: "Install the hooks that your notes name in the harness.",
   usage: "Usage: zambil install [--repo <path>] [--offline] [--harness claude-code|opencode]",
   details: [
     "It adds `zambil hook` at `session-start`, `prompt` and `subagent-start`, and removes it from every other hook. It always adds `prompt`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
