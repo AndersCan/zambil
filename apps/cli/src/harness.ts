@@ -14,6 +14,17 @@ export type HarnessId = "claude-code" | "opencode";
 
 export const harnessIds: readonly HarnessId[] = ["claude-code", "opencode"];
 
+/** The harness that the commands use without `--harness`. */
+export const defaultHarnessId: HarnessId = "claude-code";
+
+export function isClaudeCode(id: HarnessId): boolean {
+  return id === "claude-code";
+}
+
+export function isOpenCode(id: HarnessId): boolean {
+  return id === "opencode";
+}
+
 /** The harness that zambil connects to by default, and the one that the commands without `--harness` use. */
 export const harness: Harness = claudeCodeHarness;
 
@@ -24,7 +35,7 @@ export function harnessOf(id: HarnessId): Harness {
 
 /** Reads `--harness`. Without it, the harness is Claude Code. */
 export function parseHarnessId(value: string | undefined): Either<string, HarnessId> {
-  if (value === undefined) return right("claude-code");
+  if (value === undefined) return right(defaultHarnessId);
   const found = harnessIds.find((id) => id === value);
   if (found === undefined) {
     const names = harnessIds.join(" or ");

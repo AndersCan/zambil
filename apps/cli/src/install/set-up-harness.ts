@@ -1,5 +1,7 @@
 import {
   harnessOf,
+  isClaudeCode,
+  isOpenCode,
   isWrittenSaveSkill,
   isZambilPlugin,
   opencodePlugin,
@@ -145,7 +147,7 @@ async function installHandlers(
     harness: options.harness,
   });
   const path = settingsPath(config, options.harness);
-  if (options.harness === "opencode") {
+  if (isOpenCode(options.harness)) {
     const plugin = await writePlugin(path, options);
     if (!plugin.ok) return plugin;
   }
@@ -160,7 +162,7 @@ async function installHandlers(
     unchanged: `In ${path}, ${hooks} are up to date.`,
   });
   output.write(`${hooksMessage}\n`);
-  if (options.harness === "opencode" && hookNames.includes("session-start")) {
+  if (isOpenCode(options.harness) && hookNames.includes("session-start")) {
     output.write(
       "OpenCode cannot add notes when a session starts, so zambil adds the session-start notes at the first prompt.\n",
     );
@@ -209,7 +211,7 @@ export async function setUpHarness(
   offlineStep(options);
   const handlers = await installHandlers(repo, options);
   if (!handlers.ok) return handlers;
-  if (options.harness === "claude-code") await removeSaveSkill(options.run);
+  if (isClaudeCode(options.harness)) await removeSaveSkill(options.run);
   await indexStep(repo, options);
   return right(undefined);
 }

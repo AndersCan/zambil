@@ -1,6 +1,13 @@
 import { changeSettings, readSettings } from "./settings-file.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harnessOf, parseHarnessId, pluginPath, settingsPath } from "../harness.ts";
+import {
+  harnessOf,
+  isClaudeCode,
+  isOpenCode,
+  parseHarnessId,
+  pluginPath,
+  settingsPath,
+} from "../harness.ts";
 import {
   harnessOption,
   harnessOptionHelp,
@@ -70,7 +77,7 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
   const saved = await changeSettings(path, { change: (settings) => harness.disconnect(settings) });
   if (!saved.ok) {
     output.error(`zambil changed nothing in ${path}: ${saved.error}\n`);
-    if (id === "claude-code") await removeSaveSkill(options);
+    if (isClaudeCode(id)) await removeSaveSkill(options);
     return 1;
   }
   const message =
@@ -78,7 +85,7 @@ async function runUninstall(options: CommandRunOptions): Promise<ExitCode> {
       ? `Removed the zambil hooks from ${path}.`
       : `${path} has no zambil hooks.`;
   output.write(`${message}\n`);
-  if (id === "opencode") {
+  if (isOpenCode(id)) {
     await removeEmptyHooksFile(path);
     await removePlugin(options);
   } else {

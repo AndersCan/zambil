@@ -77,7 +77,8 @@ describe("zambil hook --harness opencode", () => {
       code: result.code,
       v: answer.v,
       hasNote: answer.context.includes('<zambil-note name="a" kind="note" reason="session-start"'),
-    }).toEqual({ code: 0, v: 1, hasNote: true });
+      systemMessage: answer.systemMessage,
+    }).toEqual({ code: 0, v: 1, hasNote: true, systemMessage: undefined });
   });
 
   test("answers a subagent-start for the child session with the notes of subagent-start", async () => {

@@ -1,5 +1,13 @@
+import {
+  defaultHarnessId,
+  harnessOf,
+  isClaudeCode,
+  isOpenCode,
+  parseHarnessId,
+  pluginPath,
+  settingsPath,
+} from "./harness.ts";
 import { describe, expect, test } from "vite-plus/test";
-import { harnessOf, parseHarnessId, pluginPath, settingsPath } from "./harness.ts";
 import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import { opencodeHarness } from "@zambil/opencode/harness";
@@ -65,5 +73,23 @@ describe("harnessOf", () => {
       claude: harnessOf("claude-code") === claudeCodeHarness,
       opencode: harnessOf("opencode") === opencodeHarness,
     }).toEqual({ claude: true, opencode: true });
+  });
+});
+
+describe("harness id predicates", () => {
+  test("isClaudeCode and isOpenCode tell the two harnesses apart", () => {
+    expect({
+      claudeIsClaude: isClaudeCode("claude-code"),
+      claudeIsOpenCode: isOpenCode("claude-code"),
+      openIsClaude: isClaudeCode("opencode"),
+      openIsOpenCode: isOpenCode("opencode"),
+      defaultIsClaude: isClaudeCode(defaultHarnessId),
+    }).toEqual({
+      claudeIsClaude: true,
+      claudeIsOpenCode: false,
+      openIsClaude: false,
+      openIsOpenCode: true,
+      defaultIsClaude: true,
+    });
   });
 });

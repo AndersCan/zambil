@@ -1,4 +1,4 @@
-import { harness, settingsPath } from "../harness.ts";
+import { defaultHarnessId, harness, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -72,7 +72,7 @@ function commandProblems(command: string, options: CommandProblemsOptions): stri
 function expectedCommand(options: CheckHooksOptions): Promise<string | undefined> {
   const { repo, zambilPath, config } = options;
   if (repo === undefined || zambilPath === undefined) return Promise.resolve(undefined);
-  return installHookCommand(repo.root, { config, zambilPath, harness: "claude-code" });
+  return installHookCommand(repo.root, { config, zambilPath, harness: defaultHarnessId });
 }
 
 /** Whether the zambil hooks in the harness settings point at paths that exist and match what install writes now. */

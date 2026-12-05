@@ -1,5 +1,5 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, harnessOf, parseHarnessId } from "../harness.ts";
+import { harness, harnessOf, isClaudeCode, parseHarnessId } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
@@ -170,7 +170,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
         })
       : [];
   // The warning checks Claude Code's settings, so it stays with Claude Code. The OpenCode plugin shows no message.
-  const warns = isStart && harnessId.value === "claude-code";
+  const warns = isStart && isClaudeCode(harnessId.value);
   const systemMessage = warns
     ? await setupWarning(repo.value, { config: options.config, hook: input.hook })
     : undefined;
