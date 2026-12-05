@@ -89,6 +89,64 @@ describe("zambil install --harness opencode", () => {
     });
   });
 
+  test("says the plugin and the hooks are up to date on a second install, and says that session-start notes wait for the first prompt", async () => {
+    const { config, repo, plugin, hooks } = await testMachine();
+    const args = ["--repo", repo, "--offline", "--harness", "opencode"];
+    const first = await run(installCommand, { config, args });
+    const second = await run(installCommand, { config, args });
+    expect({
+      firstHooks: first.stdout.includes(
+        `Installed the zambil hooks (session-start, prompt) in ${hooks}.`,
+      ),
+      firstSessionLine: first.stdout.includes(
+        "OpenCode cannot add notes when a session starts, so zambil adds the session-start notes at the first prompt.",
+      ),
+      secondPlugin: second.stdout.includes(`In ${plugin}, the zambil plugin is up to date.`),
+      secondHooks: second.stdout.includes(
+        `In ${hooks}, the zambil hooks (session-start, prompt) are up to date.`,
+      ),
+      secondSessionLine: second.stdout.includes("OpenCode cannot add notes"),
+    }).toEqual({
+      firstHooks: true,
+      firstSessionLine: true,
+      secondPlugin: true,
+      secondHooks: true,
+      secondSessionLine: true,
+    });
+  });
+
+  test("stops with exit 1 and names zambil.json when that file does not parse", async () => {
+    const { config, repo, hooks } = await testMachine();
+    await writeFile(hooks, "{ not json");
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    expect({
+      code: result.code,
+      startsWith: result.stderr.startsWith(`zambil changed nothing in ${hooks}: `),
+      hooksText: await readFile(hooks, "utf8"),
+    }).toEqual({ code: 1, startsWith: true, hooksText: "{ not json" });
+  });
+
+  test("uninstall keeps a plugin whose text is not zambil's and says so", async () => {
+    const { config, repo, plugin, opencode } = await testMachine();
+    await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    await writeFile(plugin, "export default {};\n");
+    const removed = await run(uninstallCommand, { config, args: ["--harness", "opencode"] });
+    expect({
+      code: removed.code,
+      kept: removed.stdout.includes(
+        `Kept ${plugin}, because it is not the text that zambil wrote.`,
+      ),
+      pluginText: await readFile(plugin, "utf8"),
+      folderLeft: existsSync(opencode),
+    }).toEqual({ code: 0, kept: true, pluginText: "export default {};\n", folderLeft: true });
+  });
+
   test("leaves a plugin that zambil did not write, and writes nothing", async () => {
     const { config, repo, plugin, hooks, opencode } = await testMachine();
     await mkdir(join(opencode, "plugins"));

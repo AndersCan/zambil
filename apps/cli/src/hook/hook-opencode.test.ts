@@ -60,6 +60,46 @@ describe("zambil hook --harness opencode", () => {
     }).toEqual({ code: 0, v: 1, hasNote: true, silentCode: 0, silent: "" });
   });
 
+  test("answers a session-start with the notes that start the session, in the wire version", async () => {
+    const repo = await writeTestRepo({
+      "a.md": "---\ndescription: Shop start.\nhooks: [session-start]\n---\nA.\n",
+    });
+    const stdin = JSON.stringify({
+      v: 1,
+      hook: "session-start",
+      sessionId: "ses_A",
+      source: "startup",
+      cwd: "/home/ada/shop",
+    });
+    const result = await runOpencodeHook({ repo, stdin });
+    const answer = JSON.parse(result.stdout);
+    expect({
+      code: result.code,
+      v: answer.v,
+      hasNote: answer.context.includes('<zambil-note name="a" kind="note" reason="session-start"'),
+    }).toEqual({ code: 0, v: 1, hasNote: true });
+  });
+
+  test("answers a subagent-start for the child session with the notes of subagent-start", async () => {
+    const repo = await writeTestRepo({
+      "a.md": "---\ndescription: Shop agent.\nhooks: [subagent-start]\n---\nA.\n",
+    });
+    const stdin = JSON.stringify({
+      v: 1,
+      hook: "subagent-start",
+      sessionId: "ses_A",
+      agentId: "ses_B",
+      cwd: "/home/ada/shop",
+    });
+    const result = await runOpencodeHook({ repo, stdin });
+    const answer = JSON.parse(result.stdout);
+    expect({
+      code: result.code,
+      v: answer.v,
+      hasNote: answer.context.includes('reason="subagent-start"'),
+    }).toEqual({ code: 0, v: 1, hasNote: true });
+  });
+
   test("reports a wire version that this zambil does not read, and exits with 0", async () => {
     const repo = await writeTestRepo({ "a.md": "---\nhooks: [prompt]\n---\nA.\n" });
     const stdin = JSON.stringify({ v: 2, hook: "prompt", sessionId: "ses_A", prompt: "Hi" });
