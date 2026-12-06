@@ -74,6 +74,9 @@ describe("zambil install --harness opencode", () => {
 
     expect({
       pluginLineShown: installed.stdout.includes(`Installed the zambil plugin in ${plugin}.`),
+      restartLineShown: installed.stdout.includes(
+        "Start a new OpenCode session to load the hooks.",
+      ),
       hookNames: Object.keys(hookSettings.hooks).sort(),
       pluginIsZambils: pluginText.startsWith("// zambil:"),
       removedCode: removed.code,
@@ -81,6 +84,7 @@ describe("zambil install --harness opencode", () => {
       hooksLeft: existsSync(hooks),
     }).toEqual({
       pluginLineShown: true,
+      restartLineShown: true,
       hookNames: ["prompt", "session-start"],
       pluginIsZambils: true,
       removedCode: 0,
