@@ -132,16 +132,19 @@ With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hook
 
 ### Switch from the install script
 
-An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script:
+An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script. If you made commits in the clone yourself, first save them to a bundle file, because removing the clone deletes them. `--all` saves every branch and tag, and the commit that is checked out even when no branch holds it. Uncommitted changes are not saved, so commit or copy them first:
 
 ```sh
-rm ~/.local/bin/zambil
+if [ -d ~/.local/share/zambil ]; then
+  git -C ~/.local/share/zambil bundle create ~/zambil-old-clone-$(date +%Y%m%d-%H%M%S).bundle --all
+fi &&
+rm -f ~/.local/bin/zambil &&
 rm -rf ~/.local/share/zambil
 npm install -g zambil
 zambil install
 ```
 
-Your notes and your settings stay as they are.
+If the clone is there and saving the bundle fails, the `&&` stops the steps, so nothing is removed. If there is no clone, the bundle step is skipped. The name has a time stamp, which makes overwriting an older bundle unlikely. To get the commits back, run `git clone ~/zambil-old-clone-<time>.bundle <folder>`, with the file name you see in your home folder. Your notes and your settings stay as they are.
 
 ## Move the notes folder
 
