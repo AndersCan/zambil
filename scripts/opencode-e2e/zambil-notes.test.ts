@@ -2,6 +2,7 @@ import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_pr
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import {
+  type RequestBody,
   startMockModel,
   textReply,
   toolCallReply,
@@ -11,7 +12,6 @@ import {
 import { config } from "./config.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import type { RequestBody } from "./mock-model.ts";
 import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
@@ -117,11 +117,13 @@ function claudeCodeContext(options: ClaudeCodeContextOptions): string {
     env: fixture.env,
     encoding: "utf8",
   });
+  if (result.status !== 0) {
+    throw new Error(`zambil hook exited ${result.status}: ${result.stderr}`);
+  }
   return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
 }
 
 interface Run {
-  status: ChildProcess["exitCode"];
   fixture: Fixture;
   requests: RequestBody[];
 }
@@ -158,12 +160,21 @@ async function runCase(message: string): Promise<Run> {
       // The group has already exited.
     }
   });
-  child.stdout.resume();
-  child.stderr.resume();
+  let stdout = "";
+  let stderr = "";
+  child.stdout.on("data", (chunk: Buffer) => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderr += chunk;
+  });
   const status = await new Promise<ChildProcess["exitCode"]>((resolve) => {
     child.on("close", resolve);
   });
-  return { status, fixture, requests: mock.requests };
+  if (status !== 0) {
+    throw new Error(`opencode run exited ${status}\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+  }
+  return { fixture, requests: mock.requests };
 }
 
 /** The first request that offers the task tool: the top-level session's first model request. */
@@ -201,7 +212,6 @@ describe.skipIf(!runnable)(
           prompt: PROMPT,
         },
       });
-      expect(run.status).toBe(0);
       expectContext({ request: topRequest(run), text: expected });
     });
 
@@ -215,7 +225,6 @@ describe.skipIf(!runnable)(
           source: "startup",
         },
       });
-      expect(run.status).toBe(0);
       expectContext({ request: topRequest(run), text: expected });
     });
 
@@ -230,14 +239,11 @@ describe.skipIf(!runnable)(
           agent_type: "general",
         },
       });
-      expect(run.status).toBe(0);
       const childRequest = run.requests.find(
         (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
       );
       expectContext({ request: childRequest, text: expected });
-      expect({ childHasCounter: JSON.stringify(childRequest).includes(COUNTER_TEXT) }).toEqual({
-        childHasCounter: false,
-      });
+      expect(JSON.stringify(childRequest).includes(COUNTER_TEXT)).toBe(false);
     });
   },
 );
