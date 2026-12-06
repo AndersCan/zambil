@@ -1,12 +1,14 @@
-import { defaultHarnessId, harness, settingsPath } from "../harness.ts";
+import { type HarnessId, harnessOf, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { existsSync } from "node:fs";
+import type { Harness } from "@zambil/core/harness";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "../install/install-hook-command.ts";
 import { isAbsolute } from "node:path";
 import { parseHookCommand } from "./parse-hook-command.ts";
+import { pluginProblems } from "./check-plugin.ts";
 import { readSettings } from "../install/settings-file.ts";
 import { zambilCommand } from "./zambil-command.ts";
 /** What the hooks must match: the repo and `zambil` on the `PATH`, when they are known. */
@@ -15,15 +17,18 @@ export interface CheckHooksOptions {
   repo: ConfigurationRepo | undefined;
   zambilPath: string | undefined;
   repoFlag: string | undefined;
+  /** The harness whose hooks are checked. Claude Code when omitted. */
+  harnessId?: HarnessId;
 }
 
 interface EventProblemsOptions {
   repo: ConfigurationRepo;
+  harness: Harness;
 }
 
 /** The hooks that install would add or remove now, for example after a note names a new hook. */
 function eventProblems(events: string[], options: EventProblemsOptions): string[] {
-  const { repo } = options;
+  const { repo, harness } = options;
   const expected: string[] = hooksToInstall(repo.notes, harness);
   const problems: string[] = [];
   for (const name of expected) {
@@ -69,34 +74,47 @@ function commandProblems(command: string, options: CommandProblemsOptions): stri
   ];
 }
 
-function expectedCommand(options: CheckHooksOptions): Promise<string | undefined> {
+function expectedCommand(options: CheckHooksOptions, id: HarnessId): Promise<string | undefined> {
   const { repo, zambilPath, config } = options;
   if (repo === undefined || zambilPath === undefined) return Promise.resolve(undefined);
-  return installHookCommand(repo.root, { config, zambilPath, harness: defaultHarnessId });
+  return installHookCommand(repo.root, { config, zambilPath, harness: id });
+}
+
+/** The command that fixes the hooks of a harness: `zambil install`, or `zambil install --harness opencode`. */
+function installFix(options: CheckHooksOptions, id: HarnessId): string {
+  const flag = id === "opencode" ? " --harness opencode" : "";
+  return zambilCommand(`install${flag}`, options);
 }
 
 /** Whether the zambil hooks in the harness settings point at paths that exist and match what install writes now. */
 export async function checkHooks(options: CheckHooksOptions): Promise<CheckResult> {
   const { config, repo } = options;
-  const path = settingsPath(config);
-  const install = zambilCommand("install", options);
+  const id = options.harnessId ?? "claude-code";
+  const adapter = harnessOf(id);
+  const path = settingsPath(config, id);
+  const install = installFix(options, id);
   const settings = await readSettings(path);
-  const hooks = settings.ok ? harness.report(settings.value) : settings;
+  const hooks = settings.ok ? adapter.report(settings.value) : settings;
   if (!hooks.ok) {
     return {
       level: "fail",
-      text: `zambil cannot read the ${harness.name} settings ${path}: ${hooks.error}.`,
+      text: `zambil cannot read the ${adapter.name} settings ${path}: ${hooks.error}.`,
     };
   }
   const events = Object.keys(hooks.value);
   if (events.length === 0) {
-    const text = `${path} has no zambil hook, so no note reaches ${harness.name}.`;
+    const text = `${path} has no zambil hook, so no note reaches ${adapter.name}.`;
     return { level: "fail", text, fixes: [install] };
   }
-  const expected = await expectedCommand(options);
-  const problems = new Set(repo === undefined ? [] : eventProblems(events, { repo }));
+  const expected = await expectedCommand(options, id);
+  const problems = new Set(
+    repo === undefined ? [] : eventProblems(events, { repo, harness: adapter }),
+  );
   for (const command of new Set(Object.values(hooks.value).flat())) {
     for (const problem of commandProblems(command, { repo, expected })) problems.add(problem);
+  }
+  if (id === "opencode") {
+    for (const problem of await pluginProblems(config)) problems.add(problem);
   }
   const eventText = events.join(", ");
   if (problems.size > 0) {

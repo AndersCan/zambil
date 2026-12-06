@@ -1,5 +1,6 @@
 import type { CheckLevel, CheckResult } from "./check-result.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import { harness, harnessOf, pluginPath, settingsPath } from "../harness.ts";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { checkHooks } from "./check-hooks.ts";
 import { checkNode } from "./check-node.ts";
@@ -9,8 +10,9 @@ import { checkSimilar } from "./check-similar.ts";
 import { checkUserConfig } from "./check-user-config.ts";
 import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
+import { existsSync } from "node:fs";
 import { findOnPath } from "../install/find-on-path.ts";
-import { harness } from "../harness.ts";
+import { readSettings } from "../install/settings-file.ts";
 
 /** The Node version that runs zambil, such as `24.3.0`. Tests pass their own. */
 export interface RunChecksOptions {
@@ -36,9 +38,15 @@ export async function runChecks(
     repo === undefined
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
-  const [link, hooks, similar] = await Promise.all([
+  const openCode = openCodeInstalled(config);
+  // With OpenCode and no Claude Code hooks, the Claude Code check would only report that it is not set up.
+  const claudeCode = !openCode || (await claudeCodeHooksInstalled(config));
+  const [link, claudeHooks, openCodeHooks, similar] = await Promise.all([
     checkZambilLink(zambilPath),
-    checkHooks({ config, repo, zambilPath, repoFlag }),
+    claudeCode ? checkHooks({ config, repo, zambilPath, repoFlag }) : undefined,
+    openCode
+      ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "opencode" })
+      : undefined,
     similarCheck,
   ]);
   return [
@@ -47,9 +55,23 @@ export async function runChecks(
     checkUserConfig(config, { repoFlag }),
     folder.result,
     notes,
-    hooks,
+    ...(claudeHooks === undefined ? [] : [claudeHooks]),
+    ...(openCodeHooks === undefined ? [] : [openCodeHooks]),
     similar,
   ];
+}
+
+/** Whether OpenCode has zambil's plugin or hooks file, which `zambil install --harness opencode` writes. */
+function openCodeInstalled(config: CliConfig): boolean {
+  return existsSync(pluginPath(config)) || existsSync(settingsPath(config, "opencode"));
+}
+
+/** Whether Claude Code's settings hold a zambil hook. A file that cannot be read counts as yes, so its check reports why. */
+async function claudeCodeHooksInstalled(config: CliConfig): Promise<boolean> {
+  const settings = await readSettings(settingsPath(config, "claude-code"));
+  if (!settings.ok) return true;
+  const hooks = harnessOf("claude-code").report(settings.value);
+  return !hooks.ok || Object.keys(hooks.value).length > 0;
 }
 
 const labelWidth = 6;

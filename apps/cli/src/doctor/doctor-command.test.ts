@@ -19,6 +19,14 @@ interface Setup {
   settings: string;
 }
 
+interface OpenCodeSetup {
+  config: CliConfig;
+  home: string;
+  repo: string;
+  opencode: string;
+  settings: string;
+}
+
 const silent = { write: () => {}, error: () => {} };
 const input = { readAll: () => Promise.resolve("") };
 const now = new Date(2026, 10, 27);
@@ -39,6 +47,22 @@ async function installedSetup(): Promise<Setup> {
   if (code !== 0) throw new Error(`zambil install exited with ${code}`);
   const settings = join(claude, "settings.json");
   return { config, home, repo, link, settings };
+}
+
+/** A home folder where `zambil install --harness opencode --offline` ran, and no Claude Code settings exist. */
+async function openCodeSetup(): Promise<OpenCodeSetup> {
+  const home = await mkdtemp(join(tmpdir(), "zambil-doctor-opencode-"));
+  const bin = join(home, ".local", "bin");
+  await mkdir(bin, { recursive: true });
+  await symlink(mainPath(), join(bin, "zambil"));
+  const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
+  const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
+  const opencode = join(home, "opencode");
+  const config = { environment, opencodeConfigFolder: opencode, searchPath: [bin] };
+  const args = ["--repo", repo, "--offline", "--harness", "opencode"];
+  const code = await installCommand.run({ args, config, input, output: silent, now });
+  if (code !== 0) throw new Error(`zambil install --harness opencode exited with ${code}`);
+  return { config, home, repo, opencode, settings: join(opencode, "zambil.json") };
 }
 
 async function doctor(config: CliConfig) {
@@ -259,6 +283,97 @@ describe("zambil doctor", () => {
           "      Fix: zambil index",
         ],
       },
+    });
+  });
+
+  test("checks the OpenCode hooks and the plugin, and leaves out the Claude Code check when only OpenCode is set up", async () => {
+    const setup = await openCodeSetup();
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const hooks = results.find((result) => result.text.includes(setup.settings));
+    expect({ count: results.length, levels: results.map((result) => result.level), hooks }).toEqual(
+      {
+        count: 7,
+        levels: Array(7).fill("ok"),
+        hooks: {
+          level: "ok",
+          text: `hooks for session-start, prompt are wired in ${setup.settings}.`,
+        },
+      },
+    );
+  });
+
+  test("reports a missing, edited or foreign OpenCode plugin, each with the OpenCode install command", async () => {
+    const setup = await openCodeSetup();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    const text = await readFile(plugin, "utf8");
+    const mismatch = `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`;
+    const fix = "zambil install --harness opencode";
+    async function hooksResult() {
+      const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+      return results.find((result) => result.text.includes(setup.settings));
+    }
+    await rm(plugin);
+    const missing = await hooksResult();
+    await writeFile(plugin, `${text}\n// edited by hand\n`);
+    const edited = await hooksResult();
+    await writeFile(plugin, "export const ZambilPlugin = async () => ({});\n");
+    const foreign = await hooksResult();
+    await writeFile(plugin, text);
+    const restored = await hooksResult();
+    expect({ missing, edited, foreign, restored }).toEqual({
+      missing: {
+        level: "fail",
+        text: mismatch,
+        details: [`The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`],
+        fixes: [fix],
+      },
+      edited: {
+        level: "fail",
+        text: mismatch,
+        details: [
+          `The OpenCode plugin ${plugin} differs from the one that zambil install writes now.`,
+        ],
+        fixes: [fix],
+      },
+      foreign: {
+        level: "fail",
+        text: mismatch,
+        details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
+        fixes: [fix],
+      },
+      restored: {
+        level: "ok",
+        text: `hooks for session-start, prompt are wired in ${setup.settings}.`,
+      },
+    });
+  });
+
+  test("keeps the Claude Code check beside the OpenCode check when both have zambil hooks", async () => {
+    const setup = await installedSetup();
+    const opencode = join(setup.home, "opencode");
+    const args = ["--repo", setup.repo, "--offline", "--harness", "opencode"];
+    const config = { ...setup.config, opencodeConfigFolder: opencode };
+    await installCommand.run({ args, config, input, output: silent, now });
+    const results = await runChecks(config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    expect({
+      count: results.length,
+      claude: results.find((result) => result.text.includes(setup.settings))?.level,
+      openCode: results.find((result) => result.text.includes(join(opencode, "zambil.json")))
+        ?.level,
+    }).toEqual({ count: 8, claude: "ok", openCode: "ok" });
+  });
+
+  test("keeps the Claude Code check when its settings cannot be read, so it says why", async () => {
+    const setup = await openCodeSetup();
+    const claude = join(setup.home, ".claude", "settings.json");
+    await mkdir(join(setup.home, ".claude"), { recursive: true });
+    await writeFile(claude, "{ not json");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const found = results.find((result) => result.text.includes(claude));
+    const prefix = `zambil cannot read the Claude Code settings ${claude}: it is not valid JSON:`;
+    expect({ level: found?.level, startsWith: found?.text.startsWith(prefix) }).toEqual({
+      level: "fail",
+      startsWith: true,
     });
   });
 
