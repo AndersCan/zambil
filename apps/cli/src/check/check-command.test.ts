@@ -55,9 +55,7 @@ describe("checkCommand", () => {
       code: 1,
       printed: [
         'alerts.md: error: `hooks` names "Stop", but zambil has no such hook. Its hooks are session-start, prompt, subagent-start',
-        'typo.md: error: `hooks` names "SessionStart", the ' +
-          harness.name +
-          ' name. Write "session-start"',
+        `typo.md: error: \`hooks\` names "SessionStart", the ${harness.name} name. Write "session-start"`,
         "2 errors and 0 warnings in 2 notes.",
         "",
       ].join("\n"),

@@ -142,9 +142,7 @@ describe("zambil install and zambil uninstall", () => {
           `Installed the zambil hooks (session-start, prompt, subagent-start) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
-          "Start a new " +
-            harness.name +
-            " session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+          `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
           "",
         ].join("\n"),
         stderr: [
@@ -176,7 +174,7 @@ describe("zambil install and zambil uninstall", () => {
         code: 0,
         stdout: [
           `Removed the zambil hooks from ${settings}.`,
-          "zambil changed no note. Start a new " + harness.name + " session to stop the hooks.",
+          `zambil changed no note. Start a new ${harness.name} session to stop the hooks.`,
           "",
         ].join("\n"),
         stderr: "",
@@ -273,9 +271,7 @@ describe("zambil install and zambil uninstall", () => {
         `Installed the zambil hooks (prompt) in ${settings}.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new " +
-          harness.name +
-          " session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+        `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
         "",
       ],
       none: ["PreToolUse", "UserPromptSubmit"],
@@ -283,9 +279,7 @@ describe("zambil install and zambil uninstall", () => {
         `In ${settings}, the zambil hooks (prompt) are up to date.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new " +
-          harness.name +
-          " session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+        `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
         "",
       ],
       isSame: true,

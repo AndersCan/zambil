@@ -37,6 +37,16 @@ You need Node 24 or later and a harness: Claude Code or OpenCode. The steps work
 
 3. In that session, type `z:zambil-welcome` in a prompt, for example `hello z:zambil-welcome`. The agent gets the starter note, which says how zambil notes work. A session that started before `zambil init` has no zambil hooks. If `z:` does nothing, run `zambil doctor`. See [When something is wrong](#when-something-is-wrong).
 
+## Use OpenCode
+
+`zambil init` connects the notes folder to Claude Code. To connect OpenCode too, run:
+
+```sh
+zambil install --harness opencode
+```
+
+It writes the plugin `plugins/zambil.ts` and the hooks in `zambil.json`, in the OpenCode config folder: `OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`. It never overwrites a plugin that zambil did not write. Start a new OpenCode session, then type `z:zambil-welcome` in a prompt as in step 3. `zambil doctor` checks the OpenCode hooks and the plugin.
+
 ## Write your first note
 
 A note is a Markdown file in the notes folder. The filename without `.md` is the name of the note.

@@ -116,7 +116,7 @@ describe("zambil doctor", () => {
       },
       {
         level: "fail",
-        text: "zambil is not on your PATH. " + harness.name + " and the agent run zambil by name.",
+        text: `zambil is not on your PATH. ${harness.name} and the agent run zambil by name.`,
         details: [npmPathAdvice],
         fixes: [npmInstallCommand],
       },
@@ -394,7 +394,7 @@ describe("zambil doctor", () => {
     expect({ link: withoutBin[1], hooks: changed[5] }).toEqual({
       link: {
         level: "fail",
-        text: "zambil is not on your PATH. " + harness.name + " and the agent run zambil by name.",
+        text: `zambil is not on your PATH. ${harness.name} and the agent run zambil by name.`,
         details: [npmPathAdvice],
         fixes: [npmInstallCommand],
       },
