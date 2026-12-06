@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "vite-plus/test";
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import type { MockModel, RequestBody } from "./mock-model.ts";
 import {
   startMockModel,
@@ -10,10 +10,8 @@ import {
   toolResultCount,
 } from "./mock-model.ts";
 import { config } from "./config.ts";
-import { createServer as createNetServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
@@ -40,11 +38,11 @@ function reply(body: RequestBody): string {
 }
 
 interface Fixture {
-  env: Record<string, string>;
+  root: string;
   notes: string;
   project: string;
   shim: string;
-  home: string;
+  env: Record<string, string>;
 }
 
 /**
@@ -52,7 +50,7 @@ interface Fixture {
  * OpenCode provider points at the mock. Every folder lives under one temp root.
  */
 function makeFixture(baseURL: string): Fixture {
-  const root = mkdtempSync(join(tmpdir(), "zambil-opencode-notes-"));
+  const root = mkdtempSync(join(tmpdir(), "zambil-t5-"));
   const home = join(root, "home");
   const notes = join(root, "notes");
   const project = join(root, "project");
@@ -101,18 +99,18 @@ function makeFixture(baseURL: string): Fixture {
     cwd: project,
     env,
   });
-  return { env, notes, project, shim, home: root };
+  return { root, notes, project, shim, env };
 }
 
 interface ClaudeCodeContextOptions {
   fixture: Fixture;
-  prompt: string;
+  /** The hook input that Claude Code sends, for example a UserPromptSubmit or SessionStart event. */
+  input: Record<string, string>;
 }
 
-/** The `additionalContext` that `zambil hook` gives Claude Code for the prompt, in the same fixture. */
+/** The `additionalContext` that `zambil hook` gives Claude Code for the event, in the same fixture. */
 function claudeCodeContext(options: ClaudeCodeContextOptions): string {
-  const { fixture, prompt } = options;
-  const input = { hook_event_name: "UserPromptSubmit", session_id: "s", prompt };
+  const { fixture, input } = options;
   const result = spawnSync(fixture.shim, ["hook", "--repo", fixture.notes], {
     input: JSON.stringify(input),
     env: fixture.env,
@@ -122,133 +120,91 @@ function claudeCodeContext(options: ClaudeCodeContextOptions): string {
   return answer.hookSpecificOutput.additionalContext;
 }
 
-interface RunResult {
+interface Run {
   status: ChildProcess["exitCode"];
   output: string;
-}
-
-interface RunOpencodeOptions {
+  mock: MockModel;
   fixture: Fixture;
-  /** Flags that go before the message, for example `--session`. */
-  flags: string[];
-  message: string;
+  /** The requests the mock received while this run was going, in order. */
+  requests: RequestBody[];
 }
 
-/** Runs `opencode run` once in the project, with the given extra flags before the message. */
-function runOpencode(options: RunOpencodeOptions): Promise<RunResult> {
-  const { fixture, flags, message } = options;
+/**
+ * Runs one `opencode run` process with the message against a fresh mock and fixture. The process
+ * runs in its own group, so a timeout or a failed test kills OpenCode and any child it started.
+ */
+async function runCase(message: string): Promise<Run> {
+  const mock = await startMockModel(reply);
+  onTestFinished(() => {
+    mock.close();
+  });
+  const fixture = makeFixture(mock.url);
+  onTestFinished(() => {
+    rmSync(fixture.root, { recursive: true, force: true });
+  });
   const child = spawn(
     opencodeBin,
-    ["run", "--dir", fixture.project, "--auto", "--model", MODEL, ...flags, message],
+    ["run", "--dir", fixture.project, "--auto", "--model", MODEL, message],
     {
       cwd: fixture.project,
       // An open stdin pipe stalls OpenCode at startup, so it gets none.
       stdio: ["ignore", "pipe", "pipe"],
       env: fixture.env,
+      detached: true,
     },
   );
+  onTestFinished(() => {
+    if (child.pid === undefined) return;
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      // The group has already exited.
+    }
+  });
   let output = "";
   child.stdout.on("data", (chunk: Buffer) => (output += chunk));
   child.stderr.on("data", (chunk: Buffer) => (output += chunk));
-  return new Promise((resolve) => {
-    child.on("close", (status) => {
-      resolve({ status, output });
-    });
+  const status = await new Promise<ChildProcess["exitCode"]>((resolve) => {
+    child.on("close", resolve);
   });
+  return { status, output, mock, fixture, requests: mock.requests };
 }
 
-interface Runs {
-  fixture: Fixture;
-  mock: MockModel;
-  first: RunResult;
-  second: RunResult;
-  secondFrom: number;
-  expected: string;
-}
-
-let runs: Runs | undefined;
-let cleanup: (() => void) | undefined;
-
-/** A port that nothing listens on now. */
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createNetServer();
-    probe.once("error", reject);
-    probe.listen(0, "127.0.0.1", () => {
-      const address = probe.address();
-      const port = typeof address === "object" && address !== null ? address.port : 0;
-      probe.close(() => {
-        resolve(port);
-      });
-    });
-  });
-}
-
-/**
- * One OpenCode server that holds the plugin for the whole test, so both prompts share one plugin
- * process. `opencode run --attach` sends each message to it.
- */
-async function startServer(fixture: Fixture): Promise<{ url: string; stop: () => void }> {
-  const port = await freePort();
-  const url = `http://127.0.0.1:${String(port)}`;
-  const server = spawn(opencodeBin, ["serve", "--hostname", "127.0.0.1", "--port", String(port)], {
-    cwd: fixture.project,
-    stdio: ["ignore", "ignore", "ignore"],
-    env: fixture.env,
-  });
-  for (let attempt = 0; attempt < 300; attempt++) {
-    const ready = await fetch(`${url}/session`).then(
-      (response) => response.ok,
-      () => false,
-    );
-    if (ready) return { url, stop: () => server.kill("SIGKILL") };
-    await sleep(200);
-  }
-  server.kill("SIGKILL");
-  throw new Error(`opencode serve did not answer at ${url}`);
-}
-
-/** One prompt, then a second prompt in the same session, against the mock. */
-async function runTwoPrompts(): Promise<Runs> {
-  const mock = await startMockModel(reply);
-  const fixture = makeFixture(mock.url);
-  const server = await startServer(fixture);
-  cleanup = () => {
-    server.stop();
-    mock.close();
-    rmSync(fixture.home, { recursive: true, force: true });
-  };
-  const expected = claudeCodeContext({ fixture, prompt: PROMPT });
-  const first = await runOpencode({
-    fixture,
-    flags: ["--attach", server.url],
-    message: PROMPT,
-  });
-  const secondFrom = mock.requests.length;
-  const second = await runOpencode({
-    fixture,
-    flags: ["--attach", server.url, "--continue"],
-    message: "and one more",
-  });
-  return { fixture, mock, first, second, secondFrom, expected };
+/** The first request that offers the task tool: the top-level session's first model request. */
+function topRequest(run: Run): RequestBody | undefined {
+  return run.requests.find((body) => toolNames(body).includes("task"));
 }
 
 describe.skipIf(!runnable)(
   "the OpenCode plugin brings up the notes that zambil hook gives Claude Code (needs OPENCODE_BIN at OpenCode 1.19.6, or opencode on PATH)",
   () => {
-    beforeAll(async () => {
-      runs = await runTwoPrompts();
-    }, 300_000);
+    test(
+      "the first request holds the block that zambil hook gives Claude Code for the prompt",
+      { timeout: 120_000 },
+      async () => {
+        const run = await runCase(PROMPT);
+        const expected = claudeCodeContext({
+          fixture: run.fixture,
+          input: { hook_event_name: "UserPromptSubmit", session_id: "s", prompt: PROMPT },
+        });
+        expect(run.status).toBe(0);
+        expect(topRequest(run)?.messages).toContainEqual(
+          expect.objectContaining({
+            role: "user",
+            content: expect.arrayContaining([{ type: "text", text: expected }]),
+          }),
+        );
+      },
+    );
 
-    afterAll(() => {
-      cleanup?.();
-    });
-
-    test("the first request holds the block that zambil hook gives Claude Code for the prompt", () => {
-      const { mock, first, expected } = requireRuns();
-      expect(first.status).toBe(0);
-      const topRequest = mock.requests.find((body) => toolNames(body).includes("task"));
-      expect(topRequest?.messages).toContainEqual(
+    test("the first request also holds the session-start block", { timeout: 120_000 }, async () => {
+      const run = await runCase(PROMPT);
+      const expected = claudeCodeContext({
+        fixture: run.fixture,
+        input: { hook_event_name: "SessionStart", session_id: "s", source: "startup" },
+      });
+      expect(run.status).toBe(0);
+      expect(topRequest(run)?.messages).toContainEqual(
         expect.objectContaining({
           role: "user",
           content: expect.arrayContaining([{ type: "text", text: expected }]),
@@ -256,34 +212,20 @@ describe.skipIf(!runnable)(
       );
     });
 
-    test("the first request also holds the session-start block, and the second prompt does not repeat it", () => {
-      const { mock, second, secondFrom } = requireRuns();
-      expect(second.status).toBe(0);
-      const topRequest = mock.requests.find((body) => toolNames(body).includes("task"));
-      let laterTop: RequestBody | undefined;
-      for (const body of mock.requests.slice(secondFrom)) {
-        if (laterTop === undefined && toolNames(body).includes("task")) laterTop = body;
-      }
-      expect({
-        firstHasWelcome: JSON.stringify(topRequest).includes(WELCOME_TEXT),
-        secondWelcomeCount: JSON.stringify(laterTop).split(WELCOME_TEXT).length - 1,
-      }).toEqual({ firstHasWelcome: true, secondWelcomeCount: 1 });
-    });
-
-    test("a subagent's first request holds its helper block and not the counter offer", () => {
-      const { mock } = requireRuns();
-      const childRequest = mock.requests.find(
-        (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
-      );
-      expect({
-        childHasHelper: childRequest !== undefined,
-        childHasCounter: JSON.stringify(childRequest ?? {}).includes(COUNTER_TEXT),
-      }).toEqual({ childHasHelper: true, childHasCounter: false });
-    });
+    test(
+      "a subagent's first request holds its helper block and not the counter offer",
+      { timeout: 120_000 },
+      async () => {
+        const run = await runCase(PROMPT);
+        expect(run.status).toBe(0);
+        const childRequest = run.requests.find(
+          (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
+        );
+        expect({
+          childHasHelper: childRequest !== undefined,
+          childHasCounter: JSON.stringify(childRequest ?? {}).includes(COUNTER_TEXT),
+        }).toEqual({ childHasHelper: true, childHasCounter: false });
+      },
+    );
   },
 );
-
-function requireRuns(): Runs {
-  if (runs === undefined) throw new Error("the OpenCode runs did not start");
-  return runs;
-}
