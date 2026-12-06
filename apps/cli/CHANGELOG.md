@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+<sub>2026-12-06</sub>
+
+- _(minor)_
+  zambil's hook engine no longer lives in the Claude Code package. A harness is an adapter with one contract in `@zambil/core`, and the Claude Code adapter is one implementation of it. The user-visible text of `zambil install`, `zambil doctor` and `zambil check` now names hooks by zambil's own names (`session-start`, `prompt`, `subagent-start`), not by Claude Code's event names.
+  Breaking: none for notes. Messages that named `SessionStart`, `UserPromptSubmit` or `SubagentStart` now name `session-start`, `prompt` or `subagent-start`.
+- _(minor)_
+  [user]: `zambil install --harness opencode` sets up zambil for OpenCode: it writes a plugin and the hooks in the OpenCode config folder. `zambil install`, `uninstall` and `hook` take `--harness claude-code` (the default) or `opencode`. Without the flag, nothing changes.
+  Breaking: none
+- _(minor)_ [user]: zambil doctor checks the OpenCode hooks and plugin when OpenCode is installed.
+- _(patch)_
+  [user]: The README's steps for switching from the install script now save the old clone's branches and tags to a bundle file before the clone is removed.
+- _(patch)_ [user]: The CLI text, the doctor and the hook messages name the harness you use, not always Claude Code.
+
 ## 0.2.0
 
 <sub>2026-12-02</sub>
