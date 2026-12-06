@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
@@ -49,7 +50,7 @@ async function installedSetup(): Promise<Setup> {
   return { config, home, repo, link, settings };
 }
 
-/** A home folder where `zambil install --harness opencode --offline` ran, and no Claude Code settings exist. */
+/** A home folder where `zambil install --harness opencode --offline` ran, and no settings of the default harness exist. */
 async function openCodeSetup(): Promise<OpenCodeSetup> {
   const home = await mkdtemp(join(tmpdir(), "zambil-doctor-opencode-"));
   const bin = join(home, ".local", "bin");
@@ -115,7 +116,7 @@ describe("zambil doctor", () => {
       },
       {
         level: "fail",
-        text: "zambil is not on your PATH. Claude Code and the agent run zambil by name.",
+        text: "zambil is not on your PATH. " + harness.name + " and the agent run zambil by name.",
         details: [npmPathAdvice],
         fixes: [npmInstallCommand],
       },
@@ -205,7 +206,7 @@ describe("zambil doctor", () => {
       },
       none: {
         level: "ok",
-        text: `Claude Code hooks for prompt are wired in ${setup.settings}.`,
+        text: `${harness.name} hooks for prompt are wired in ${setup.settings}.`,
       },
       unknown: {
         level: "fail",
@@ -221,7 +222,7 @@ describe("zambil doctor", () => {
       },
       wired: {
         level: "ok",
-        text: `Claude Code hooks for prompt, session-start are wired in ${setup.settings}.`,
+        text: `${harness.name} hooks for prompt, session-start are wired in ${setup.settings}.`,
       },
       unlinked: {
         level: "skip",
@@ -230,7 +231,7 @@ describe("zambil doctor", () => {
     });
     expect(uninstalled).toEqual({
       level: "fail",
-      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
+      text: `${setup.settings} has no zambil hook, so no note reaches ${harness.name}.`,
       fixes: ["zambil install"],
     });
   });
@@ -246,7 +247,7 @@ describe("zambil doctor", () => {
     await rename(`${setup.repo}-moved`, setup.repo);
     expect(hooks).toEqual({
       level: "fail",
-      text: `${setup.settings} has no zambil hook, so no note reaches Claude Code.`,
+      text: `${setup.settings} has no zambil hook, so no note reaches ${harness.name}.`,
       fixes: ["zambil install"],
     });
   });
@@ -286,7 +287,7 @@ describe("zambil doctor", () => {
     });
   });
 
-  test("checks the OpenCode hooks and the plugin, and leaves out the Claude Code check when only OpenCode is set up", async () => {
+  test("checks the OpenCode hooks and the plugin, and leaves out the default harness check when only OpenCode is set up", async () => {
     const setup = await openCodeSetup();
     const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
     const hooks = results.find((result) => result.text.includes(setup.settings));
@@ -348,7 +349,7 @@ describe("zambil doctor", () => {
     });
   });
 
-  test("keeps the Claude Code check beside the OpenCode check when both have zambil hooks", async () => {
+  test("keeps the default harness check beside the OpenCode check when both have zambil hooks", async () => {
     const setup = await installedSetup();
     const opencode = join(setup.home, "opencode");
     const args = ["--repo", setup.repo, "--offline", "--harness", "opencode"];
@@ -363,14 +364,14 @@ describe("zambil doctor", () => {
     }).toEqual({ count: 8, claude: "ok", openCode: "ok" });
   });
 
-  test("keeps the Claude Code check when its settings cannot be read, so it says why", async () => {
+  test("keeps the default harness check when its settings cannot be read, so it says why", async () => {
     const setup = await openCodeSetup();
     const claude = join(setup.home, ".claude", "settings.json");
     await mkdir(join(setup.home, ".claude"), { recursive: true });
     await writeFile(claude, "{ not json");
     const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
     const found = results.find((result) => result.text.includes(claude));
-    const prefix = `zambil cannot read the Claude Code settings ${claude}: it is not valid JSON:`;
+    const prefix = `zambil cannot read the ${harness.name} settings ${claude}: it is not valid JSON:`;
     expect({ level: found?.level, startsWith: found?.text.startsWith(prefix) }).toEqual({
       level: "fail",
       startsWith: true,
@@ -393,7 +394,7 @@ describe("zambil doctor", () => {
     expect({ link: withoutBin[1], hooks: changed[5] }).toEqual({
       link: {
         level: "fail",
-        text: "zambil is not on your PATH. Claude Code and the agent run zambil by name.",
+        text: "zambil is not on your PATH. " + harness.name + " and the agent run zambil by name.",
         details: [npmPathAdvice],
         fixes: [npmInstallCommand],
       },
@@ -465,7 +466,7 @@ describe("zambil doctor", () => {
     });
   });
 
-  test("keeps the Claude Code check, with its reason, when its settings hold malformed hooks", async () => {
+  test("keeps the default harness check, with its reason, when its settings hold malformed hooks", async () => {
     const setup = await openCodeSetup();
     const claude = join(setup.home, ".claude", "settings.json");
     await mkdir(join(setup.home, ".claude"), { recursive: true });

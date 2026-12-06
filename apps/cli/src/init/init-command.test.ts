@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import type { CliConfig } from "../config.ts";
@@ -99,7 +100,9 @@ describe("zambil init", () => {
           "Checked 1 note: no problems.",
           "",
           "Next:",
-          "  1. Start a new Claude Code session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.",
+          "  1. Start a new " +
+            harness.name +
+            " session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.",
           '  2. Ask the agent for a note, for example: "Run zambil save-guide, then write a zambil note that we use pnpm, never npm."',
           `  3. Open ${notes} in Obsidian to read and edit the notes.`,
           "",

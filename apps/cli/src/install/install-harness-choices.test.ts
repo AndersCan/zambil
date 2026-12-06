@@ -38,7 +38,7 @@ async function run(command: Command, config: CliConfig, args: string[]): Promise
 }
 
 describe("harness choices in install and uninstall", () => {
-  test("the Claude Code hook has no --harness flag, and the OpenCode hook has one", async () => {
+  test("the default hook has no --harness flag, and the OpenCode hook has one", async () => {
     const { config, repo, home } = await testMachine();
     await run(installCommand, config, ["--repo", repo, "--offline"]);
     const claudeSettings = await readFile(join(home, ".claude", "settings.json"), "utf8");
@@ -57,7 +57,7 @@ describe("harness choices in install and uninstall", () => {
     }).toEqual({ claudeHasFlag: false, openCodeHasFlag: true });
   });
 
-  test("install for OpenCode keeps the Claude Code save skill, and install for Claude Code removes it", async () => {
+  test("install for OpenCode keeps the zambil-save skill, and install for the default harness removes it", async () => {
     const { config, repo, home } = await testMachine();
     const skill = saveSkillPath({ ...config, claudeConfigFolder: join(home, ".claude") });
     await mkdir(join(skill, ".."), { recursive: true });

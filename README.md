@@ -1,10 +1,10 @@
 # zambil
 
-zambil gives an AI agent the right notes at the right time. You keep the notes in a folder of Markdown files that you own. zambil adds the notes that apply to each Claude Code session. The same folder opens in Obsidian, so you can read and edit the notes there.
+zambil gives an AI agent the right notes at the right time. You keep the notes in a folder of Markdown files that you own. zambil adds the notes that apply to each session of the harness that you use. The same folder opens in Obsidian, so you can read and edit the notes there.
 
 ## Quick start
 
-You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
+You need Node 24 or later and a harness: Claude Code or OpenCode. The steps work on Linux and macOS.
 
 1. Install zambil with npm:
 
@@ -26,13 +26,13 @@ You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
    zambil init
    ```
 
-   On the first run, `zambil init` makes the notes folder `~/zambil-notes` with one starter note. It connects the folder to Claude Code. It also downloads a model of 23 MB that finds similar notes. To keep the notes in another folder, run `zambil init <folder>` in place of `zambil init`. If you use Obsidian, read [Use an Obsidian vault that you have](#use-an-obsidian-vault-that-you-have) first. The output of zambil calls the notes folder the configuration repo. The output ends with a check and the next steps:
+   On the first run, `zambil init` makes the notes folder `~/zambil-notes` with one starter note. It connects the folder to the harness. It also downloads a model of 23 MB that finds similar notes. To keep the notes in another folder, run `zambil init <folder>` in place of `zambil init`. If you use Obsidian, read [Use an Obsidian vault that you have](#use-an-obsidian-vault-that-you-have) first. The output of zambil calls the notes folder the configuration repo. The output ends with a check and the next steps:
 
    ```text
    Checked 1 note: no problems.
 
    Next:
-     1. Start a new Claude Code session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.
+     1. Start a new session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.
    ```
 
 3. In that session, type `z:zambil-welcome` in a prompt, for example `hello z:zambil-welcome`. The agent gets the starter note, which says how zambil notes work. A session that started before `zambil init` has no zambil hooks. If `z:` does nothing, run `zambil doctor`. See [When something is wrong](#when-something-is-wrong).
@@ -41,13 +41,13 @@ You need Node 24 or later and Claude Code. The steps work on Linux and macOS.
 
 A note is a Markdown file in the notes folder. The filename without `.md` is the name of the note.
 
-To let the agent write a note, ask for it in a Claude Code prompt:
+To let the agent write a note, ask for it in a prompt:
 
 ```text
 Write a zambil note that we use pnpm, never npm.
 ```
 
-The agent chooses a name, for example `use-pnpm`, and a description. It saves the note with `zambil save`. Claude Code asks you to allow the `zambil` commands. Allow them. Apart from the starter note, zambil never writes a note on its own. The agent writes a note only on your request. `zambil save` also adds the note to the search for similar notes. If the note names a hook that zambil does not connect yet, the agent tells you to run `zambil install`.
+The agent chooses a name, for example `use-pnpm`, and a description. It saves the note with `zambil save`. The harness asks you to allow the `zambil` commands. Allow them. Apart from the starter note, zambil never writes a note on its own. The agent writes a note only on your request. `zambil save` also adds the note to the search for similar notes. If the note names a hook that zambil does not connect yet, the agent tells you to run `zambil install`.
 
 To write a note yourself, make a file in the notes folder, for example `~/zambil-notes/shell-style.md`:
 
@@ -62,10 +62,10 @@ Quote every path. Use `set -euo pipefail` in scripts.
 A note reaches the agent in three ways:
 
 - You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.
-- The note names a hook in its `hooks` property. A hook is a moment in a session where Claude Code runs a command. With `hooks: [session-start]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `subagent-start` too.
-- The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. Claude Code asks you to allow it.
+- The note names a hook in its `hooks` property. A hook is a moment in a session where the harness runs a command. With `hooks: [session-start]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `subagent-start` too.
+- The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. The harness asks you to allow it.
 
-After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `prompt` (Claude Code's `UserPromptSubmit`) is always connected, and zambil connects the other two hooks only when a note names them. Then start a new Claude Code session.
+After you add or change notes in your editor, run `zambil index`. It keeps the search for similar notes fast. If a note names a hook that no note named before, run `zambil install` too. `prompt` (the `UserPromptSubmit` hook) is always connected, and zambil connects the other two hooks only when a note names them. Then start a new session.
 
 `zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil load <name>` prints the content of a note. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
@@ -103,13 +103,13 @@ fail  The zambil hooks in /home/ada/.claude/settings.json do not match what zamb
 
 Fix the problems from the top down, because a later problem can come from an earlier one. Then run `zambil doctor` again. When the setup is good, it says `Nothing to fix.`
 
-Claude Code also shows a warning at the start of a session when the setup is broken. An example is a notes folder that you moved:
+With Claude Code, a warning also shows at the start of a session when the setup is broken. An example is a notes folder that you moved:
 
 ```text
 SessionStart:startup says: zambil: The configuration repo /home/ada/zambil-notes does not exist. No note reaches this session. Run zambil doctor to see the fix.
 ```
 
-If zambil is gone, for example after you changed the version of Node with a version manager such as nvm or fnm, your shell says that it cannot find `zambil`. Claude Code then shows this warning at each hook:
+If zambil is gone, for example after you changed the version of Node with a version manager such as nvm or fnm, your shell says that it cannot find `zambil`. With Claude Code, this warning shows at each hook:
 
 ```text
 SessionStart:startup says: zambil cannot start, so no note reaches this session. To install zambil again, run: npm install -g zambil
@@ -150,17 +150,17 @@ If the clone is there and saving the bundle fails, the `&&` stops the steps, so 
 
 1. Move the folder, for example `mv ~/zambil-notes ~/notes`.
 2. Run `zambil init ~/notes`. It saves the new path, and points the hooks at it. It writes no starter note, because the folder has files.
-3. Start a new Claude Code session.
+3. Start a new session.
 
 ## Uninstall
 
-To disconnect zambil from Claude Code, run:
+To disconnect zambil from the harness, run:
 
 ```sh
 zambil uninstall
 ```
 
-It removes the zambil hooks from `~/.claude/settings.json`, and the unedited `zambil-save` skill of an earlier version from `~/.claude/skills/zambil-save`. The rest of the file, your own hooks too, stays as it is. If `zambil init` made `settings.json`, the file stays with `{}` in it. Start a new Claude Code session to stop the hooks.
+It removes the zambil hooks from the harness settings, `~/.claude/settings.json` for Claude Code, and the unedited `zambil-save` skill of an earlier version from `~/.claude/skills/zambil-save`. The rest of the file, your own hooks too, stays as it is. If `zambil init` made `settings.json`, the file stays with `{}` in it. Start a new session to stop the hooks.
 
 `zambil uninstall` never changes your notes. It also leaves these files in place:
 
@@ -190,6 +190,6 @@ Other programs can share the files of ONNX Runtime, so these commands keep them.
 
 ## Work on zambil
 
-The repo is a pnpm workspace with four packages. `packages/core` reads the notes folder, `packages/embed` finds notes with a similar description, `packages/claude-code` connects zambil to Claude Code, and `apps/cli` is the `zambil` command.
+The repo is a pnpm workspace with five packages. `packages/core` reads the notes folder, `packages/embed` finds notes with a similar description, `packages/claude-code` connects zambil to Claude Code, `packages/opencode` connects it to OpenCode, and `apps/cli` is the `zambil` command.
 
 Run `pnpm install` and then `pnpm test` in the root of the repo. Run `pnpm run ready` before you push. [`AGENTS.md`](AGENTS.md) tells you how to set up, test and change the repo.

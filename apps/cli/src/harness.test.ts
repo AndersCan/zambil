@@ -54,7 +54,7 @@ describe("the OpenCode folder", () => {
 });
 
 describe("parseHarnessId", () => {
-  test("reads the harness names and defaults to Claude Code", () => {
+  test("reads the harness names and uses the default one without --harness", () => {
     expect({
       none: parseHarnessId(undefined),
       opencode: parseHarnessId("opencode"),

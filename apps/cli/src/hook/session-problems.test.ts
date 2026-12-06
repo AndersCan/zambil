@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { findSessionProblems } from "./session-problems.ts";
@@ -10,7 +11,7 @@ const notes = {
   "welcome.md": "---\ndescription: Welcome.\nhooks: session-start\n---\nHello.\n",
 };
 
-/** A config whose Claude Code folder holds the settings that the test writes. */
+/** A config whose default harness folder holds the settings that the test writes. */
 async function setup(settings: unknown) {
   const home = await mkdtemp(join(tmpdir(), "zambil-session-problems-"));
   const claudeConfigFolder = join(home, ".claude");
@@ -57,7 +58,7 @@ describe("findSessionProblems", () => {
     const { config, repo } = await setup({ hooks: 1 });
     const problems = await findSessionProblems(repo, { config, hook: "prompt" });
     expect(problems.filter((problem) => problem.includes("cannot be read"))).toEqual([
-      `The Claude Code settings ${config.claudeConfigFolder}/settings.json cannot be read.`,
+      `The ${harness.name} settings ${config.claudeConfigFolder}/settings.json cannot be read.`,
     ]);
   });
 });

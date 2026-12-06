@@ -104,7 +104,7 @@ function makeFixture(baseURL: string): Fixture {
   return { root, notes, project, shim, env };
 }
 
-/** The `additionalContext` that `zambil hook` gives Claude Code for the event, in the same fixture. */
+/** The `additionalContext` that `zambil hook` gives for the event, in the same fixture. */
 interface ClaudeCodeContextOptions {
   fixture: Fixture;
   input: Record<string, string>;
@@ -191,10 +191,10 @@ function contextMessage(text: string): unknown {
 }
 
 describe.skipIf(!runnable)(
-  "the OpenCode plugin brings up the notes that zambil hook gives Claude Code (needs OPENCODE_BIN at OpenCode 1.19.6, or opencode on PATH)",
+  "the OpenCode plugin brings up the notes that zambil hook gives for the same prompt (needs OPENCODE_BIN at OpenCode 1.19.6, or opencode on PATH)",
   { timeout: CASE_TIMEOUT },
   () => {
-    test("the first request holds the block that zambil hook gives Claude Code for the prompt", async () => {
+    test("the first request holds the block that zambil hook gives for the prompt", async () => {
       const run = await runCase(PROMPT);
       const expected = claudeCodeContext({
         fixture: run.fixture,
@@ -220,7 +220,7 @@ describe.skipIf(!runnable)(
       expect(topRequest(run)?.messages).toContainEqual(contextMessage(expected));
     });
 
-    test("a subagent's first request holds the block that zambil hook gives Claude Code for SubagentStart, and not the counter offer", async () => {
+    test("a subagent's first request holds the block that zambil hook gives for SubagentStart, and not the counter offer", async () => {
       const run = await runCase(PROMPT);
       const expected = claudeCodeContext({
         fixture: run.fixture,

@@ -1,3 +1,4 @@
+import { harness } from "./harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import type { CliConfig } from "./config.ts";
 import { commands } from "./commands.ts";
@@ -180,7 +181,9 @@ describe("runCli", () => {
       `The repo ${root} has no notes yet. A note is a Markdown file in that folder.`,
       "To create the first one, write the file in your editor, or run:",
       `  printf '%s\\n' '---' 'description: How I like my code reviewed.' '---' 'Point out bugs first.' | zambil save code-review --no-expires --repo ${root}`,
-      "To add it with z:code-review in a Claude Code prompt, run zambil install once, then type z:code-review in that prompt.",
+      "To add it with z:code-review in a " +
+        harness.name +
+        " prompt, run zambil install once, then type z:code-review in that prompt.",
       "",
     ].join("\n");
     expect(results).toEqual([
@@ -205,14 +208,18 @@ describe("runCli", () => {
       same: true,
       code: 0,
       top: [
-        "zambil adds the notes of your configuration repo, a folder of Markdown notes, to your Claude Code sessions.",
+        "zambil adds the notes of your configuration repo, a folder of Markdown notes, to your " +
+          harness.name +
+          " sessions.",
         "",
         "Usage: zambil <command> [options]",
         "",
         "Get started:",
-        "  1. Run `zambil init` to create your configuration repo and connect it to Claude Code.",
+        "  1. Run `zambil init` to create your configuration repo and connect it to " +
+          harness.name +
+          ".",
         "  2. Run `zambil list` to see your notes.",
-        "  3. Type z:<name> in a Claude Code prompt to add the note <name> to it.",
+        "  3. Type z:<name> in a " + harness.name + " prompt to add the note <name> to it.",
       ],
       user: Object.keys(commands).filter((name) => name !== "hook" && name !== "save-guide"),
       agent: ["hook", "save-guide"],
@@ -267,7 +274,9 @@ describe("runCli", () => {
     const errors = [inText, afterDashes].map((result) => result.stderr.split("\n")[0]);
     expect({ firstLines, errors }).toEqual({
       firstLines: [
-        "zambil adds the notes of your configuration repo, a folder of Markdown notes, to your Claude Code sessions.",
+        "zambil adds the notes of your configuration repo, a folder of Markdown notes, to your " +
+          harness.name +
+          " sessions.",
         "",
         "",
       ],

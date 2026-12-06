@@ -36,18 +36,18 @@ Node does not run TypeScript inside `node_modules`, so the npm package `zambil` 
 
 The commands are:
 
-- `zambil hook` is the command that a Claude Code hook runs. It reads the hook JSON on standard input and prints the notes that apply. At `UserPromptSubmit`, it also offers the notes that are similar to the prompt, after `zambil index` or `zambil install` downloaded the model. It always exits with 0. At `SessionStart`, it warns the user in one line when the setup is broken, and points to `zambil doctor`. Run `zambil install` to set up the hooks. `packages/claude-code/README.md` describes them.
+- `zambil hook` is the command that a harness hook runs. It reads the hook JSON on standard input and prints the notes that apply. At `UserPromptSubmit`, it also offers the notes that are similar to the prompt, after `zambil index` or `zambil install` downloaded the model. It always exits with 0. At `SessionStart`, it warns the user in one line when the setup is broken, and points to `zambil doctor`. Run `zambil install` to set up the hooks. `packages/claude-code/README.md` describes them.
 - `zambil list [<text>] [--tag <tag>]` prints one line per note: the name, the kind, the path and the description. With a text, it prints only the notes that have each word of the text in the name, an alias or the description. With `--tag`, it prints only the notes with that tag or a tag nested under it, in any case: `--tag jira` finds `jira/web`, but not `jira-web`. A repeated `--tag` requires each tag. It prints at most 100 notes and says how many it left out. `--all` prints every note.
 - `zambil check` prints each problem with its path. It also warns about a hook name that zambil never answers. An error sets the exit code to 1.
-- `zambil doctor` checks the whole setup and changes nothing. It checks Node, `zambil` on the `PATH`, the user configuration file, the notes folder, the problems that `zambil check` finds, the Claude Code hooks, the `zambil-save` skill, and the model and the index for similar notes. It compares the hooks and the skill with what `zambil install` writes now. For each problem, it prints the command that fixes it.
+- `zambil doctor` checks the whole setup and changes nothing. It checks Node, `zambil` on the `PATH`, the user configuration file, the notes folder, the problems that `zambil check` finds, the hooks of each installed harness, the `zambil-save` skill, and the model and the index for similar notes. It compares the hooks and the skill with what `zambil install` writes now. For each problem, it prints the command that fixes it.
 - `zambil save <name>` creates or rewrites a note from standard input, or records with `--verified` that its claims still hold. It is the one way to write a note. If the model is in the cache, it refuses a new note when a current note scores 0.8 or more against its description, and prints the `--rewrite` command for that note. `--allow-similar` saves the note anyway. It also adds the new description to the index. If the note names a hook that has no zambil hook yet, it prints the `zambil install` command. See "Write a note" in `docs/notes.md`.
 - `zambil save-guide` prints what an agent must know before it writes a note.
 - `zambil load <name>` prints the content of a note, with its embeds, links and expiry warnings. For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. `docs/notes.md` describes the text in [Rendering](../../docs/notes.md#rendering).
 - `zambil init [folder]` sets up zambil in one run. It uses the folder, or the repo that zambil already knows, or `~/zambil-notes`. In a new folder, or a folder with only hidden entries such as `.obsidian`, it writes the starter note `zambil-welcome.md`, which names `session-start`. A folder with files stays as it is. If the folder is in an Obsidian vault, the next steps tell you to open that vault. Then it saves the folder in the user configuration file, does what `zambil install` does, and checks the notes. It never asks a question, and a second run changes nothing.
-- `zambil install` adds a zambil hook to Claude Code at `UserPromptSubmit` and at each of `SessionStart` and `SubagentStart` that a note names, removes it from the others, and keeps the rest of `settings.json`. It adds no skill, and removes the unedited `zambil-save` skill of an earlier version. It also indexes the notes. `--offline` skips the indexing. With `--repo`, it also saves the repo in the user configuration file. It prints the problems that `zambil check` finds. It never changes a note, and a second run changes nothing. `packages/claude-code/README.md` describes what it writes.
+- `zambil install` adds a zambil hook to the harness at `UserPromptSubmit` and at each of `SessionStart` and `SubagentStart` that a note names, removes it from the others, and keeps the rest of `settings.json`. It adds no skill, and removes the unedited `zambil-save` skill of an earlier version. It also indexes the notes. `--offline` skips the indexing. With `--repo`, it also saves the repo in the user configuration file. It prints the problems that `zambil check` finds. It never changes a note, and a second run changes nothing. `packages/claude-code/README.md` describes what it writes.
 - `zambil index` embeds the description, triggers, name and aliases of each note ahead of time, so that search is fast. The first run downloads the model, about 23 MB, to `$XDG_CACHE_HOME/zambil`, or `~/.cache/zambil`. It never changes a note.
 - `zambil search <text>` prints at most 3 notes whose description, a trigger, or its name or an alias is similar to the text, best first, with a score. It leaves out expired notes. `packages/embed/README.md` says how the model and the score threshold were chosen.
-- `zambil uninstall` removes the zambil hooks from Claude Code, and the unedited `zambil-save` skill of an earlier version, and nothing else.
+- `zambil uninstall` removes the zambil hooks from the harness, and the unedited `zambil-save` skill of an earlier version, and nothing else.
 - `zambil help` prints the commands. `zambil help <command>` or `zambil <command> --help` prints the usage and the options of one command. `zambil --version` prints the version.
 
 Each command takes `--repo <path>`. Without it, zambil reads `ZAMBIL_REPO`, then `$XDG_CONFIG_HOME/zambil/config.json`. If `XDG_CONFIG_HOME` is not set, the file is `~/.config/zambil/config.json`.
@@ -55,7 +55,7 @@ Each command takes `--repo <path>`. Without it, zambil reads `ZAMBIL_REPO`, then
 The exit codes are:
 
 - 0: the command worked.
-- 1: the command ran and found a problem. `zambil check` found an error, `zambil doctor` found something to fix, or `zambil save` refused to save the note. `zambil load` cannot resolve the name, the heading or the block. `zambil index` or `zambil search` cannot get the model. `zambil install`, `zambil init` or `zambil uninstall` cannot read or write `settings.json` of Claude Code or the user configuration file. `zambil install` or `zambil init` found an error in the notes. The hooks are installed in that case.
+- 1: the command ran and found a problem. `zambil check` found an error, `zambil doctor` found something to fix, or `zambil save` refused to save the note. `zambil load` cannot resolve the name, the heading or the block. `zambil index` or `zambil search` cannot get the model. `zambil install`, `zambil init` or `zambil uninstall` cannot read or write the settings file of the harness or the user configuration file. `zambil install` or `zambil init` found an error in the notes. The hooks are installed in that case.
 - 2: the usage is wrong, zambil cannot find the repo, or `zambil install` or `zambil init` cannot find `zambil` on the `PATH`.
 
 `zambil hook` is the exception: it exits with 0 in each of these cases.
@@ -76,7 +76,7 @@ Each command lives in its own folder and file, for example `src/load/load-comman
 
 Commands read the environment only through `CliConfig`. `src/config.ts` reads `process.env` once at startup. A command that needs standard input calls `options.input.readAll()`.
 
-A command that runs as an agent hook must exit with 0, also when it cannot find the repo. It reports the problem on standard error. Claude Code reads exit code 2 from a hook as a blocking error: it stops the prompt or the tool call.
+A command that runs as an agent hook must exit with 0, also when it cannot find the repo. It reports the problem on standard error. Some harnesses read exit code 2 from a hook as a blocking error: it stops the prompt or the tool call.
 
 Do not change the notes in `packages/core/fixtures/sample-repo` for a new command, because the tests of `list` and `check` read every note in it. Write the repo for your test with `writeTestRepo` from `@zambil/core/write-test-repo`.
 
@@ -84,7 +84,7 @@ Do not change the notes in `packages/core/fixtures/sample-repo` for a new comman
 
 ## Hook engine
 
-`src/hook-engine` holds the code that answers a hook. It does not know the Claude Code wording or the hook input; `packages/claude-code` provides those.
+`src/hook-engine` holds the code that answers a hook. It does not know the wording of any harness or the hook input; `packages/claude-code` provides those.
 
 - `answer-hook.ts`: `answerHook` turns a loaded repo and a parsed hook request into the answer. `promptBlocks` lists the blocks of the `UserPromptSubmit` text.
 - `similar/`: `findSimilarNotes` searches with the embedder and never downloads, and `similarOffers` offers the matches.
