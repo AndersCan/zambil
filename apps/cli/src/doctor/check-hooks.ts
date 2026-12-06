@@ -17,8 +17,8 @@ export interface CheckHooksOptions {
   repo: ConfigurationRepo | undefined;
   zambilPath: string | undefined;
   repoFlag: string | undefined;
-  /** The harness whose hooks are checked. Claude Code when omitted. */
-  harnessId?: HarnessId;
+  /** The harness whose hooks are checked. */
+  harnessId: HarnessId;
 }
 
 interface EventProblemsOptions {
@@ -89,7 +89,7 @@ function installFix(options: CheckHooksOptions, id: HarnessId): string {
 /** Whether the zambil hooks in the harness settings point at paths that exist and match what install writes now. */
 export async function checkHooks(options: CheckHooksOptions): Promise<CheckResult> {
   const { config, repo } = options;
-  const id = options.harnessId ?? "claude-code";
+  const id = options.harnessId;
   const adapter = harnessOf(id);
   const path = settingsPath(config, id);
   const install = installFix(options, id);
@@ -131,5 +131,5 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
       text: `The zambil hooks in ${path} run at ${eventText}. zambil cannot compare them with what install writes until the problems above are fixed.`,
     };
   }
-  return { level: "ok", text: `hooks for ${eventText} are wired in ${path}.` };
+  return { level: "ok", text: `${adapter.name} hooks for ${eventText} are wired in ${path}.` };
 }

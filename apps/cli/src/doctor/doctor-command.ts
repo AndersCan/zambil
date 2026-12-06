@@ -1,6 +1,6 @@
 import type { CheckLevel, CheckResult } from "./check-result.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, harnessOf, pluginPath, settingsPath } from "../harness.ts";
+import { harness, pluginPath, settingsPath } from "../harness.ts";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { checkHooks } from "./check-hooks.ts";
 import { checkNode } from "./check-node.ts";
@@ -43,7 +43,9 @@ export async function runChecks(
   const claudeCode = !openCode || (await claudeCodeHooksInstalled(config));
   const [link, claudeHooks, openCodeHooks, similar] = await Promise.all([
     checkZambilLink(zambilPath),
-    claudeCode ? checkHooks({ config, repo, zambilPath, repoFlag }) : undefined,
+    claudeCode
+      ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "claude-code" })
+      : undefined,
     openCode
       ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "opencode" })
       : undefined,
@@ -70,7 +72,7 @@ function openCodeInstalled(config: CliConfig): boolean {
 async function claudeCodeHooksInstalled(config: CliConfig): Promise<boolean> {
   const settings = await readSettings(settingsPath(config, "claude-code"));
   if (!settings.ok) return true;
-  const hooks = harnessOf("claude-code").report(settings.value);
+  const hooks = harness.report(settings.value);
   return !hooks.ok || Object.keys(hooks.value).length > 0;
 }
 
@@ -140,7 +142,7 @@ export const doctorCommand: Command = {
   usage: "Usage: zambil doctor [--repo <path>]",
   options: [repoOptionHelp],
   details: [
-    `It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the ${harness.name} hooks, and the model and the index for similar notes.`,
+    `It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the ${harness.name} hooks and, when OpenCode is installed, the OpenCode hooks and plugin, and the model and the index for similar notes.`,
     "It compares the hooks with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
     "It changes nothing and needs no network. It exits with 1 when something needs a fix.",
   ].join("\n"),
