@@ -1,7 +1,6 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
-import type { MockModel, RequestBody } from "./mock-model.ts";
 import {
   startMockModel,
   textReply,
@@ -12,6 +11,7 @@ import {
 import { config } from "./config.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import type { RequestBody } from "./mock-model.ts";
 import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
@@ -23,6 +23,8 @@ const PROMPT = "z:counter please";
 const WELCOME_TEXT = "Welcome to the shop.";
 const COUNTER_TEXT = "A counter counts things.";
 const HELPER_TEXT = "Helper notes.";
+/** One `opencode run` takes 60-180 s to start and answer in this container. */
+const CASE_TIMEOUT = 300_000;
 
 /** The `zambil` program run from source, so the test needs no build. */
 const zambilSource = fileURLToPath(new URL("../../apps/cli/src/main.ts", import.meta.url));
@@ -102,13 +104,12 @@ function makeFixture(baseURL: string): Fixture {
   return { root, notes, project, shim, env };
 }
 
+/** The `additionalContext` that `zambil hook` gives Claude Code for the event, in the same fixture. */
 interface ClaudeCodeContextOptions {
   fixture: Fixture;
-  /** The hook input that Claude Code sends, for example a UserPromptSubmit or SessionStart event. */
   input: Record<string, string>;
 }
 
-/** The `additionalContext` that `zambil hook` gives Claude Code for the event, in the same fixture. */
 function claudeCodeContext(options: ClaudeCodeContextOptions): string {
   const { fixture, input } = options;
   const result = spawnSync(fixture.shim, ["hook", "--repo", fixture.notes], {
@@ -116,16 +117,12 @@ function claudeCodeContext(options: ClaudeCodeContextOptions): string {
     env: fixture.env,
     encoding: "utf8",
   });
-  const answer = JSON.parse(result.stdout);
-  return answer.hookSpecificOutput.additionalContext;
+  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
 }
 
 interface Run {
   status: ChildProcess["exitCode"];
-  output: string;
-  mock: MockModel;
   fixture: Fixture;
-  /** The requests the mock received while this run was going, in order. */
   requests: RequestBody[];
 }
 
@@ -161,13 +158,12 @@ async function runCase(message: string): Promise<Run> {
       // The group has already exited.
     }
   });
-  let output = "";
-  child.stdout.on("data", (chunk: Buffer) => (output += chunk));
-  child.stderr.on("data", (chunk: Buffer) => (output += chunk));
+  child.stdout.resume();
+  child.stderr.resume();
   const status = await new Promise<ChildProcess["exitCode"]>((resolve) => {
     child.on("close", resolve);
   });
-  return { status, output, mock, fixture, requests: mock.requests };
+  return { status, fixture, requests: mock.requests };
 }
 
 /** The first request that offers the task tool: the top-level session's first model request. */
@@ -175,57 +171,73 @@ function topRequest(run: Run): RequestBody | undefined {
   return run.requests.find((body) => toolNames(body).includes("task"));
 }
 
+interface ExpectContextOptions {
+  request: RequestBody | undefined;
+  text: string;
+}
+
+/** The request holds `text` as a user-message text part, the way OpenCode sends a plugin's context. */
+function expectContext(options: ExpectContextOptions): void {
+  const { request, text } = options;
+  expect(request?.messages).toContainEqual(
+    expect.objectContaining({
+      role: "user",
+      content: expect.arrayContaining([{ type: "text", text }]),
+    }),
+  );
+}
+
 describe.skipIf(!runnable)(
   "the OpenCode plugin brings up the notes that zambil hook gives Claude Code (needs OPENCODE_BIN at OpenCode 1.19.6, or opencode on PATH)",
+  { timeout: CASE_TIMEOUT },
   () => {
-    test(
-      "the first request holds the block that zambil hook gives Claude Code for the prompt",
-      { timeout: 120_000 },
-      async () => {
-        const run = await runCase(PROMPT);
-        const expected = claudeCodeContext({
-          fixture: run.fixture,
-          input: { hook_event_name: "UserPromptSubmit", session_id: "s", prompt: PROMPT },
-        });
-        expect(run.status).toBe(0);
-        expect(topRequest(run)?.messages).toContainEqual(
-          expect.objectContaining({
-            role: "user",
-            content: expect.arrayContaining([{ type: "text", text: expected }]),
-          }),
-        );
-      },
-    );
-
-    test("the first request also holds the session-start block", { timeout: 120_000 }, async () => {
+    test("the first request holds the block that zambil hook gives Claude Code for the prompt", async () => {
       const run = await runCase(PROMPT);
       const expected = claudeCodeContext({
         fixture: run.fixture,
-        input: { hook_event_name: "SessionStart", session_id: "s", source: "startup" },
+        input: {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "s",
+          prompt: PROMPT,
+        },
       });
       expect(run.status).toBe(0);
-      expect(topRequest(run)?.messages).toContainEqual(
-        expect.objectContaining({
-          role: "user",
-          content: expect.arrayContaining([{ type: "text", text: expected }]),
-        }),
-      );
+      expectContext({ request: topRequest(run), text: expected });
     });
 
-    test(
-      "a subagent's first request holds its helper block and not the counter offer",
-      { timeout: 120_000 },
-      async () => {
-        const run = await runCase(PROMPT);
-        expect(run.status).toBe(0);
-        const childRequest = run.requests.find(
-          (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
-        );
-        expect({
-          childHasHelper: childRequest !== undefined,
-          childHasCounter: JSON.stringify(childRequest ?? {}).includes(COUNTER_TEXT),
-        }).toEqual({ childHasHelper: true, childHasCounter: false });
-      },
-    );
+    test("the first request also holds the session-start block", async () => {
+      const run = await runCase(PROMPT);
+      const expected = claudeCodeContext({
+        fixture: run.fixture,
+        input: {
+          hook_event_name: "SessionStart",
+          session_id: "s",
+          source: "startup",
+        },
+      });
+      expect(run.status).toBe(0);
+      expectContext({ request: topRequest(run), text: expected });
+    });
+
+    test("a subagent's first request holds the block that zambil hook gives Claude Code for SubagentStart, and not the counter offer", async () => {
+      const run = await runCase(PROMPT);
+      const expected = claudeCodeContext({
+        fixture: run.fixture,
+        input: {
+          hook_event_name: "SubagentStart",
+          session_id: "s",
+          agent_id: "a1",
+          agent_type: "general",
+        },
+      });
+      expect(run.status).toBe(0);
+      const childRequest = run.requests.find(
+        (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
+      );
+      expectContext({ request: childRequest, text: expected });
+      expect({ childHasCounter: JSON.stringify(childRequest).includes(COUNTER_TEXT) }).toEqual({
+        childHasCounter: false,
+      });
+    });
   },
 );
