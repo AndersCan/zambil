@@ -42,7 +42,10 @@ async function removePlugin(options: CommandRunOptions): Promise<void> {
   else output.error(`zambil cannot remove ${path}\n`);
 }
 
-/** `zambil.json` is zambil's own file. When no hook is left in it, it goes. */
+/**
+ * Deletes `zambil.json` when uninstall leaves it with no settings at all, or only an empty
+ * `hooks` object. Anything else in it is the user's, so the file stays.
+ */
 async function removeEmptyHooksFile(path: string): Promise<void> {
   const settings = await readSettings(path);
   if (!settings.ok) return;
