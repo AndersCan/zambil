@@ -103,7 +103,11 @@ describe("hookCommand", () => {
       ],
       [0, "", "zambil hook: zambil does not know where your configuration repo is."],
       [0, "", "zambil hook: The configuration repo /no/such/repo does not exist."],
-      [0, "", 'zambil hook: This command has no option "--bogus". It takes --repo and --help.'],
+      [
+        0,
+        "",
+        'zambil hook: This command has no option "--bogus". It takes --repo, --harness and --help.',
+      ],
       [0, "", ""],
     ]);
   });
@@ -248,5 +252,38 @@ describe("hookCommand", () => {
       ["all"],
       ["all"],
     ]);
+  });
+});
+
+describe("zambil hook --harness", () => {
+  test("exits with exactly 0 and names the harnesses when the harness is unknown", async () => {
+    const repo = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const result = await runHook(["--harness", "foo"], { stdin: sessionStart, repo });
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      stderr: result.stderr.split("\n")[0],
+    }).toEqual({
+      code: 0,
+      stdout: "",
+      stderr: 'zambil hook: --harness takes claude-code or opencode, not "foo".',
+    });
+  });
+
+  test("does not warn about a missing subagent hook at a hook that is not the session start", async () => {
+    const repo = await writeTestRepo({
+      "a.md": "---\ndescription: Shell.\nhooks: [session-start, subagent-start]\n---\nA.\n",
+    });
+    const claudeConfigFolder = await writeClaudeFolder(["session-start", "prompt"]);
+    const subagent = JSON.stringify({
+      hook_event_name: "SubagentStart",
+      agent_id: "a1",
+      agent_type: "Explore",
+    });
+    const result = await runHook([], { stdin: subagent, repo, claudeConfigFolder });
+    expect({ code: result.code, warned: result.stdout.includes("systemMessage") }).toEqual({
+      code: 0,
+      warned: false,
+    });
   });
 });

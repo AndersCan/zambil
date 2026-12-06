@@ -17,6 +17,15 @@ export const repoOptionHelp: OptionHelp = {
   text: "The folder of your configuration repo. Without it, zambil reads ZAMBIL_REPO, then its configuration file.",
 };
 
+/** The option that picks the harness. Without it, a command uses Claude Code. */
+export const harnessOption = { harness: { type: "string" } } as const;
+
+/** The help line of `--harness`, for each command that takes it. */
+export const harnessOptionHelp: OptionHelp = {
+  flag: "--harness <name>",
+  text: "The harness: claude-code (default) or opencode.",
+};
+
 type ParsedArgs<Config extends ParseArgsConfig> = ReturnType<typeof parseArgs<Config>>;
 
 function unsafeParseArgs<Config extends ParseArgsConfig>(config: Config): ParsedArgs<Config> {

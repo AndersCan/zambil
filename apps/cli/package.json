@@ -25,7 +25,8 @@
   "devDependencies": {
     "@zambil/claude-code": "workspace:*",
     "@zambil/core": "workspace:*",
-    "@zambil/embed": "workspace:*"
+    "@zambil/embed": "workspace:*",
+    "@zambil/opencode": "workspace:*"
   },
   "engines": {
     "node": ">=24"

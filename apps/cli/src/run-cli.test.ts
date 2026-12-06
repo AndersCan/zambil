@@ -349,7 +349,7 @@ describe("runCli", () => {
         code: 2,
         stdout: "",
         stderr:
-          'This command has no option "--hlep". Did you mean `--help`?\nUsage: zambil uninstall [--repo <path>]\n',
+          'This command has no option "--hlep". Did you mean `--help`?\nUsage: zambil uninstall [--repo <path>] [--harness claude-code|opencode]\n',
       },
     ]);
   });
