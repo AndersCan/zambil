@@ -169,7 +169,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
           place,
         })
       : [];
-  // The warning checks Claude Code's settings, so it stays with Claude Code. The OpenCode plugin shows no message.
+  // The warning checks the settings of the default harness, so it stays with that harness. The OpenCode plugin shows no message.
   const warns = isStart && isClaudeCode(harnessId.value);
   const systemMessage = warns
     ? await setupWarning(repo.value, { config: options.config, hook: input.hook })

@@ -95,7 +95,7 @@ zambil accepts the same short forms as Obsidian:
 
 A property with the wrong shape, for example a list in `description`, gets an error. zambil then ignores that property and reads the others.
 
-The core does not check the hook names, because it does not depend on one agent tool. The Claude Code adapter checks them, and `zambil check` shows its errors. See [Problems](#problems).
+The core does not check the hook names, because it does not depend on one agent tool. The harness adapter checks them, and `zambil check` shows its errors. See [Problems](#problems).
 
 ## Scope
 
@@ -127,7 +127,7 @@ zambil knows four kinds of note. The place of the file and the `script` and `age
 
 ### Skills
 
-A skill is a folder that holds a `SKILL.md` file, the same layout as a Claude Code skill. The name of the skill is the name of its folder, so `skills/release/SKILL.md` has the name `release`. This keeps the rule that the filename is the name: for a skill, the folder name is the filename that counts.
+A skill is a folder that holds a `SKILL.md` file, the same layout as a skill of a harness. The name of the skill is the name of its folder, so `skills/release/SKILL.md` has the name `release`. This keeps the rule that the filename is the name: for a skill, the folder name is the filename that counts.
 
 ```text
 skills/
@@ -260,7 +260,7 @@ zambil refuses to save, and changes no file, in these cases:
 
 A refusal exits with 1. A wrong usage, such as no choice about expiry, exits with 2.
 
-After a save, zambil adds the descriptions, triggers, names and aliases that are new to the index for similar notes. It does this only when the model is in the cache, so a save never downloads the model. If the index update fails, zambil prints a warning with the `zambil index` command, and the save still exits with 0. The zambil hooks in the Claude Code settings read one repo. If they read this repo, and the note names a hook where they do not run yet, zambil prints the `zambil install` command that connects it.
+After a save, zambil adds the descriptions, triggers, names and aliases that are new to the index for similar notes. It does this only when the model is in the cache, so a save never downloads the model. If the index update fails, zambil prints a warning with the `zambil index` command, and the save still exits with 0. The zambil hooks in the harness settings read one repo. If they read this repo, and the note names a hook where they do not run yet, zambil prints the `zambil install` command that connects it.
 
 ## Hooks
 
@@ -270,7 +270,7 @@ A note names when it reaches the agent in `hooks`, with zambil's own names:
 - `prompt`: each prompt. zambil always connects this one, and it adds nothing without a note that matches.
 - `subagent-start`: the start of a subagent. A subagent gets no `session-start` note unless a note names `subagent-start`.
 
-A name that zambil does not have is an error in `zambil check`. A Claude Code name, such as `SessionStart`, gets the zambil name in its message. zambil has no tool hooks, so a note has no `tools` property: a note that still has one gets a warning, and zambil ignores the property. An agent file keeps the properties of Claude Code: its `hooks` and `tools` are not zambil's.
+A name that zambil does not have is an error in `zambil check`. A harness name, such as `SessionStart`, gets the zambil name in its message. zambil has no tool hooks, so a note has no `tools` property: a note that still has one gets a warning, and zambil ignores the property. An agent file keeps the properties of Claude Code: its `hooks` and `tools` are not zambil's.
 
 ## Problems
 

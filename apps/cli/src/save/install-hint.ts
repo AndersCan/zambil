@@ -15,8 +15,8 @@ export interface InstallHintOptions {
 }
 
 /**
- * What to print when the note names a hook that install adds but that has no zambil hook in the Claude
- * Code settings yet. A hook that is already there needs no install. When the zambil hooks in the user
+ * What to print when the note names a hook that install adds but that has no zambil hook in the default
+ * harness settings yet. A hook that is already there needs no install. When the zambil hooks in the user
  * settings read only other repos, install would move them, so it says nothing.
  */
 export async function installHint(

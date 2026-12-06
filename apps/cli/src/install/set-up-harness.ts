@@ -201,7 +201,7 @@ async function indexStep(repo: ConfigurationRepo, options: SetUpHarnessOptions):
 
 /**
  * Adds the hooks that the notes name to the harness, and removes the zambil-save skill of an earlier
- * version of Claude Code. OpenCode also gets the plugin that runs the hooks. Online, it indexes the
+ * version. OpenCode also gets the plugin that runs the hooks. Online, it indexes the
  * notes last. It never changes a note. A failed index is reported, not an error.
  */
 export async function setUpHarness(

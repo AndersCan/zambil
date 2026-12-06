@@ -364,7 +364,7 @@ describe("answerHook", () => {
     });
   });
 
-  test("never adds an agent at a hook, whatever its `hooks` of Claude Code name", async () => {
+  test("never adds an agent at a hook, whatever its `hooks` name", async () => {
     const payloads = [
       hookPayload("SessionStart", { source: "startup" }),
       hookPayload("SubagentStart", {}),

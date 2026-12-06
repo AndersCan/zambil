@@ -46,7 +46,7 @@ async function runHook(args: string[], options: HookRunOptions) {
   return { code, ...printed };
 }
 
-/** A Claude Code folder whose settings run `zambil hook` at these zambil hooks. */
+/** A folder of the default harness, whose settings run `zambil hook` at these zambil hooks. */
 async function writeClaudeFolder(hooks: HookName[]): Promise<string> {
   const folder = await mkdtemp(join(tmpdir(), "zambil-claude-"));
   const settings = harness.connect({}, { command: "zambil hook", hooks });

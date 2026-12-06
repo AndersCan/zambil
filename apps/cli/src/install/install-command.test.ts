@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
@@ -46,7 +47,7 @@ async function writeNode(home: string): Promise<string[]> {
   return [shims, version];
 }
 
-/** A home folder with a Claude Code folder, a `zambil` program on the path and a configuration repo. */
+/** A home folder with a default harness folder, a `zambil` program on the path and a configuration repo. */
 async function testMachine(): Promise<Machine> {
   const home = await mkdtemp(join(tmpdir(), "zambil-home-"));
   const bin = join(home, "bin");
@@ -141,7 +142,7 @@ describe("zambil install and zambil uninstall", () => {
           `Installed the zambil hooks (session-start, prompt, subagent-start) in ${settings}.`,
           `The hooks read the configuration repo ${repo}.`,
           `Saved the configuration repo ${repo} in ${machine.userConfig}.`,
-          "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+          `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
           "",
         ].join("\n"),
         stderr: [
@@ -173,7 +174,7 @@ describe("zambil install and zambil uninstall", () => {
         code: 0,
         stdout: [
           `Removed the zambil hooks from ${settings}.`,
-          "zambil changed no note. Start a new Claude Code session to stop the hooks.",
+          `zambil changed no note. Start a new ${harness.name} session to stop the hooks.`,
           "",
         ].join("\n"),
         stderr: "",
@@ -270,7 +271,7 @@ describe("zambil install and zambil uninstall", () => {
         `Installed the zambil hooks (prompt) in ${settings}.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+        `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
         "",
       ],
       none: ["PreToolUse", "UserPromptSubmit"],
@@ -278,7 +279,7 @@ describe("zambil install and zambil uninstall", () => {
         `In ${settings}, the zambil hooks (prompt) are up to date.`,
         `The hooks read the configuration repo ${repo}.`,
         "Checked 1 note: no problems.",
-        "Start a new Claude Code session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.",
+        `Start a new ${harness.name} session to load the hooks. Run zambil install again after a note names a new hook, or after you change the version of Node.`,
         "",
       ],
       isSame: true,

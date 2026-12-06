@@ -30,6 +30,6 @@ export async function installHookCommand(
     compileCache,
     nodeFolders: folders,
   });
-  // Claude Code's command stays as it was, so an install from before --harness is still up to date.
+  // The command without `--harness` stays as it was, so an install from before --harness is still up to date.
   return isOpenCode(options.harness) ? `${line} --harness opencode` : line;
 }

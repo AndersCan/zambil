@@ -17,7 +17,7 @@ export const repoOptionHelp: OptionHelp = {
   text: "The folder of your configuration repo. Without it, zambil reads ZAMBIL_REPO, then its configuration file.",
 };
 
-/** The option that picks the harness. Without it, a command uses Claude Code. */
+/** The option that picks the harness. Without it, a command uses the default harness. */
 export const harnessOption = { harness: { type: "string" } } as const;
 
 /** The help line of `--harness`, for each command that takes it. */

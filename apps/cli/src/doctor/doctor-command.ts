@@ -39,7 +39,7 @@ export async function runChecks(
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
   const openCode = openCodeInstalled(config);
-  // With OpenCode and no Claude Code hooks, the Claude Code check would only report that it is not set up.
+  // With OpenCode and no hooks of the default harness, its check would only report that it is not set up.
   const claudeCode = !openCode || (await claudeCodeHooksInstalled(config));
   const [link, claudeHooks, openCodeHooks, similar] = await Promise.all([
     checkZambilLink(zambilPath),
@@ -68,7 +68,7 @@ function openCodeInstalled(config: CliConfig): boolean {
   return existsSync(pluginPath(config)) || existsSync(settingsPath(config, "opencode"));
 }
 
-/** Whether Claude Code's settings hold a zambil hook. A file that cannot be read counts as yes, so its check reports why. */
+/** Whether the default harness's settings hold a zambil hook. A file that cannot be read counts as yes, so its check reports why. */
 async function claudeCodeHooksInstalled(config: CliConfig): Promise<boolean> {
   const settings = await readSettings(settingsPath(config, "claude-code"));
   if (!settings.ok) return true;

@@ -135,7 +135,7 @@ A reranker is a second model that reads the text and a note together and scores 
 
 ## No background process
 
-`measurements.md` times `zambil hook` at `UserPromptSubmit` from a cold start, as Claude Code runs it. A slash command, which loads the repo but not the model, takes about 35 ms. The similarity search adds about 70 ms for a short prompt. It adds about 100 ms for a prompt of 300 words. Loading the model is about 50 ms of that. A background process that keeps the model loaded saves that part on each prompt. The gain does not justify a process that the user must start and stop, so zambil has none.
+`measurements.md` times `zambil hook` at `UserPromptSubmit` from a cold start, as the harness runs it. A slash command, which loads the repo but not the model, takes about 35 ms. The similarity search adds about 70 ms for a short prompt. It adds about 100 ms for a prompt of 300 words. Loading the model is about 50 ms of that. A background process that keeps the model loaded saves that part on each prompt. The gain does not justify a process that the user must start and stop, so zambil has none.
 
 ## Tests
 

@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { checkCommand } from "./check-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -32,7 +33,7 @@ describe("checkCommand", () => {
     });
   });
 
-  test("reports a hook name that zambil never answers, and gives the zambil name for a Claude Code name", async () => {
+  test("reports a hook name that zambil never answers, and gives the zambil name for a harness name", async () => {
     const root = await writeTestRepo({
       "alerts.md": "---\nhooks: [Stop, session-start]\n---\n",
       "typo.md": "---\nhooks: SessionStart\n---\n",
@@ -54,7 +55,7 @@ describe("checkCommand", () => {
       code: 1,
       printed: [
         'alerts.md: error: `hooks` names "Stop", but zambil has no such hook. Its hooks are session-start, prompt, subagent-start',
-        'typo.md: error: `hooks` names "SessionStart", the Claude Code name. Write "session-start"',
+        `typo.md: error: \`hooks\` names "SessionStart", the ${harness.name} name. Write "session-start"`,
         "2 errors and 0 warnings in 2 notes.",
         "",
       ].join("\n"),

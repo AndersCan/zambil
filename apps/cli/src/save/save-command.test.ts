@@ -1,3 +1,4 @@
+import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { homedir, tmpdir } from "node:os";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
@@ -376,7 +377,7 @@ describe("saveCommand and zambil install", () => {
         stderr: [
           `The note names subagent-start, but the zambil hooks in ${settings} do not run there yet for this note.`,
           `To connect it, the user runs: zambil install --repo ${root}`,
-          "Then the note reaches the agent from the next Claude Code session on.",
+          `Then the note reaches the agent from the next ${harness.name} session on.`,
           "",
         ].join("\n"),
       },
@@ -384,7 +385,7 @@ describe("saveCommand and zambil install", () => {
     });
   });
 
-  test("gives no install hint for a note that names an old Claude Code hook name", async () => {
+  test("gives no install hint for a note that names an old hook name", async () => {
     const config = await testMachine();
     const claude = config.claudeConfigFolder ?? "";
     const root = await writeTestRepo({});

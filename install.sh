@@ -13,7 +13,7 @@ printf '%s\n' \
   "       rm -rf ~/.local/share/zambil" \
   "  2. Install zambil with npm, or with pnpm:" \
   "       npm install -g zambil" \
-  "  3. Point the Claude Code hooks at the new command:" \
+  "  3. Point the hooks of your harness at the new command:" \
   "       zambil install" \
   "" \
   "Your notes and your settings stay as they are." >&2
