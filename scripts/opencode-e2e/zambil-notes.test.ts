@@ -182,20 +182,12 @@ function topRequest(run: Run): RequestBody | undefined {
   return run.requests.find((body) => toolNames(body).includes("task"));
 }
 
-interface ExpectContextOptions {
-  request: RequestBody | undefined;
-  text: string;
-}
-
-/** The request holds `text` as a user-message text part, the way OpenCode sends a plugin's context. */
-function expectContext(options: ExpectContextOptions): void {
-  const { request, text } = options;
-  expect(request?.messages).toContainEqual(
-    expect.objectContaining({
-      role: "user",
-      content: expect.arrayContaining([{ type: "text", text }]),
-    }),
-  );
+/** The user-message text part that OpenCode sends a plugin's context as, holding `text`. */
+function contextMessage(text: string): unknown {
+  return expect.objectContaining({
+    role: "user",
+    content: expect.arrayContaining([{ type: "text", text }]),
+  });
 }
 
 describe.skipIf(!runnable)(
@@ -212,7 +204,7 @@ describe.skipIf(!runnable)(
           prompt: PROMPT,
         },
       });
-      expectContext({ request: topRequest(run), text: expected });
+      expect(topRequest(run)?.messages).toContainEqual(contextMessage(expected));
     });
 
     test("the first request also holds the session-start block", async () => {
@@ -225,7 +217,7 @@ describe.skipIf(!runnable)(
           source: "startup",
         },
       });
-      expectContext({ request: topRequest(run), text: expected });
+      expect(topRequest(run)?.messages).toContainEqual(contextMessage(expected));
     });
 
     test("a subagent's first request holds the block that zambil hook gives Claude Code for SubagentStart, and not the counter offer", async () => {
@@ -242,7 +234,7 @@ describe.skipIf(!runnable)(
       const childRequest = run.requests.find(
         (body) => !toolNames(body).includes("task") && JSON.stringify(body).includes(HELPER_TEXT),
       );
-      expectContext({ request: childRequest, text: expected });
+      expect(childRequest?.messages).toContainEqual(contextMessage(expected));
       expect(JSON.stringify(childRequest).includes(COUNTER_TEXT)).toBe(false);
     });
   },
