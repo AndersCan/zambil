@@ -63,10 +63,11 @@ npm does not check these values until a publish. A new trusted publisher expires
 Install the release into an empty folder, and run the `zambil` of that install. The check must run on the released commit, not on a later `main`, so first read the version from the newest `main`, which holds the released version, then check out the commit that the `v<version>` tag names. Stop if that version has no tag:
 
 ```sh
-git fetch --tags origin && git checkout --detach origin/main
+git fetch --tags origin || exit 1
+git checkout --detach origin/main || { echo "cannot check out origin/main" >&2; exit 1; }
 version=$(node -p "require('./apps/cli/package.json').version")
 git rev-parse -q --verify "refs/tags/v$version" >/dev/null || { echo "no tag v$version: this checkout is not the release" >&2; exit 1; }
-git checkout --detach "v$version"
+git checkout --detach "v$version" || { echo "cannot check out v$version" >&2; exit 1; }
 prefix=$(mktemp -d)
 cd "$prefix" && ONNXRUNTIME_NODE_INSTALL=skip npm install -g --prefix "$prefix" "zambil@$version"
 test "$("$prefix/bin/zambil" --version)" = "zambil $version" || { echo "installed zambil is not $version" >&2; exit 1; }
