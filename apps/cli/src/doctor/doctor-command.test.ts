@@ -340,7 +340,7 @@ describe("zambil doctor", () => {
         level: "fail",
         text: mismatch,
         details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
-        fixes: [fix],
+        fixes: [`mv ${plugin} ${plugin}.mine   # keep your plugin under another name`, fix],
       },
       restored: {
         level: "ok",
@@ -462,7 +462,10 @@ describe("zambil doctor", () => {
       level: "fail",
       text: `${setup.settings} has no zambil hook, so no note reaches OpenCode.`,
       details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
-      fixes: ["zambil install --harness opencode"],
+      fixes: [
+        `mv ${plugin} ${plugin}.mine   # keep your plugin under another name`,
+        "zambil install --harness opencode",
+      ],
     });
   });
 

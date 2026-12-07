@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
+import { mkdtemp, rm } from "node:fs/promises";
 import { hookCommand } from "./hook-command.ts";
 import { join } from "node:path";
-import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -82,7 +82,8 @@ describe("zambil hook --harness opencode", () => {
   });
 
   test("answers a session-start for a missing notes folder with no system message, since the plugin shows none", async () => {
-    const missing = join(await mkdtemp(join(tmpdir(), "zambil-missing-")), "notes");
+    const parent = await mkdtemp(join(tmpdir(), "zambil-missing-"));
+    const missing = join(parent, "notes");
     const stdin = JSON.stringify({
       v: 1,
       hook: "session-start",
@@ -90,8 +91,12 @@ describe("zambil hook --harness opencode", () => {
       source: "startup",
       cwd: "/home/ada/shop",
     });
-    const result = await runOpencodeHook({ repo: missing, stdin });
-    expect({ code: result.code, stdout: result.stdout }).toEqual({ code: 0, stdout: "" });
+    try {
+      const result = await runOpencodeHook({ repo: missing, stdin });
+      expect({ code: result.code, stdout: result.stdout }).toEqual({ code: 0, stdout: "" });
+    } finally {
+      await rm(parent, { recursive: true, force: true });
+    }
   });
 
   test("answers a subagent-start for the child session with the notes of subagent-start", async () => {
