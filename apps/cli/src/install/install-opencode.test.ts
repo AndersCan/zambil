@@ -93,6 +93,19 @@ describe("zambil install --harness opencode", () => {
     });
   });
 
+  test("writes no plugin when zambil.json does not parse", async () => {
+    const { config, repo, plugin, hooks } = await testMachine();
+    await writeFile(hooks, "{ not json");
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    expect({ code: result.code, pluginWritten: existsSync(plugin) }).toEqual({
+      code: 1,
+      pluginWritten: false,
+    });
+  });
+
   test("says the plugin and the hooks are up to date on a second install, and says that session-start notes wait for the first prompt", async () => {
     const { config, repo, plugin, hooks } = await testMachine();
     const args = ["--repo", repo, "--offline", "--harness", "opencode"];

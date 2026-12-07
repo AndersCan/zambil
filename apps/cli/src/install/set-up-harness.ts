@@ -99,16 +99,22 @@ function describeSave(result: SaveResult, options: DescribeSaveOptions): string 
   return result === "changed" ? options.changed : options.unchanged;
 }
 
+/** The OpenCode plugin file to write, and whether it already holds that text. */
+interface PluginChange {
+  path: string;
+  text: string;
+  upToDate: boolean;
+}
+
 /**
- * Writes the OpenCode plugin that runs the hooks. A file with any other text is the user's, so it stays
- * and nothing else changes.
+ * Checks the OpenCode plugin before anything changes. A file with any other text is the user's, so it
+ * stays and nothing else changes.
  */
-async function writePlugin(
+async function checkPlugin(
   settingsFile: string,
   options: InstallHandlersOptions,
-): Promise<Either<string, undefined>> {
-  const { config, output } = options.run;
-  const path = pluginPath(config);
+): Promise<Either<string, PluginChange>> {
+  const path = pluginPath(options.run.config);
   const text = opencodePlugin({ settingsPath: settingsFile });
   const current = await readOptionalText(path);
   if (!current.ok) return left(`zambil changed nothing in ${path}: ${current.error}`);
@@ -117,7 +123,16 @@ async function writePlugin(
       `zambil changed nothing: ${path} is not a plugin that zambil wrote. Move it, then run zambil install --harness opencode again.`,
     );
   }
-  if (current.value === text) {
+  return right({ path, text, upToDate: current.value === text });
+}
+
+async function writePlugin(
+  change: PluginChange,
+  options: InstallHandlersOptions,
+): Promise<Either<string, undefined>> {
+  const { output } = options.run;
+  const { path, text } = change;
+  if (change.upToDate) {
     output.write(`In ${path}, the zambil plugin is up to date.\n`);
     return right(undefined);
   }
@@ -147,14 +162,20 @@ async function installHandlers(
     harness: options.harness,
   });
   const path = settingsPath(config, options.harness);
+  let plugin: PluginChange | undefined;
   if (isOpenCode(options.harness)) {
-    const plugin = await writePlugin(path, options);
-    if (!plugin.ok) return plugin;
+    const checked = await checkPlugin(path, options);
+    if (!checked.ok) return checked;
+    plugin = checked.value;
   }
   const saved = await changeSettings(path, {
     change: (settings) => harness.connect(settings, { hooks: hookNames, command }),
   });
   if (!saved.ok) return left(`zambil changed nothing in ${path}: ${saved.error}`);
+  if (plugin !== undefined) {
+    const written = await writePlugin(plugin, options);
+    if (!written.ok) return written;
+  }
   const hookText = hookNames.join(", ");
   const hooks = `the zambil hooks (${hookText})`;
   const hooksMessage = describeSave(saved.value, {

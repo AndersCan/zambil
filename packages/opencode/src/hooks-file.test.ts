@@ -4,13 +4,37 @@ import { describe, expect, test } from "vite-plus/test";
 const command = "zambil hook --harness opencode --repo /home/u/proj";
 
 describe("the zambil.json hooks", () => {
-  test("connect sets exactly the named hooks, and keeps the other keys", () => {
+  test("connect sets the named hooks, and keeps the other keys", () => {
     const once = connectHooks({ other: true }, { hooks: ["prompt"], command });
     expect(once).toEqual({ other: true, hooks: { prompt: [command] } });
     const twice = connectHooks(once, { hooks: ["prompt", "session-start"], command });
     expect(twice).toEqual({
       other: true,
       hooks: { prompt: [command], "session-start": [command] },
+    });
+  });
+
+  test("connect keeps the user's own commands at every hook, and replaces older zambil commands", () => {
+    const settings = {
+      theme: "x",
+      hooks: {
+        "session-start": ["echo mine"],
+        stop: ["echo bye"],
+        prompt: ["/usr/bin/zambil hook --old"],
+      },
+    };
+    expect(connectHooks(settings, { hooks: ["prompt"], command })).toEqual({
+      theme: "x",
+      hooks: { "session-start": ["echo mine"], stop: ["echo bye"], prompt: [command] },
+    });
+  });
+
+  test("connect drops a hook that held only an older zambil command and is no longer named", () => {
+    const settings = {
+      hooks: { "session-start": ["zambil hook --old"], prompt: ["zambil hook --old"] },
+    };
+    expect(connectHooks(settings, { hooks: ["prompt"], command })).toEqual({
+      hooks: { prompt: [command] },
     });
   });
 

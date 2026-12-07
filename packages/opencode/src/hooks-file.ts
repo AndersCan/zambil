@@ -31,10 +31,21 @@ export interface ConnectOptions {
   command: string;
 }
 
-/** The settings with `command` at each named hook, and no other hook. zambil owns this file, so `hooks` is replaced. */
+/** The settings with `command` at each named hook. Older zambil commands are replaced, and the user's own commands and other settings stay. */
 export function connectHooks(settings: HarnessSettings, options: ConnectOptions): HarnessSettings {
-  const hooks: ConnectedHooks = {};
-  for (const name of options.hooks) hooks[name] = [options.command];
+  const hooks: HarnessSettings = { ...asRecord(settings.hooks) };
+  for (const [name, commands] of Object.entries(hooks)) {
+    if (!Array.isArray(commands)) continue;
+    const others = commands.filter(
+      (command) => !(typeof command === "string" && isZambilCommand(command)),
+    );
+    if (others.length > 0) hooks[name] = others;
+    else delete hooks[name];
+  }
+  for (const name of options.hooks) {
+    const current = hooks[name];
+    hooks[name] = [...(Array.isArray(current) ? current : []), options.command];
+  }
   return { ...settings, hooks };
 }
 
