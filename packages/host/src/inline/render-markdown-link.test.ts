@@ -165,4 +165,26 @@ describe("renderMarkdownLink", () => {
       renderMarkdownLink("L", { url: "javascript:x.md", image: false, links: fixedLinks }),
     ).toEqual("L");
   });
+
+  test("a url a browser reads as a protocol-relative host with a tab inside is the label alone", () => {
+    expect(
+      renderMarkdownLink("click", { url: "/\t/evil.example", image: false, links: fixedLinks }),
+    ).toEqual("click");
+    expect(
+      renderMarkdownLink("click", { url: "/\\\t/evil.example", image: false, links: fixedLinks }),
+    ).toEqual("click");
+  });
+
+  test("a url starting with a control character before two slashes is the label alone", () => {
+    expect(
+      renderMarkdownLink("c", { url: "\u0001//evil.example", image: false, links: fixedLinks }),
+    ).toEqual("c");
+    expect(
+      renderMarkdownLink("c", {
+        url: " \u0000\u001f//evil.example",
+        image: false,
+        links: fixedLinks,
+      }),
+    ).toEqual("c");
+  });
 });
