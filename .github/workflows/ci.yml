@@ -39,12 +39,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # A pull request that changes the version used up the bump files with `bumpy version`.
+      # A release pull request changes the version and deletes the bump files, which `bumpy version` does.
+      # The version is compared with the point where the pull request forked, because main may have moved on.
       - name: Check for a bump file
         run: |
-          base=$(git show "$BASE_SHA:apps/cli/package.json" | jq -r .version)
-          head=$(jq -r .version apps/cli/package.json)
-          if [ "$base" != "$head" ]; then
+          fork=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+          base=$(git show "$fork:apps/cli/package.json" | jq -r .version)
+          head=$(git show "$HEAD_SHA:apps/cli/package.json" | jq -r .version)
+          deleted=$(git diff --name-only --diff-filter=D "$fork" "$HEAD_SHA" -- .bumpy)
+          # Bump files left on the pull request. README.md is not a bump file.
+          left=$(git ls-tree -r --name-only "$HEAD_SHA" -- .bumpy | grep -E '^\.bumpy/.+\.md$' | grep -vx '\.bumpy/README\.md' || true)
+          if [ "$base" != "$head" ] && [ -n "$deleted" ] && [ -z "$left" ]; then
             echo "This pull request releases $head."
             exit 0
           fi
@@ -52,6 +57,7 @@ jobs:
           pnpm exec bumpy check --base "$BASE_REF"
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_REF: ${{ github.base_ref }}
 
   ready:
