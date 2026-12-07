@@ -20,7 +20,7 @@ A note can list `triggers`: prompts that the note is for.
 - Pick `major` for a change that breaks notes or the setup, `minor` for a new feature, and `patch` for fixes only. The text is the line in the changelog.
 - You can also run `pnpm exec bumpy add`.
 
-CI runs `bumpy check` on each pull request. It fails if the pull request changes `apps/cli` or the `src` of a package and has no bump file. If the change needs no release, run `pnpm exec bumpy add --empty`.
+CI runs `bumpy check` on each pull request. It fails if the pull request changes `apps/cli` or the `src` of a package and has no bump file. A change to only `apps/cli/README.md` or `apps/cli/CHANGELOG.md` needs no bump file. If the change needs no release, run `pnpm exec bumpy add --empty`.
 
 ## Before the release
 
