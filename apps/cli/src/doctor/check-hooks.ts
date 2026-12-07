@@ -1,4 +1,4 @@
-import { type HarnessId, harnessOf, settingsPath } from "../harness.ts";
+import { type HarnessId, harnessOf, isOpenCode, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -104,6 +104,8 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   const events = Object.keys(hooks.value);
   if (events.length === 0) {
     const text = `${path} has no zambil hook, so no note reaches ${adapter.name}.`;
+    const details = isOpenCode(id) ? await pluginProblems(config) : [];
+    if (details.length > 0) return { level: "fail", text, details, fixes: [install] };
     return { level: "fail", text, fixes: [install] };
   }
   const expected = await expectedCommand(options, id);
@@ -120,7 +122,7 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   if (problems.size > 0) {
     return {
       level: "fail",
-      text: `The zambil hooks in ${path} do not match what zambil install writes now.`,
+      text: `The zambil hooks for ${adapter.name} in ${path} do not match what zambil install writes now.`,
       details: [...problems],
       fixes: [install],
     };

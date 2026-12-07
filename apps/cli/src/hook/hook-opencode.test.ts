@@ -81,6 +81,19 @@ describe("zambil hook --harness opencode", () => {
     }).toEqual({ code: 0, v: 1, hasNote: true, systemMessage: undefined });
   });
 
+  test("answers a session-start for a missing notes folder with no system message, since the plugin shows none", async () => {
+    const missing = join(await mkdtemp(join(tmpdir(), "zambil-missing-")), "notes");
+    const stdin = JSON.stringify({
+      v: 1,
+      hook: "session-start",
+      sessionId: "ses_A",
+      source: "startup",
+      cwd: "/home/ada/shop",
+    });
+    const result = await runOpencodeHook({ repo: missing, stdin });
+    expect({ code: result.code, stdout: result.stdout }).toEqual({ code: 0, stdout: "" });
+  });
+
   test("answers a subagent-start for the child session with the notes of subagent-start", async () => {
     const repo = await writeTestRepo({
       "a.md": "---\ndescription: Shop agent.\nhooks: [subagent-start]\n---\nA.\n",

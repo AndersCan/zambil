@@ -149,7 +149,9 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     const [problem = repo.error] = repo.error.split("\n");
     const warning = sessionWarning([`${problem} No note reaches this session.`]);
     if (isStart) {
-      const result = { context: "", systemMessage: warning };
+      const result = isClaudeCode(harnessId.value)
+        ? { context: "", systemMessage: warning }
+        : { context: "" };
       output.write(adapter.writeOutput({ result, input }));
     }
     return 0;
