@@ -1,5 +1,6 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { checkHookNames } from "./check-hook-names.ts";
+import { checkNoteWidgets } from "./check-note-widgets.ts";
 import { checkRepo } from "@zambil/core/check-repo";
 import { firstNoteHint } from "../save/first-note-hint.ts";
 import { harness } from "../harness.ts";
@@ -47,7 +48,8 @@ function runCheck(options: CommandRunOptions): ExitCode {
     return 2;
   }
   const hookProblems = checkHookNames(repo.value.notes, harness);
-  const problems = [...checkRepo(repo.value), ...hookProblems].toSorted(byPath);
+  const widgetProblems = checkNoteWidgets(repo.value.notes, { root: repo.value.root });
+  const problems = [...checkRepo(repo.value), ...hookProblems, ...widgetProblems].toSorted(byPath);
   for (const problem of problems) {
     output.write(`${problem.path}: ${problem.severity}: ${problem.message}\n`);
   }
