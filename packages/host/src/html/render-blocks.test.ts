@@ -232,3 +232,12 @@ describe("notes from real use", () => {
     );
   });
 });
+
+test("a zambil- fence inside a quote is plain code, not a widget", () => {
+  const html = renderMarkdown("> ```zambil-questions\n> - id: a\n> ```", {
+    links: () => undefined,
+  });
+  expect(html).toStrictEqual(
+    '<blockquote><pre><code class="language-zambil-questions">- id: a</code></pre></blockquote>',
+  );
+});

@@ -48,6 +48,7 @@ The commands are:
 - `zambil index` embeds the description, triggers, name and aliases of each note ahead of time, so that search is fast. The first run downloads the model, about 23 MB, to `$XDG_CACHE_HOME/zambil`, or `~/.cache/zambil`. It never changes a note.
 - `zambil search <text>` prints at most 3 notes whose description, a trigger, or its name or an alias is similar to the text, best first, with a score. It leaves out expired notes. `packages/embed/README.md` says how the model and the score threshold were chosen.
 - `zambil uninstall` removes the zambil hooks from the harness, and the unedited `zambil-save` skill of an earlier version, and nothing else.
+- `zambil host [--port <number>]` serves a local page on `127.0.0.1` until you press Ctrl-C. It lists the notes, with filters by tag and by hook, and shows each note as Obsidian does beside the text that `zambil load` gives the agent, with its hooks, triggers, expiry and problems. A `zambil-questions` block shows as a form that you can read but not change. The page reloads when a note changes. It writes no file. The default port is 4567, and `--port 0` picks a free one.
 - `zambil help` prints the commands. `zambil help <command>` or `zambil <command> --help` prints the usage and the options of one command. `zambil --version` prints the version.
 
 Each command takes `--repo <path>`. Without it, zambil reads `ZAMBIL_REPO`, then `$XDG_CONFIG_HOME/zambil/config.json`. If `XDG_CONFIG_HOME` is not set, the file is `~/.config/zambil/config.json`.
@@ -55,7 +56,7 @@ Each command takes `--repo <path>`. Without it, zambil reads `ZAMBIL_REPO`, then
 The exit codes are:
 
 - 0: the command worked.
-- 1: the command ran and found a problem. `zambil check` found an error, `zambil doctor` found something to fix, or `zambil save` refused to save the note. `zambil load` cannot resolve the name, the heading or the block. `zambil index` or `zambil search` cannot get the model. `zambil install`, `zambil init` or `zambil uninstall` cannot read or write the settings file of the harness or the user configuration file. `zambil install` or `zambil init` found an error in the notes. The hooks are installed in that case.
+- 1: the command ran and found a problem. `zambil check` found an error, `zambil doctor` found something to fix, or `zambil save` refused to save the note. `zambil load` cannot resolve the name, the heading or the block. `zambil index` or `zambil search` cannot get the model. `zambil install`, `zambil init` or `zambil uninstall` cannot read or write the settings file of the harness or the user configuration file. `zambil install` or `zambil init` found an error in the notes. The hooks are installed in that case. The port of `zambil host` is in use.
 - 2: the usage is wrong, zambil cannot find the repo, or `zambil install` or `zambil init` cannot find `zambil` on the `PATH`.
 
 `zambil hook` is the exception: it exits with 0 in each of these cases.

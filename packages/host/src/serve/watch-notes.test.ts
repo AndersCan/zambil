@@ -1,0 +1,101 @@
+import { expect, test } from "vite-plus/test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { watchNotes } from "./watch-notes.ts";
+
+const delayMs = 150;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function startWatching(root: string): { stop: () => void; callCount: () => number } {
+  let calls = 0;
+  const stop = watchNotes(root, {
+    onChange: () => {
+      calls += 1;
+    },
+    delayMs,
+  });
+  return { stop, callCount: () => calls };
+}
+
+test("does not call onChange for a .md file whose name only contains .md in the middle", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    writeFileSync(join(root, "notes.md.bak"), "backup");
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(0);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not call onChange for a .md file in a .git folder below the root", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  mkdirSync(join(root, "projects", ".git"), { recursive: true });
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    writeFileSync(join(root, "projects", ".git", "note.md"), "# git");
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(0);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not call onChange for a .md file in an .obsidian folder", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  mkdirSync(join(root, ".obsidian"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    writeFileSync(join(root, ".obsidian", "note.md"), "# obsidian");
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(0);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("calls onChange for a .md file in a folder whose name only contains .git", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  mkdirSync(join(root, "my.git-notes"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    writeFileSync(join(root, "my.git-notes", "a.md"), "# a");
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("restarts the delay on each change, so a steady stream of writes waits for quiet", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    writeFileSync(join(root, "a.md"), "a");
+    await sleep(delayMs / 2);
+    writeFileSync(join(root, "b.md"), "b");
+    await sleep(delayMs / 2);
+    writeFileSync(join(root, "c.md"), "c");
+    await sleep(delayMs / 2);
+    expect(watched.callCount()).toStrictEqual(0);
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

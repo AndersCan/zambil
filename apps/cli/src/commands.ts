@@ -8,6 +8,7 @@ export const commands: Record<string, () => Promise<Command>> = {
   check: async () => (await import("./check/check-command.ts")).checkCommand,
   doctor: async () => (await import("./doctor/doctor-command.ts")).doctorCommand,
   hook: async () => (await import("./hook/hook-command.ts")).hookCommand,
+  host: async () => (await import("./host/host-command.ts")).hostCommand,
   index: async () => (await import("./index/index-command.ts")).indexCommand,
   init: async () => (await import("./init/init-command.ts")).initCommand,
   install: async () => (await import("./install/install-command.ts")).installCommand,

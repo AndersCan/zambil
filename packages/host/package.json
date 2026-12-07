@@ -6,7 +6,8 @@
   "exports": {
     "./block": "./src/blocks/block.ts",
     "./escape-html": "./src/inline/escape-html.ts",
-    "./render-blocks": "./src/html/render-blocks.ts"
+    "./render-blocks": "./src/html/render-blocks.ts",
+    "./start-host": "./src/serve/start-host.ts"
   },
   "dependencies": {
     "@zambil/core": "workspace:*"
