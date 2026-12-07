@@ -10,6 +10,13 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+async function waitUntil(isDone: () => boolean): Promise<void> {
+  const deadline = Date.now() + 2000;
+  while (!isDone() && Date.now() < deadline) {
+    await sleep(10);
+  }
+}
+
 function startWatching(root: string): { stop: () => void; callCount: () => number } {
   let calls = 0;
   const stop = watchNotes(root, {
@@ -120,6 +127,74 @@ test("watchNotes does not throw on a folder it cannot read, and warns once", () 
     stop?.();
   } finally {
     chmodSync(join(root, "locked"), 0o755);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder made unreadable after start warns and does not crash the process", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const warnings: string[] = [];
+  const stop = watchNotes(root, {
+    delayMs,
+    onChange: () => {},
+    warn: (message) => warnings.push(message),
+  });
+  try {
+    await sleep(100);
+    mkdirSync(join(root, "locked"));
+    await sleep(100);
+    chmodSync(join(root, "locked"), 0o000);
+    await waitUntil(() => warnings.length > 0);
+    expect(warnings).toStrictEqual([expect.stringContaining("EACCES")]);
+  } finally {
+    chmodSync(join(root, "locked"), 0o755);
+    stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("calls onChange for a .md written in a folder made after start", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  let callCount = 0;
+  const stop = watchNotes(root, {
+    delayMs,
+    onChange: () => {
+      callCount += 1;
+    },
+    warn: () => {},
+  });
+  try {
+    await sleep(100);
+    mkdirSync(join(root, "later"));
+    await sleep(100);
+    writeFileSync(join(root, "later", "note.md"), "# later");
+    await sleep(delayMs * 3);
+    expect(callCount).toStrictEqual(1);
+  } finally {
+    stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("calls onChange for a .md written in a deeply nested folder made after start", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  let callCount = 0;
+  const stop = watchNotes(root, {
+    delayMs,
+    onChange: () => {
+      callCount += 1;
+    },
+    warn: () => {},
+  });
+  try {
+    await sleep(100);
+    mkdirSync(join(root, "a", "b", "c"), { recursive: true });
+    await sleep(100);
+    writeFileSync(join(root, "a", "b", "c", "deep.md"), "# deep");
+    await sleep(delayMs * 3);
+    expect(callCount).toStrictEqual(1);
+  } finally {
+    stop();
     rmSync(root, { recursive: true, force: true });
   }
 });
