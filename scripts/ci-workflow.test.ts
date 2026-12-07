@@ -66,6 +66,8 @@ interface PullRequestRepoOptions {
   mainVersion: string;
   prVersion: string;
   prDeletesBumpFile: boolean;
+  /** Adds a second bump file on the fork that the pull request leaves in place. */
+  forkHasOtherBumpFile?: boolean;
 }
 
 interface PullRequestRepo {
@@ -86,6 +88,9 @@ function repoWithPullRequest(options: PullRequestRepoOptions): PullRequestRepo {
   writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 1;\n");
   mkdirSync(join(dir, ".bumpy"), { recursive: true });
   writeFileSync(join(dir, ".bumpy/feature.md"), '---\n"zambil": patch\n---\n\nA change.\n');
+  if (options.forkHasOtherBumpFile) {
+    writeFileSync(join(dir, ".bumpy/other.md"), '---\n"zambil": patch\n---\n\nAnother change.\n');
+  }
   git(dir, "add", ".");
   git(dir, "commit", "-q", "-m", "Fork point");
 
@@ -173,4 +178,16 @@ test("a release pull request that changes the version and deletes bump files pas
   });
   const result = runBumpCheck(repo, { bumpyExitCode: 1 });
   expect(result).toEqual({ status: 0, bumpyRan: false });
+});
+
+test("a pull request that changes the version but deletes only one of two bump files runs the bump check", () => {
+  const repo = repoWithPullRequest({
+    forkVersion: "0.2.0",
+    mainVersion: "0.2.0",
+    prVersion: "0.3.0",
+    prDeletesBumpFile: true,
+    forkHasOtherBumpFile: true,
+  });
+  const result = runBumpCheck(repo, { bumpyExitCode: 1 });
+  expect(result).toEqual({ status: 1, bumpyRan: true });
 });
