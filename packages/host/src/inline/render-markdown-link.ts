@@ -18,7 +18,8 @@ interface NoteLinkOptions {
 
 const ALLOWED_SCHEME = /^(?:https?:\/\/|mailto:)/i;
 const SCHEME_BEFORE_PATH = /^[^/?#]*:/;
-const PROTOCOL_RELATIVE = /^[/\\]{2}/;
+// A browser skips leading spaces and control characters, so they cannot hide `//host`.
+const PROTOCOL_RELATIVE = /^[\s\p{Cc}]*[/\\]{2}/u;
 const ASCII_TAB_OR_NEWLINE = /[\t\n\r]/g;
 const MARKDOWN_SUFFIX = /\.md$/i;
 const HTML_TAG = /<[^>]*>/g;
@@ -48,20 +49,11 @@ export function renderMarkdownLink(label: string, options: RenderMarkdownLinkOpt
 }
 
 function isAllowedUrl(url: string): boolean {
-  const browserRead = withoutLeadingControls(url).replace(ASCII_TAB_OR_NEWLINE, "");
+  const browserRead = url.replace(ASCII_TAB_OR_NEWLINE, "");
   return (
     !PROTOCOL_RELATIVE.test(browserRead) &&
     (ALLOWED_SCHEME.test(url) || !SCHEME_BEFORE_PATH.test(url))
   );
-}
-
-/** A browser skips every leading character up to and including the space (code 32). */
-function withoutLeadingControls(url: string): string {
-  let start = 0;
-  while (start < url.length && url.charCodeAt(start) <= 0x20) {
-    start++;
-  }
-  return url.slice(start);
 }
 
 function isNoteUrl(path: string): boolean {
