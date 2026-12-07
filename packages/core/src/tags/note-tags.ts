@@ -1,7 +1,8 @@
 import type { Note } from "../note/note.ts";
 import { oneLineDescription } from "../render/describe-link.ts";
 
-const tagStart = /<(?=[\s/]*zambil-)/gi;
+// A `<` that ends a line can open a tag on the next one, so it is escaped too.
+const tagStart = /<(?=[\s/]*(?:zambil-|$))/gi;
 
 /** Text of a note, or text that quotes one, in which no zambil tag can close or open a block. */
 export function escapeTags(text: string): string {
