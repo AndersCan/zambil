@@ -1,14 +1,26 @@
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
+import { homedir, tmpdir } from "node:os";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
+import { execFile } from "node:child_process";
 import { harness } from "../harness.ts";
 import { installCommand } from "../install/install-command.ts";
 import { join } from "node:path";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
+import { promisify } from "node:util";
 import { runChecks } from "./doctor-command.ts";
-import { tmpdir } from "node:os";
 import { uninstallCommand } from "../install/uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
@@ -129,7 +141,7 @@ describe("zambil doctor", () => {
         ],
         fixes: [
           "zambil init <new folder>   # if you moved the folder",
-          "zambil init   # to create the folder again",
+          "zambil init   # to start over with a new, empty folder there",
         ],
       },
       { level: "skip", text: "zambil check: needs the notes folder." },
@@ -492,5 +504,99 @@ describe("zambil doctor", () => {
     const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
     const hooks = results.find((result) => result.text.includes(claude));
     expect({ count: results.length, level: hooks?.level }).toEqual({ count: 8, level: "fail" });
+  });
+});
+
+describe("checkZambilLink when the zambil on the PATH runs another program", () => {
+  const run = promisify(execFile);
+  const linkDir = join(homedir(), ".local", "bin");
+
+  const scratch: string[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      scratch.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
+    );
+  });
+
+  async function scratchFolder(prefix: string): Promise<string> {
+    const folder = await mkdtemp(join(tmpdir(), prefix));
+    scratch.push(folder);
+    return folder;
+  }
+
+  /** A folder with a zambil that runs another program, as a launcher script of pnpm does. */
+  async function otherZambil(): Promise<{ folder: string; zambilPath: string }> {
+    const folder = await scratchFolder("zambil-other-");
+    const zambilPath = join(folder, "zambil");
+    await writeFile(zambilPath, "#!/bin/sh\n# cmd-shim-target=/elsewhere/zambil/dist/main.js\n");
+    return { folder, zambilPath };
+  }
+
+  test("gives fixes that link this zambil into ~/.local/bin and put that folder first on the PATH", async () => {
+    const { folder, zambilPath } = await otherZambil();
+    const result = await checkZambilLink(zambilPath, {
+      searchPath: [folder, "/usr/bin"],
+      home: homedir(),
+    });
+    expect(result).toEqual({
+      level: "warn",
+      text: `zambil on your PATH is ${zambilPath}, which runs /elsewhere/zambil/dist/main.js, not this zambil ${mainPath()}.`,
+      details: ["The hooks run the zambil on your PATH."],
+      fixes: [
+        `mkdir -p ~/.local/bin && ln -sf ${mainPath()} ~/.local/bin/zambil`,
+        'export PATH="$HOME/.local/bin:$PATH"',
+      ],
+    });
+  });
+
+  test("the printed fixes make the link and it is the zambil the shell finds", async () => {
+    const { folder, zambilPath } = await otherZambil();
+    const home = await scratchFolder("zambil-home-");
+    const result = await checkZambilLink(zambilPath, {
+      searchPath: [folder, "/usr/bin", "/bin"],
+      home: homedir(),
+    });
+    const script = [...(result.fixes ?? []), "command -v zambil"].join(" && ");
+    const { stdout } = await run("sh", ["-c", script], {
+      env: { HOME: home, PATH: `${folder}:/usr/bin:/bin` },
+    });
+    expect(stdout.trim()).toBe(join(home, ".local", "bin", "zambil"));
+    expect(await readlink(join(home, ".local", "bin", "zambil"))).toBe(mainPath());
+  });
+
+  test("gives only the link when ~/.local/bin is already on the PATH before the other zambil", async () => {
+    const { folder, zambilPath } = await otherZambil();
+    const result = await checkZambilLink(zambilPath, {
+      searchPath: [linkDir, folder],
+      home: homedir(),
+    });
+    expect(result.fixes).toEqual([
+      `mkdir -p ~/.local/bin && ln -sf ${mainPath()} ~/.local/bin/zambil`,
+    ]);
+  });
+
+  test("gives the link when the other zambil is an old link in ~/.local/bin itself", async () => {
+    const home = await scratchFolder("zambil-home-");
+    const folder = join(home, ".local", "bin");
+    await mkdir(folder, { recursive: true });
+    const zambilPath = join(folder, "zambil");
+    await writeFile(zambilPath, "#!/bin/sh\n# cmd-shim-target=/elsewhere/zambil/dist/main.js\n");
+    const result = await checkZambilLink(zambilPath, { searchPath: [folder, "/usr/bin"], home });
+    expect(result.fixes).toEqual([
+      `mkdir -p ~/.local/bin && ln -sf ${mainPath()} ~/.local/bin/zambil`,
+    ]);
+  });
+
+  test("says to remove the other zambil when it comes first on the PATH", async () => {
+    const { folder, zambilPath } = await otherZambil();
+    const result = await checkZambilLink(zambilPath, {
+      searchPath: [folder, linkDir],
+      home: homedir(),
+    });
+    expect(result.details).toEqual([
+      "The hooks run the zambil on your PATH.",
+      `Remove ${zambilPath}, which comes first on your PATH.`,
+    ]);
+    expect(result.fixes).toBeUndefined();
   });
 });

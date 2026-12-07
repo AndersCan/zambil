@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { readFile, realpath } from "node:fs/promises";
 import type { CheckResult } from "./check-result.ts";
@@ -18,8 +19,18 @@ async function runFile(program: string): Promise<string> {
   return resolved.ok ? resolved.value : target;
 }
 
+/** The folders of the `PATH`, in order, and the home folder that holds `.local/bin`. */
+export interface CheckZambilLinkOptions {
+  searchPath: string[];
+  home: string;
+}
+
 /** Whether `zambil` is on the `PATH`, and whether it runs the zambil that runs now. */
-export async function checkZambilLink(zambilPath: string | undefined): Promise<CheckResult> {
+export async function checkZambilLink(
+  zambilPath: string | undefined,
+  options: CheckZambilLinkOptions,
+): Promise<CheckResult> {
+  const { searchPath } = options;
   if (zambilPath === undefined) {
     return {
       level: "fail",
@@ -32,9 +43,26 @@ export async function checkZambilLink(zambilPath: string | undefined): Promise<C
   if (target === here) {
     return { level: "ok", text: `zambil on your PATH is ${zambilPath}, which runs ${target}.` };
   }
+  const text = `zambil on your PATH is ${zambilPath}, which runs ${target}, not this zambil ${here}.`;
+  const details = ["The hooks run the zambil on your PATH."];
+  const link = `mkdir -p ~/.local/bin && ln -sf ${here} ~/.local/bin/zambil`;
+  const linkDir = join(options.home, ".local", "bin");
+  const linkIndex = searchPath.indexOf(linkDir);
+  const otherIndex = searchPath.indexOf(dirname(zambilPath));
+  if (linkIndex < 0) {
+    return {
+      level: "warn",
+      text,
+      details,
+      fixes: [link, 'export PATH="$HOME/.local/bin:$PATH"'],
+    };
+  }
+  if (otherIndex < 0 || linkIndex <= otherIndex) {
+    return { level: "warn", text, details, fixes: [link] };
+  }
   return {
     level: "warn",
-    text: `zambil on your PATH is ${zambilPath}, which runs ${target}, not this zambil ${here}.`,
-    details: ["The hooks run the zambil on your PATH."],
+    text,
+    details: [...details, `Remove ${zambilPath}, which comes first on your PATH.`],
   };
 }

@@ -42,7 +42,10 @@ export async function runChecks(
   // With OpenCode and no hooks of the default harness, its check would only report that it is not set up.
   const claudeCode = !openCode || (await claudeCodeHooksInstalled(config));
   const [link, claudeHooks, openCodeHooks, similar] = await Promise.all([
-    checkZambilLink(zambilPath),
+    checkZambilLink(zambilPath, {
+      searchPath: config.searchPath ?? [],
+      home: config.environment.home,
+    }),
     claudeCode
       ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "claude-code" })
       : undefined,
