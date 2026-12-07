@@ -30,7 +30,8 @@ describe("checkNoteWidgets", () => {
       {
         severity: "error",
         path: "plan.md",
-        message: "line 3: zambil-questions: question 1: options must list at least two choices",
+        message:
+          "line 3: zambil-questions: question 1: options must list at least two choices, each text or a number",
       },
     ]);
   });

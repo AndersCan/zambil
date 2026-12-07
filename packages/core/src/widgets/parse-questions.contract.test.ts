@@ -155,7 +155,7 @@ describe("parseQuestions", () => {
       "  options: []",
       "- id: e",
       "  ask: x",
-      "  options: [p, 1]",
+      "  options: [p, true]",
       "- id: f",
       "  ask: x",
       "  options: [p, q]",
@@ -163,11 +163,11 @@ describe("parseQuestions", () => {
     expect(parseQuestions(body)).toEqual({
       ok: false,
       error: [
-        "question 1: options must list at least two choices",
-        "question 2: options must list at least two choices",
-        "question 3: options must list at least two choices",
-        "question 4: options must list at least two choices",
-        "question 5: options must list at least two choices",
+        "question 1: options must list at least two choices, each text or a number",
+        "question 2: options must list at least two choices, each text or a number",
+        "question 3: options must list at least two choices, each text or a number",
+        "question 4: options must list at least two choices, each text or a number",
+        "question 5: options must list at least two choices, each text or a number",
       ],
     });
   });
@@ -280,7 +280,7 @@ describe("parseQuestions", () => {
         "question 1: recommend must be one of the options",
         "question 1: answer must be one of the options",
         'question 1: unknown key "color"',
-        "question 2: options must list at least two choices",
+        "question 2: options must list at least two choices, each text or a number",
       ],
     });
   });
@@ -380,7 +380,7 @@ describe("parseQuestions", () => {
       "  answer: q",
       "- id: b",
       "  ask: x",
-      "  options: [p, 1]",
+      "  options: [p, true]",
       "  recommend: z",
       "  answer: q",
       "- id: c",
@@ -391,8 +391,8 @@ describe("parseQuestions", () => {
     expect(parseQuestions(body)).toEqual({
       ok: false,
       error: [
-        "question 1: options must list at least two choices",
-        "question 2: options must list at least two choices",
+        "question 1: options must list at least two choices, each text or a number",
+        "question 2: options must list at least two choices, each text or a number",
         "question 3: recommend must be one of the options",
       ],
     });

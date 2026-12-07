@@ -27,6 +27,11 @@ describe("checkRepo", () => {
         path: "a.md",
         message: "`tools` is not a zambil property any more, so zambil ignores it. Remove it",
       },
+      {
+        severity: "warning",
+        path: "b.md",
+        message: "`tools` is not a zambil property any more, so zambil ignores it. Remove it",
+      },
     ]);
   });
 

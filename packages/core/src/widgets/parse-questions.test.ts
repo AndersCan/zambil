@@ -65,11 +65,47 @@ describe("parseQuestions edges", () => {
     });
   });
 
+  test("numeric options and a numeric answer parse as their text", () => {
+    const body = ["- id: size", "  ask: How many?", "  options: [1, 2, 3]", "  answer: 2"].join(
+      "\n",
+    );
+    expect(parseQuestions(body)).toEqual({
+      ok: true,
+      value: [{ id: "size", ask: "How many?", options: ["1", "2", "3"], answer: "2" }],
+    });
+  });
+
+  test("an infinite or not-a-number option is an options error", () => {
+    const body = [
+      "- id: a",
+      "  ask: x",
+      "  options: [1, .inf]",
+      "- id: b",
+      "  ask: x",
+      "  options: [1, .nan]",
+    ].join("\n");
+    expect(parseQuestions(body)).toEqual({
+      ok: false,
+      error: [
+        "question 1: options must list at least two choices, each text or a number",
+        "question 2: options must list at least two choices, each text or a number",
+      ],
+    });
+  });
+
+  test("a boolean or null option is still an options error", () => {
+    const body = ["- id: a", "  ask: x", "  options: [true, false]"].join("\n");
+    expect(parseQuestions(body)).toEqual({
+      ok: false,
+      error: ["question 1: options must list at least two choices, each text or a number"],
+    });
+  });
+
   test("a list of a non-string option is an options error, not a list of strings", () => {
     const body = ["- id: a", "  ask: x", "  options: [p, ~]"].join("\n");
     expect(parseQuestions(body)).toEqual({
       ok: false,
-      error: ["question 1: options must list at least two choices"],
+      error: ["question 1: options must list at least two choices, each text or a number"],
     });
   });
 

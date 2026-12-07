@@ -26,7 +26,7 @@ function whenExpiredProblem(note: Note, options: ProblemOptions): NoteProblem | 
 
 function toolsProblem(note: Note): NoteProblem | undefined {
   const isStale = note.kind !== "agent" && note.properties.tools !== undefined;
-  if (!isStale || note.properties.tools === null) return undefined;
+  if (!isStale) return undefined;
   const message = "`tools` is not a zambil property any more, so zambil ignores it. Remove it";
   return { severity: "warning", path: note.path, message };
 }

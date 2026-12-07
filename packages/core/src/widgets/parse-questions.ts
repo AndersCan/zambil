@@ -74,7 +74,7 @@ function checkItem(options: ItemCheckOptions): Either<string[], Question> {
   if (ask === undefined) problems.push("ask must be text");
   const choices = readChoices(item.options);
   if (choices === undefined) {
-    problems.push("options must list at least two choices");
+    problems.push("options must list at least two choices, each text or a number");
   } else {
     const repeated = firstRepeat(choices);
     if (repeated !== undefined) problems.push(`option "${repeated}" is listed twice`);
@@ -129,10 +129,17 @@ function readChoices(value: unknown): string[] | undefined {
   if (!Array.isArray(value) || value.length < 2) return undefined;
   const choices: string[] = [];
   for (const entry of value) {
-    if (typeof entry !== "string") return undefined;
-    choices.push(entry);
+    const text = choiceText(entry);
+    if (text === undefined) return undefined;
+    choices.push(text);
   }
   return choices;
+}
+
+function choiceText(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  return undefined;
 }
 
 function firstRepeat(choices: string[]): string | undefined {
@@ -146,6 +153,7 @@ function firstRepeat(choices: string[]): string | undefined {
 
 function optionOf(options: OptionOfOptions): string | undefined {
   const { value, choices } = options;
-  if (typeof value !== "string" || value === "") return undefined;
-  return choices.includes(value) ? value : undefined;
+  const text = choiceText(value);
+  if (text === undefined || text === "") return undefined;
+  return choices.includes(text) ? text : undefined;
 }
