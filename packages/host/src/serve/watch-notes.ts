@@ -23,7 +23,6 @@ interface HandleEventOptions {
 export function watchNotes(root: string, settings: WatchNotesOptions): () => void {
   const watchers = new Map<string, FSWatcher>();
   let pendingTimer: ReturnType<typeof setTimeout> | undefined;
-  let isStopped = false;
 
   function scheduleChange(): void {
     clearTimeout(pendingTimer);
@@ -93,9 +92,6 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
 
   /** Watches `folder` and the folders below it; tells whether any of them holds a `.md` file. */
   function watchFolderTree(folder: string): boolean {
-    if (isStopped) {
-      return false;
-    }
     let entries: Dirent[];
     try {
       entries = readdirSync(folder, { withFileTypes: true });
@@ -119,7 +115,6 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
   watchFolderTree(root);
 
   return function stopWatching(): void {
-    isStopped = true;
     clearTimeout(pendingTimer);
     pendingTimer = undefined;
     for (const folder of [...watchers.keys()]) {

@@ -250,3 +250,68 @@ test("a folder of notes deleted from the root calls onChange", async () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+interface MovedFolderOptions {
+  files: Record<string, string>;
+}
+
+async function callsAfterMovingIn(options: MovedFolderOptions): Promise<number> {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const outside = mkdtempSync(join(tmpdir(), "watch-outside-"));
+  for (const [path, text] of Object.entries(options.files)) {
+    mkdirSync(join(outside, path, ".."), { recursive: true });
+    writeFileSync(join(outside, path), text);
+  }
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    renameSync(outside, join(root, "moved"));
+    await sleep(delayMs * 3);
+    return watched.callCount();
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a folder moved in with a note only in a folder below it calls onChange", async () => {
+  expect(
+    await callsAfterMovingIn({ files: { "sub/note.md": "# n", "other.txt": "x" } }),
+  ).toStrictEqual(1);
+});
+
+test("a folder moved in with no .md file does not call onChange", async () => {
+  expect(
+    await callsAfterMovingIn({ files: { "readme.txt": "x", "sub/data.json": "{}" } }),
+  ).toStrictEqual(0);
+});
+
+test("a folder moved in that holds only an unreadable folder warns and does not call onChange", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const outside = mkdtempSync(join(tmpdir(), "watch-outside-"));
+  mkdirSync(join(outside, "locked"));
+  chmodSync(join(outside, "locked"), 0o000);
+  let calls = 0;
+  const warnings: string[] = [];
+  const stop = watchNotes(root, {
+    onChange: () => {
+      calls += 1;
+    },
+    delayMs,
+    warn: (message) => warnings.push(message),
+  });
+  try {
+    await sleep(100);
+    renameSync(outside, join(root, "moved"));
+    await waitUntil(() => warnings.length > 0);
+    await sleep(delayMs * 3);
+    expect({ calls, warnings }).toStrictEqual({
+      calls: 0,
+      warnings: [expect.stringMatching(/EACCES/)],
+    });
+  } finally {
+    stop();
+    chmodSync(join(root, "moved", "locked"), 0o755);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
