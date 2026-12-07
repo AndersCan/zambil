@@ -1,0 +1,14 @@
+{
+  "name": "@zambil/host",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./block": "./src/blocks/block.ts",
+    "./escape-html": "./src/inline/escape-html.ts",
+    "./render-blocks": "./src/html/render-blocks.ts"
+  },
+  "dependencies": {
+    "@zambil/core": "workspace:*"
+  }
+}
