@@ -29,6 +29,7 @@ test("calls onChange once, delayMs after the last .md write of a burst of three"
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);
@@ -52,6 +53,7 @@ test("does not call onChange for a change to a .txt file", async () => {
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);
@@ -74,6 +76,7 @@ test("does not call onChange for a .md change under .git or .obsidian", async ()
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);
@@ -95,6 +98,7 @@ test("calls onChange for a .md written in a folder made after watching started",
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);
@@ -119,6 +123,7 @@ test("returned stop function drops a pending onChange call", async () => {
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);
@@ -145,6 +150,7 @@ test("returned stop function ends watching, so a later .md write does not call o
       callCount += 1;
     },
     delayMs: burstDelayMs,
+    warn: () => {},
   });
   try {
     await sleep(100);

@@ -1,5 +1,5 @@
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { watchNotes } from "./watch-notes.ts";
@@ -17,6 +17,7 @@ function startWatching(root: string): { stop: () => void; callCount: () => numbe
       calls += 1;
     },
     delayMs,
+    warn: () => {},
   });
   return { stop, callCount: () => calls };
 }
@@ -96,6 +97,29 @@ test("restarts the delay on each change, so a steady stream of writes waits for 
     expect(watched.callCount()).toStrictEqual(1);
   } finally {
     watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("watchNotes does not throw on a folder it cannot read, and warns once", () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  writeFileSync(join(root, "a.md"), "A.\n");
+  mkdirSync(join(root, "locked"));
+  chmodSync(join(root, "locked"), 0o000);
+  const warnings: string[] = [];
+  try {
+    let stop: (() => void) | undefined;
+    expect(() => {
+      stop = watchNotes(root, {
+        delayMs,
+        onChange: () => {},
+        warn: (message) => warnings.push(message),
+      });
+    }).not.toThrow();
+    expect(warnings).toStrictEqual([expect.stringContaining("EACCES")]);
+    stop?.();
+  } finally {
+    chmodSync(join(root, "locked"), 0o755);
     rmSync(root, { recursive: true, force: true });
   }
 });

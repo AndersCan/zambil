@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { routeRequest, type RouteRequestOptions } from "../server/route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import type { HostResponse } from "../server/host-types.ts";
@@ -7,7 +8,6 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
-import { routeRequest } from "../server/route-request.ts";
 import { watchNotes } from "./watch-notes.ts";
 
 /** The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, and where to report. */
@@ -26,9 +26,10 @@ export interface RunningHost {
 }
 
 /**
- * Serves `repo` on 127.0.0.1 only: GET `/events` stays open and sends one message per change
- * `watchNotes` reports; other requests go to `routeRequest` with the latest repo, loaded again per
- * change (a failed load is passed to `warn` and the last repo kept). `close` ends every stream.
+ * Serves `repo` on 127.0.0.1 only; `url` is built from the bound address. A request with a foreign Host
+ * gets 403 on every path. GET `/events` stays open and sends one message per change `watchNotes`
+ * reports; other requests go to `routeRequest` with the latest repo, loaded again per change (a
+ * failed load or watch goes to `warn`). `close` ends every stream.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -49,6 +50,16 @@ export function startHost(
       }
     }
 
+    function routeOptions(): RouteRequestOptions {
+      return {
+        repo: latestRepo,
+        read: readNoteFile,
+        now: options.now(),
+        wording: options.wording,
+        port: boundPort,
+      };
+    }
+
     function answerPlain(request: IncomingMessage): HostResponse {
       return routeRequest(
         {
@@ -56,14 +67,17 @@ export function startHost(
           url: request.url ?? "/",
           host: request.headers.host,
         },
-        {
-          repo: latestRepo,
-          read: readNoteFile,
-          now: options.now(),
-          wording: options.wording,
-          port: boundPort,
-        },
+        routeOptions(),
       );
+    }
+
+    /** Asks routeRequest about the root page: any answer but 403 means the Host is one this host serves. */
+    function isHostAllowed(request: IncomingMessage): boolean {
+      const answer = routeRequest(
+        { method: "GET", url: "/", host: request.headers.host },
+        routeOptions(),
+      );
+      return answer.status !== 403;
     }
 
     function openEventStream(response: ServerResponse): void {
@@ -94,7 +108,8 @@ export function startHost(
     function handleRequest(request: IncomingMessage, response: ServerResponse): void {
       request.resume();
       const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
-      if (request.method === "GET" && pathname === "/events") {
+      const isEventsGet = request.method === "GET" && pathname === "/events";
+      if (isEventsGet && isHostAllowed(request)) {
         openEventStream(response);
         return;
       }
@@ -135,8 +150,12 @@ export function startHost(
         return;
       }
       boundPort = address.port;
-      stopWatching = watchNotes(repo.root, { delayMs: 100, onChange: onNoteChange });
-      resolve({ url: `http://127.0.0.1:${boundPort}/`, close });
+      stopWatching = watchNotes(repo.root, {
+        delayMs: 100,
+        onChange: onNoteChange,
+        warn: options.warn,
+      });
+      resolve({ url: `http://${address.address}:${boundPort}/`, close });
     });
   });
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { type RunningHost, startHost } from "./start-host.ts";
+import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { reloadPolicy } from "../page/page-shell.ts";
@@ -15,6 +16,25 @@ const testWording: RenderWording = {
 
 function noteText(description: string): string {
   return `---\ndescription: ${description}\n---\nBody text.\n`;
+}
+
+interface StatusWithHostOptions {
+  host: string;
+}
+
+function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const outgoing = httpRequest(
+      new URL("/events", url),
+      { headers: { host: options.host } },
+      (response) => {
+        resolve(response.statusCode ?? 0);
+        response.destroy();
+      },
+    );
+    outgoing.on("error", reject);
+    outgoing.end();
+  });
 }
 
 function startOn(root: string): Promise<RunningHost> {
@@ -109,6 +129,30 @@ test("every page carries the content security policy as a header, so frame-ances
   try {
     const response = await fetch(host.url);
     expect(response.headers.get("content-security-policy")).toStrictEqual(reloadPolicy());
+  } finally {
+    await host.close();
+  }
+});
+
+test("a GET of /events with a foreign Host is refused with 403, as other paths are", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    expect(await eventsStatusWithHost(host.url, { host: "evil.example" })).toBe(403);
+  } finally {
+    await host.close();
+  }
+});
+
+test("the host url names 127.0.0.1, the address the host is bound to", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    expect(new URL(host.url).hostname).toStrictEqual("127.0.0.1");
   } finally {
     await host.close();
   }
