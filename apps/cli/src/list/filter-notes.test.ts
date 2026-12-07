@@ -34,4 +34,9 @@ describe("filterNotes", () => {
     expect(filterNotes(notes, { text: "setup", tags: [] })).toEqual(notes);
     expect(filterNotes(notes, { text: "internet-setup", tags: [] })).toEqual(notes);
   });
+
+  test("finds a Japanese word inside a run of Japanese text without spaces", () => {
+    const notes = [note("router", { description: "ルーターの設定" })];
+    expect(filterNotes(notes, { text: "設定", tags: [] })).toEqual(notes);
+  });
 });

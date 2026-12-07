@@ -46,9 +46,15 @@ interface ContainsWordOptions {
   word: string;
 }
 
-/** True when the word occurs in the text with no letter, mark or digit on either side. */
+const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/**
+ * True when the word occurs in the text with no letter, mark or digit on either side.
+ * Japanese and Chinese do not put spaces between words, so a word with those characters matches as a plain substring.
+ */
 function containsWord(options: ContainsWordOptions): boolean {
-  const escaped = options.word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const { text } = options;
+  const { text, word } = options;
+  if (cjk.test(word)) return text.includes(word);
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(text);
 }
