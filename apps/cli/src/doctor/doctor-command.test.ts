@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { homedir, tmpdir } from "node:os";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import {
@@ -511,9 +511,22 @@ describe("checkZambilLink when the zambil on the PATH runs another program", () 
   const run = promisify(execFile);
   const linkDir = join(homedir(), ".local", "bin");
 
+  const scratch: string[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      scratch.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
+    );
+  });
+
+  async function scratchFolder(prefix: string): Promise<string> {
+    const folder = await mkdtemp(join(tmpdir(), prefix));
+    scratch.push(folder);
+    return folder;
+  }
+
   /** A folder with a zambil that runs another program, as a launcher script of pnpm does. */
   async function otherZambil(): Promise<{ folder: string; zambilPath: string }> {
-    const folder = await mkdtemp(join(tmpdir(), "zambil-other-"));
+    const folder = await scratchFolder("zambil-other-");
     const zambilPath = join(folder, "zambil");
     await writeFile(zambilPath, "#!/bin/sh\n# cmd-shim-target=/elsewhere/zambil/dist/main.js\n");
     return { folder, zambilPath };
@@ -538,7 +551,7 @@ describe("checkZambilLink when the zambil on the PATH runs another program", () 
 
   test("the printed fixes make the link and it is the zambil the shell finds", async () => {
     const { folder, zambilPath } = await otherZambil();
-    const home = await mkdtemp(join(tmpdir(), "zambil-home-"));
+    const home = await scratchFolder("zambil-home-");
     const result = await checkZambilLink(zambilPath, {
       searchPath: [folder, "/usr/bin", "/bin"],
       home: homedir(),
@@ -557,6 +570,18 @@ describe("checkZambilLink when the zambil on the PATH runs another program", () 
       searchPath: [linkDir, folder],
       home: homedir(),
     });
+    expect(result.fixes).toEqual([
+      `mkdir -p ~/.local/bin && ln -sf ${mainPath()} ~/.local/bin/zambil`,
+    ]);
+  });
+
+  test("gives the link when the other zambil is an old link in ~/.local/bin itself", async () => {
+    const home = await scratchFolder("zambil-home-");
+    const folder = join(home, ".local", "bin");
+    await mkdir(folder, { recursive: true });
+    const zambilPath = join(folder, "zambil");
+    await writeFile(zambilPath, "#!/bin/sh\n# cmd-shim-target=/elsewhere/zambil/dist/main.js\n");
+    const result = await checkZambilLink(zambilPath, { searchPath: [folder, "/usr/bin"], home });
     expect(result.fixes).toEqual([
       `mkdir -p ~/.local/bin && ln -sf ${mainPath()} ~/.local/bin/zambil`,
     ]);

@@ -57,7 +57,7 @@ export async function checkZambilLink(
       fixes: [link, 'export PATH="$HOME/.local/bin:$PATH"'],
     };
   }
-  if (otherIndex < 0 || linkIndex < otherIndex) {
+  if (otherIndex < 0 || linkIndex <= otherIndex) {
     return { level: "warn", text, details, fixes: [link] };
   }
   return {
