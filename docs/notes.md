@@ -319,7 +319,7 @@ A widget is a fenced code block whose language is `zambil-` and the widget's nam
 ````
 
 - `id` is lowercase letters, digits and `-`, and unique in the block.
-- `ask` is the question. `options` lists two or more different choices.
+- `ask` is the question. `options` lists two or more different choices. Each option is text, so a number needs quotes, as in `"1"`.
 - `recommend` and `answer`, when set, are one of the options. An empty `answer` means that the question is open.
 
 The core's `setAnswer` writes an answer into the block and keeps every other byte of the file. It needs each question to start with `- id:`.

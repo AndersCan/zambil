@@ -74,7 +74,7 @@ function checkItem(options: ItemCheckOptions): Either<string[], Question> {
   if (ask === undefined) problems.push("ask must be text");
   const choices = readChoices(item.options);
   if (choices === undefined) {
-    problems.push("options must list at least two choices, each text or a number");
+    problems.push(optionsProblem(item.options));
   } else {
     const repeated = firstRepeat(choices);
     if (repeated !== undefined) problems.push(`option "${repeated}" is listed twice`);
@@ -136,9 +136,17 @@ function readChoices(value: unknown): string[] | undefined {
   return choices;
 }
 
+function optionsProblem(value: unknown): string {
+  if (!Array.isArray(value)) return "options must list at least two choices";
+  const hasNonText = value.length >= 2 && value.some((entry) => typeof entry !== "string");
+  if (hasNonText) {
+    return 'options must be text: quote a number or other value, as in "1"';
+  }
+  return "options must list at least two choices";
+}
+
 function choiceText(value: unknown): string | undefined {
   if (typeof value === "string") return value;
-  if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return undefined;
 }
 

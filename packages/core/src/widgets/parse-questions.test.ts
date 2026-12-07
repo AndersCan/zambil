@@ -65,13 +65,11 @@ describe("parseQuestions edges", () => {
     });
   });
 
-  test("numeric options and a numeric answer parse as their text", () => {
-    const body = ["- id: size", "  ask: How many?", "  options: [1, 2, 3]", "  answer: 2"].join(
-      "\n",
-    );
+  test("a number option is an error, since String() would change how it was written", () => {
+    const body = ["- id: version", "  ask: Which?", "  options: [1.9, 1.10]"].join("\n");
     expect(parseQuestions(body)).toEqual({
-      ok: true,
-      value: [{ id: "size", ask: "How many?", options: ["1", "2", "3"], answer: "2" }],
+      ok: false,
+      error: ['question 1: options must be text: quote a number or other value, as in "1"'],
     });
   });
 
@@ -87,8 +85,8 @@ describe("parseQuestions edges", () => {
     expect(parseQuestions(body)).toEqual({
       ok: false,
       error: [
-        "question 1: options must list at least two choices, each text or a number",
-        "question 2: options must list at least two choices, each text or a number",
+        'question 1: options must be text: quote a number or other value, as in "1"',
+        'question 2: options must be text: quote a number or other value, as in "1"',
       ],
     });
   });
@@ -97,7 +95,7 @@ describe("parseQuestions edges", () => {
     const body = ["- id: a", "  ask: x", "  options: [true, false]"].join("\n");
     expect(parseQuestions(body)).toEqual({
       ok: false,
-      error: ["question 1: options must list at least two choices, each text or a number"],
+      error: ['question 1: options must be text: quote a number or other value, as in "1"'],
     });
   });
 
@@ -105,7 +103,7 @@ describe("parseQuestions edges", () => {
     const body = ["- id: a", "  ask: x", "  options: [p, ~]"].join("\n");
     expect(parseQuestions(body)).toEqual({
       ok: false,
-      error: ["question 1: options must list at least two choices, each text or a number"],
+      error: ['question 1: options must be text: quote a number or other value, as in "1"'],
     });
   });
 
