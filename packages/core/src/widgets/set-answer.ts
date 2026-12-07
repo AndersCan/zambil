@@ -121,7 +121,7 @@ function writeAnswer(options: WriteAnswerOptions): void {
 
 /**
  * When the replaced answer line opens a block scalar (`answer: |`, `>-` and so on), its continuation
- * lines are deeper than the question's keys; they are removed with it, up to the last deeper line.
+ * lines are deeper than the question's keys; they are removed with it, up to the next key or item.
  */
 function removeBlockScalarBody(options: RemoveBodyOptions): void {
   const { lines, index, end, indent, answerLine } = options;
@@ -130,7 +130,7 @@ function removeBlockScalarBody(options: RemoveBodyOptions): void {
   for (let next = index + 1; next < end; next += 1) {
     const line = lines[next] ?? "";
     if (line.trim() === "") continue;
-    if (leadingSpaces(line) <= indent) break;
+    if (leadingSpaces(line) <= indent + 2) break;
     lastDeeper = next;
   }
   lines.splice(index + 1, lastDeeper - index);

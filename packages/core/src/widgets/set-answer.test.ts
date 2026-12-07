@@ -268,3 +268,53 @@ test("with no answer line, the answer goes before an indented closing fence", ()
     value: ["# Note", "```zambil-questions", ...body, "  answer: Yes", " ```", ""].join("\n"),
   });
 });
+
+test("a folded answer before other keys keeps those keys", () => {
+  const content = [
+    "```zambil-questions",
+    "- id: a",
+    "  ask: x",
+    "  answer: >-",
+    "    p",
+    "  options: [p, q]",
+    "```",
+    "",
+  ].join("\n");
+  expect(setAnswer(content, { line: 1, id: "a", answer: "q" })).toStrictEqual({
+    ok: true,
+    value: [
+      "```zambil-questions",
+      "- id: a",
+      "  ask: x",
+      "  answer: q",
+      "  options: [p, q]",
+      "```",
+      "",
+    ].join("\n"),
+  });
+});
+
+test("a folded answer that ends the block keeps a closing fence indented three spaces", () => {
+  const content = [
+    "```zambil-questions",
+    "- id: a",
+    "  ask: x",
+    "  options: [p, q]",
+    "  answer: >-",
+    "    p",
+    "   ```",
+    "",
+  ].join("\n");
+  expect(setAnswer(content, { line: 1, id: "a", answer: "q" })).toStrictEqual({
+    ok: true,
+    value: [
+      "```zambil-questions",
+      "- id: a",
+      "  ask: x",
+      "  options: [p, q]",
+      "  answer: q",
+      "   ```",
+      "",
+    ].join("\n"),
+  });
+});
