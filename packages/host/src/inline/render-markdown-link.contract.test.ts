@@ -172,9 +172,9 @@ describe("renderMarkdownLink contract", () => {
       );
     });
 
-    test("a .md url followed by a #fragment does not end in .md, so it is a plain link", () => {
+    test("a .md url followed by a #heading links to that heading in the note", () => {
       expect(renderMarkdownLink("L", { url: "a.md#x", ...plain })).toEqual(
-        '<a href="a.md#x">L</a>',
+        '<a class="internal-link" href="ADDR#x">L</a>',
       );
     });
   });

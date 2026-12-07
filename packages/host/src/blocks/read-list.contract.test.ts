@@ -34,8 +34,8 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 3,
@@ -48,7 +48,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -61,8 +61,8 @@ describe("readList contract", () => {
         ordered: true,
         start: 3,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 0, ordered: true, task: "none" },
         ],
       },
       next: 2,
@@ -75,7 +75,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: true,
         start: 0,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: true, task: "none" }],
       },
       next: 1,
     });
@@ -88,8 +88,8 @@ describe("readList contract", () => {
         ordered: true,
         start: 2,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 0, ordered: true, task: "none" },
         ],
       },
       next: 2,
@@ -103,9 +103,9 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
-          { text: "c", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "none" },
+          { text: "c", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 3,
@@ -118,7 +118,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: true,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: true, task: "none" }],
       },
       next: 1,
     });
@@ -131,8 +131,8 @@ describe("readList contract", () => {
         ordered: true,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 2,
@@ -146,8 +146,8 @@ describe("readList contract", () => {
         ordered: true,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 2,
@@ -160,7 +160,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -175,10 +175,10 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
-          { text: "c", depth: 1, task: "none" },
-          { text: "d", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "none" },
+          { text: "c", depth: 1, ordered: false, task: "none" },
+          { text: "d", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 4,
@@ -192,8 +192,8 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 2,
@@ -209,10 +209,10 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
-          { text: "c", depth: 2, task: "none" },
-          { text: "d", depth: 2, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
+          { text: "c", depth: 2, ordered: false, task: "none" },
+          { text: "d", depth: 2, ordered: false, task: "none" },
         ],
       },
       next: 4,
@@ -226,8 +226,8 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 2,
@@ -241,9 +241,9 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
-          { text: "c", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
+          { text: "c", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 3,
@@ -256,7 +256,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "open" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "open" }],
       },
       next: 1,
     });
@@ -268,7 +268,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "done" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "done" }],
       },
       next: 1,
     });
@@ -280,7 +280,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "done" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "done" }],
       },
       next: 1,
     });
@@ -292,7 +292,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "[x]a", depth: 0, task: "none" }],
+        items: [{ text: "[x]a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -304,7 +304,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "[xy] a", depth: 0, task: "none" }],
+        items: [{ text: "[xy] a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -316,7 +316,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "[] a", depth: 0, task: "none" }],
+        items: [{ text: "[] a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -328,7 +328,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "", depth: 0, task: "done" }],
+        items: [{ text: "", depth: 0, ordered: false, task: "done" }],
       },
       next: 1,
     });
@@ -340,7 +340,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "", depth: 0, task: "open" }],
+        items: [{ text: "", depth: 0, ordered: false, task: "open" }],
       },
       next: 1,
     });
@@ -352,7 +352,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "[ ]  a", depth: 0, task: "none" }],
+        items: [{ text: "[ ]  a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -364,7 +364,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "open" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "open" }],
       },
       next: 1,
     });
@@ -377,8 +377,8 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "done" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "done" },
         ],
       },
       next: 2,
@@ -391,7 +391,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb", depth: 0, task: "none" }],
+        items: [{ text: "a\nb", depth: 0, ordered: false, task: "none" }],
       },
       next: 2,
     });
@@ -403,7 +403,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb", depth: 0, task: "none" }],
+        items: [{ text: "a\nb", depth: 0, ordered: false, task: "none" }],
       },
       next: 2,
     });
@@ -415,7 +415,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb", depth: 0, task: "none" }],
+        items: [{ text: "a\nb", depth: 0, ordered: false, task: "none" }],
       },
       next: 2,
     });
@@ -428,8 +428,8 @@ describe("readList contract", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b\nc\nd", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b\nc\nd", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 4,
@@ -442,7 +442,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb", depth: 0, task: "open" }],
+        items: [{ text: "a\nb", depth: 0, ordered: false, task: "open" }],
       },
       next: 2,
     });
@@ -454,7 +454,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -466,7 +466,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -478,7 +478,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -491,7 +491,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -504,7 +504,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -516,7 +516,7 @@ describe("readList contract", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });

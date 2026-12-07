@@ -46,16 +46,24 @@ describe("renderEmphasis", () => {
     expect(renderEmphasis("**a*")).toEqual("**a*");
   });
 
-  test("does not pair a run of three * markers", () => {
-    expect(renderEmphasis("***a***")).toEqual("***a***");
-  });
-
   test("runs the ~~ pass before the * pass on the same text", () => {
     expect(renderEmphasis("~~*a*~~")).toEqual("<del><em>a</em></del>");
   });
 
   test("pairs several separate pairs in one run of text", () => {
     expect(renderEmphasis("*a* and *b*")).toEqual("<em>a</em> and <em>b</em>");
+  });
+
+  test("wraps a *** pair in em around strong", () => {
+    expect(renderEmphasis("***hi***")).toEqual("<em><strong>hi</strong></em>");
+  });
+
+  test("wraps a ___ pair in em around strong", () => {
+    expect(renderEmphasis("___hi___")).toEqual("<em><strong>hi</strong></em>");
+  });
+
+  test("pairs a ** closer that is followed by a * closer", () => {
+    expect(renderEmphasis("***a** b*")).toEqual("<em><strong>a</strong> b</em>");
   });
 
   test("pairs a nested __ inside ** after the ** pass", () => {

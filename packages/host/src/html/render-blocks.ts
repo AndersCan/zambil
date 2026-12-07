@@ -10,7 +10,7 @@ import { splitBlocks } from "../blocks/split-blocks.ts";
 import { splitFrontmatter } from "@zambil/core/split-frontmatter";
 
 /** How note names become addresses. */
-export interface RenderBlocksOptions {
+interface RenderBlocksOptions {
   links: LinkResolver;
 }
 

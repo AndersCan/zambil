@@ -45,20 +45,36 @@ function emphasizePass(text: string, rule: EmphasisRule): string {
       pending = run;
       continue;
     }
-    const content = text.slice(pending.end, run.start);
-    const isPair = canOpen(text, { run: pending, rule }) && canClose(text, { run, rule });
+    const open = delimiterPiece(pending, { length: rule.marker.length, side: "open" });
+    const close = delimiterPiece(run, { length: rule.marker.length, side: "close" });
+    const content = text.slice(open.end, close.start);
+    const isPair = canOpen(text, { run: open, rule }) && canClose(text, { run: close, rule });
     if (!isPair || !isValidContent(content)) {
       pending = run;
       continue;
     }
-    const before = text.slice(cursor, pending.start);
+    const before = text.slice(cursor, open.start);
     const openTag = `<${rule.tag}>`;
     const closeTag = `</${rule.tag}>`;
     output += `${before}${openTag}${content}${closeTag}`;
-    cursor = run.end;
+    cursor = close.end;
     pending = undefined;
   }
   return output + text.slice(cursor);
+}
+
+interface DelimiterPieceOptions {
+  length: number;
+  side: "open" | "close";
+}
+
+/** The `**` pass takes the two characters of a `***` run that touch the content, so the single `*` stays outside as the `*` pass's marker. */
+function delimiterPiece(run: DelimiterRun, options: DelimiterPieceOptions): DelimiterRun {
+  const { length, side } = options;
+  if (side === "open") {
+    return { start: run.end - length, end: run.end };
+  }
+  return { start: run.start, end: run.start + length };
 }
 
 interface FindDelimiterRunsOptions {
@@ -69,10 +85,12 @@ function findDelimiterRuns(text: string, options: FindDelimiterRunsOptions): Del
   const { marker } = options;
   const character = marker.charAt(0);
   const runs: DelimiterRun[] = [];
-  /** Each match is a maximal run of one repeated character, so a marker run is kept only when it is exactly as long as the marker. */
+  /** Each match is a maximal run of one repeated character. A run is kept when it is as long as the marker, or when a two-character marker meets a run of three. */
   for (const match of text.matchAll(/(.)\1*/gs)) {
     const [run, repeated] = match;
-    if (repeated !== character || run.length !== marker.length) {
+    const isTripleForDouble = marker.length === 2 && run.length === 3;
+    const fitsMarker = run.length === marker.length || isTripleForDouble;
+    if (repeated !== character || !fitsMarker) {
       continue;
     }
     const start = match.index;

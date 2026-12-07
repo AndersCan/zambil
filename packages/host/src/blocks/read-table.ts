@@ -2,7 +2,7 @@ import type { Align, BlockRead } from "./block.ts";
 import type { VisibleLine } from "@zambil/core/scan-visible-lines";
 
 /** Where to start reading: the index of the first line. */
-export interface ReadTableOptions {
+interface ReadTableOptions {
   start: number;
 }
 

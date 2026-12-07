@@ -57,14 +57,29 @@ describe("splitBlocks", () => {
       ]),
     ).toStrictEqual([
       { kind: "table", header: ["a", "b"], align: ["none", "none"], rows: [["1", "2"]] },
-      { kind: "list", ordered: false, start: 1, items: [{ text: "item", depth: 0, task: "none" }] },
+      {
+        kind: "list",
+        ordered: false,
+        start: 1,
+        items: [{ text: "item", depth: 0, ordered: false, task: "none" }],
+      },
     ]);
   });
 
   test("a blank text line between two lists splits them into two blocks", () => {
     expect(splitBlocks([textLine("- a"), textLine(""), textLine("- b")])).toStrictEqual([
-      { kind: "list", ordered: false, start: 1, items: [{ text: "a", depth: 0, task: "none" }] },
-      { kind: "list", ordered: false, start: 1, items: [{ text: "b", depth: 0, task: "none" }] },
+      {
+        kind: "list",
+        ordered: false,
+        start: 1,
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
+      },
+      {
+        kind: "list",
+        ordered: false,
+        start: 1,
+        items: [{ text: "b", depth: 0, ordered: false, task: "none" }],
+      },
     ]);
   });
 

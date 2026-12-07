@@ -18,8 +18,8 @@ describe("readList", () => {
         ordered: true,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 0, ordered: true, task: "none" },
         ],
       },
       next: 2,
@@ -32,7 +32,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "", depth: 0, task: "none" }],
+        items: [{ text: "", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -44,7 +44,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "[x]\tb", depth: 0, task: "none" }],
+        items: [{ text: "[x]\tb", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -56,7 +56,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "done" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "done" }],
       },
       next: 1,
     });
@@ -68,7 +68,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "done" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "done" }],
       },
       next: 1,
     });
@@ -83,10 +83,10 @@ describe("readList", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 1, task: "none" },
-          { text: "c", depth: 2, task: "none" },
-          { text: "d", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 1, ordered: false, task: "none" },
+          { text: "c", depth: 2, ordered: false, task: "none" },
+          { text: "d", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 4,
@@ -100,8 +100,8 @@ describe("readList", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b\nc", depth: 1, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b\nc", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 3,
@@ -114,7 +114,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb\nc", depth: 0, task: "done" }],
+        items: [{ text: "a\nb\nc", depth: 0, ordered: false, task: "done" }],
       },
       next: 3,
     });
@@ -126,7 +126,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\nb", depth: 0, task: "none" }],
+        items: [{ text: "a\nb", depth: 0, ordered: false, task: "none" }],
       },
       next: 2,
     });
@@ -138,7 +138,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -150,7 +150,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a\n* * *", depth: 0, task: "none" }],
+        items: [{ text: "a\n* * *", depth: 0, ordered: false, task: "none" }],
       },
       next: 2,
     });
@@ -162,7 +162,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -175,8 +175,8 @@ describe("readList", () => {
         ordered: false,
         start: 1,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: false, task: "none" },
+          { text: "b", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 2,
@@ -189,7 +189,7 @@ describe("readList", () => {
         kind: "list",
         ordered: true,
         start: 2,
-        items: [{ text: "only", depth: 0, task: "none" }],
+        items: [{ text: "only", depth: 0, ordered: true, task: "none" }],
       },
       next: 1,
     });
@@ -206,7 +206,7 @@ describe("readList", () => {
         kind: "list",
         ordered: false,
         start: 1,
-        items: [{ text: "a", depth: 0, task: "none" }],
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
       },
       next: 1,
     });
@@ -223,7 +223,7 @@ describe("readList", () => {
         kind: "list",
         ordered: true,
         start: 3,
-        items: [{ text: "b", depth: 0, task: "none" }],
+        items: [{ text: "b", depth: 0, ordered: true, task: "none" }],
       },
       next: 3,
     });

@@ -7,11 +7,17 @@ const unordered = { ordered: false, start: 1, links: noLinks };
 
 interface ItemOptions {
   depth?: number;
+  ordered?: boolean;
   task?: ListItem["task"];
 }
 
 function item(text: string, options: ItemOptions = {}): ListItem {
-  return { text, depth: options.depth ?? 0, task: options.task ?? "none" };
+  return {
+    text,
+    depth: options.depth ?? 0,
+    ordered: options.ordered ?? false,
+    task: options.task ?? "none",
+  };
 }
 
 describe("renderList happy path", () => {
@@ -41,7 +47,7 @@ describe("renderList happy path", () => {
 
   test("keeps the start attribute on the top list only when nested lists open inside it", () => {
     expect(
-      renderList([item("a"), item("b", { depth: 1 }), item("c")], {
+      renderList([item("a"), item("b", { depth: 1, ordered: true }), item("c")], {
         ordered: true,
         start: 7,
         links: noLinks,
@@ -112,5 +118,31 @@ describe("renderList errors", () => {
         unordered,
       ),
     ).not.toThrow();
+  });
+});
+
+describe("renderList nested list tags", () => {
+  test("nests a bullet under an ordered item inside an ol", () => {
+    const stepItems = [item("step", { ordered: true }), item("detail", { depth: 1 })];
+    expect(renderList(stepItems, { ordered: true, start: 1, links: noLinks })).toEqual(
+      "<ol><li>step<ul><li>detail</li></ul></li></ol>",
+    );
+  });
+
+  test("nests a numbered item under a bullet inside a ul", () => {
+    const mixedItems = [item("a"), item("b", { depth: 1, ordered: true })];
+    expect(renderList(mixedItems, unordered)).toEqual("<ul><li>a<ol><li>b</li></ol></li></ul>");
+  });
+
+  test("closes two nested levels with the tag each opened with", () => {
+    const deepItems = [
+      item("a"),
+      item("b", { depth: 1 }),
+      item("c", { depth: 2, ordered: true }),
+      item("d"),
+    ];
+    expect(renderList(deepItems, unordered)).toEqual(
+      "<ul><li>a<ul><li>b<ol><li>c</li></ol></li></ul></li><li>d</li></ul>",
+    );
   });
 });

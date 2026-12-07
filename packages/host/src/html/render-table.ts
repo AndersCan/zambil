@@ -2,7 +2,7 @@ import type { Align, Block, LinkResolver } from "../blocks/block.ts";
 import { renderInline } from "../inline/render-inline.ts";
 
 /** How note names become addresses. */
-export interface RenderTableOptions {
+interface RenderTableOptions {
   links: LinkResolver;
 }
 

@@ -101,7 +101,12 @@ describe("renderBlocks", () => {
 
   test("table and list delegate and keep their own output", () => {
     const blocks: Block[] = [
-      { kind: "list", ordered: false, start: 1, items: [{ text: "a", depth: 0, task: "none" }] },
+      {
+        kind: "list",
+        ordered: false,
+        start: 1,
+        items: [{ text: "a", depth: 0, ordered: false, task: "none" }],
+      },
       { kind: "table", header: ["H"], align: [], rows: [] },
     ];
     expect(renderBlocks(blocks, options)).toStrictEqual(
@@ -133,6 +138,97 @@ describe("renderMarkdown", () => {
   test("a raw HTML tag in a paragraph is escaped, not run", () => {
     expect(renderMarkdown("<script>x</script>", options)).toStrictEqual(
       "<p>&lt;script&gt;x&lt;/script&gt;</p>",
+    );
+  });
+});
+
+describe("notes from real use", () => {
+  function resolveNoteLink(noteName: string): string | undefined {
+    return noteName === "My Note" || noteName === "Note" ? `/n/${noteName}` : undefined;
+  }
+
+  function renderNote(markdown: string): string {
+    return renderMarkdown(markdown, { links: resolveNoteLink });
+  }
+
+  const xssPayloads = [
+    "[x](javascript:alert(1))",
+    "[x]( JaVaScRiPt:alert(1))",
+    "[x](java\tscript:alert(1))",
+    "[x](\u0001javascript:alert(1))",
+    "[x](data:text/html,<script>)",
+    "[x](vbscript:x)",
+    "[x](&#106;avascript:alert(1))",
+    '![a"onerror=alert(1)](x.png)',
+    '[[a"><img src=x onerror=1>]]',
+    '[[Note#"><b>|y]]',
+    '```js" onclick="x\nc\n```',
+    '```zambil-"><script>\nx\n```',
+    '> [!x"onclick=1]\n> b',
+    '# a"><script>',
+    '#tag"x',
+    "- [x] <script>",
+    "| a<b> |\n|---|\n| <i> |",
+    "`<script>`",
+    "$<script>$",
+    "$$\n</div><script>\n$$",
+    '![[a"b]]',
+    '[<img>](https://x"y)',
+  ];
+
+  test("a price range like $5-$10 is plain text, not math", () => {
+    expect(renderNote("Costs $5-$10 per month")).toStrictEqual("<p>Costs $5-$10 per month</p>");
+  });
+
+  test("prices in parentheses are plain text, not math", () => {
+    expect(renderNote("Pick ($5) or ($10)")).toStrictEqual("<p>Pick ($5) or ($10)</p>");
+  });
+
+  test("bullets nested under a numbered item stay bullets", () => {
+    expect(renderNote("1. step\n   - detail")).toStrictEqual(
+      "<ol><li>step<ul><li>detail</li></ul></li></ol>",
+    );
+  });
+
+  test("a tag on the second line of a paragraph is a tag", () => {
+    expect(renderNote("first line\n#todo")).toStrictEqual(
+      '<p>first line<br>\n<span class="tag">#todo</span></p>',
+    );
+  });
+
+  test("an obsidian link with %20 resolves to the note", () => {
+    expect(renderNote("[x](My%20Note.md)")).toStrictEqual(
+      '<p><a class="internal-link" href="/n/My Note">x</a></p>',
+    );
+  });
+
+  test("an obsidian link with a heading resolves to the note", () => {
+    expect(renderNote("[x](Note.md#Intro)")).toStrictEqual(
+      '<p><a class="internal-link" href="/n/Note#intro">x</a></p>',
+    );
+  });
+
+  test("a url with parentheses keeps its closing paren", () => {
+    expect(renderNote("[w](https://en.wikipedia.org/wiki/Foo_(bar))")).toStrictEqual(
+      '<p><a href="https://en.wikipedia.org/wiki/Foo_(bar)">w</a></p>',
+    );
+  });
+
+  test("triple-asterisk bold italic renders strong", () => {
+    expect(renderNote("***hi***")).toStrictEqual("<p><em><strong>hi</strong></em></p>");
+  });
+
+  test("a protocol-relative image does not render an img", () => {
+    expect(renderNote("![x](//evil.example/p.png)")).toStrictEqual("<p>x</p>");
+  });
+
+  test("a protocol-relative link does not render an anchor", () => {
+    expect(renderNote("[x](\\\\evil.example)")).toStrictEqual("<p>x</p>");
+  });
+
+  test.each(xssPayloads)("xss payload %j renders no executable or raw markup", (payload) => {
+    expect(renderNote(payload)).not.toMatch(
+      /<script|<img src=x|<[^>]*\son\w+=|href="\s*(javascript|data|vbscript)|<b>|<i>/i,
     );
   });
 });

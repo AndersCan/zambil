@@ -1,36 +1,43 @@
 import { escapeHtml } from "./escape-html.ts";
+import { headingSlug } from "./heading-slug.ts";
 import type { LinkResolver } from "../blocks/block.ts";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 
 /** The link's url, whether it is an image, and how note names become addresses. */
-export interface RenderMarkdownLinkOptions {
+interface RenderMarkdownLinkOptions {
   url: string;
   image: boolean;
   links: LinkResolver;
 }
 
 interface NoteLinkOptions {
-  name: string;
+  path: string;
+  heading: string;
   links: LinkResolver;
 }
 
 const ALLOWED_SCHEME = /^(?:https?:\/\/|mailto:)/i;
 const SCHEME_BEFORE_PATH = /^[^/?#]*:/;
+const PROTOCOL_RELATIVE = /^[/\\]{2}/;
 const MARKDOWN_SUFFIX = /\.md$/i;
 const HTML_TAG = /<[^>]*>/g;
 
 /**
- * HTML for `[label](url)`, or for `![label](url)` when `image`; `label` is HTML already. A url with a
- * scheme other than http, https or mailto gives `label` alone. A relative `.md` url links to a note
- * through `links`, so a caller must pass a resolver that can answer for any note name.
+ * HTML for `[label](url)`, or `![label](url)` when `image`; `label` is HTML already. A scheme other
+ * than http, https or mailto, or a start of two slashes or backslashes, gives `label` alone. A
+ * relative `.md` path links to its note through `links`: percent-decoded when it decodes, with a
+ * `#heading` suffix added to the address as `#` plus its `headingSlug`.
  */
 export function renderMarkdownLink(label: string, options: RenderMarkdownLinkOptions): string {
   const url = options.url.trim();
   if (!isAllowedUrl(url)) {
     return label;
   }
-  if (isNoteUrl(url)) {
-    return renderNoteLink(label, { name: parseLinkTarget(url), links: options.links });
+  const hash = url.indexOf("#");
+  const path = hash === -1 ? url : url.slice(0, hash);
+  if (isNoteUrl(path)) {
+    const heading = hash === -1 ? "" : url.slice(hash + 1);
+    return renderNoteLink(label, { path, heading, links: options.links });
   }
   if (options.image) {
     const alt = label.replace(HTML_TAG, "");
@@ -40,17 +47,29 @@ export function renderMarkdownLink(label: string, options: RenderMarkdownLinkOpt
 }
 
 function isAllowedUrl(url: string): boolean {
-  return ALLOWED_SCHEME.test(url) || !SCHEME_BEFORE_PATH.test(url);
+  return (
+    !PROTOCOL_RELATIVE.test(url) && (ALLOWED_SCHEME.test(url) || !SCHEME_BEFORE_PATH.test(url))
+  );
 }
 
-function isNoteUrl(url: string): boolean {
-  return !SCHEME_BEFORE_PATH.test(url) && MARKDOWN_SUFFIX.test(url);
+function isNoteUrl(path: string): boolean {
+  return !SCHEME_BEFORE_PATH.test(path) && MARKDOWN_SUFFIX.test(path);
 }
 
 function renderNoteLink(label: string, options: NoteLinkOptions): string {
-  const address = options.links(options.name);
+  const address = options.links(parseLinkTarget(decodePath(options.path)));
   if (address === undefined) {
     return `<a class="internal-link is-unresolved">${label}</a>`;
   }
-  return `<a class="internal-link" href="${escapeHtml(address)}">${label}</a>`;
+  const slug = headingSlug(options.heading);
+  const href = slug === "" ? address : `${address}#${slug}`;
+  return `<a class="internal-link" href="${escapeHtml(href)}">${label}</a>`;
+}
+
+function decodePath(path: string): string {
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
 }

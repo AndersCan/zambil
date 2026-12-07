@@ -4,13 +4,19 @@ import { renderList } from "./render-list.ts";
 
 interface ItemOptions {
   depth?: number;
+  ordered?: boolean;
   task?: ListItem["task"];
 }
 
 const noLinks: LinkResolver = () => undefined;
 
 function makeListItem(text: string, options: ItemOptions = {}): ListItem {
-  return { text, depth: options.depth ?? 0, task: options.task ?? "none" };
+  return {
+    text,
+    depth: options.depth ?? 0,
+    ordered: options.ordered ?? false,
+    task: options.task ?? "none",
+  };
 }
 
 function orderedAt(start: number) {
@@ -58,10 +64,10 @@ describe("renderList", () => {
     );
   });
 
-  test("opens a nested ol as a plain ol, without a start attribute, whatever the start", () => {
-    expect(renderList([makeListItem("a"), makeListItem("b", { depth: 1 })], orderedAt(3))).toEqual(
-      '<ol start="3"><li>a<ol><li>b</li></ol></li></ol>',
-    );
+  test("opens a nested ol by its first item's ordered, without a start attribute, whatever the start", () => {
+    expect(
+      renderList([makeListItem("a"), makeListItem("b", { depth: 1, ordered: true })], orderedAt(3)),
+    ).toEqual('<ol start="3"><li>a<ol><li>b</li></ol></li></ol>');
   });
 
   test("opens a deeper item's list inside the open li before it", () => {

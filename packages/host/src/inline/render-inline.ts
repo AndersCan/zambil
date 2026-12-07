@@ -5,14 +5,15 @@ import { renderMarkdownLink } from "./render-markdown-link.ts";
 import { renderWikilink } from "./render-wikilink.ts";
 
 /** How note names become addresses. */
-export interface RenderInlineOptions {
+interface RenderInlineOptions {
   links: LinkResolver;
 }
 
 /**
- * HTML for one block's raw Markdown text, with the constructs and their priority as the contract
- * defines them. Text no construct claims is escaped and emphasised in runs that stop at each
- * construct and at each newline. An unclosed construct stays plain text.
+ * HTML for one block's raw Markdown text. Text no construct claims is escaped and emphasised in runs
+ * that stop at each construct and newline; an unclosed construct stays text. A `$` before a digit
+ * never closes math (`$5-$10` is text). A tag starts the text or follows whitespace. A link url ends
+ * at the `)` that balances its parentheses.
  */
 export function renderInline(text: string, options: RenderInlineOptions): string {
   let html = "";
@@ -46,6 +47,8 @@ interface Construct {
 
 const TAG_NAME = /^[\p{L}0-9_/-]+/u;
 const ALL_DIGITS = /^[0-9]+$/;
+const DIGIT = /^[0-9]$/;
+const WHITESPACE = /^\s$/;
 
 function renderPlain(raw: string): string {
   return raw === "" ? "" : renderEmphasis(escapeHtml(raw));
@@ -114,7 +117,8 @@ function matchMath(scan: ScanPosition): Construct | undefined {
     const before = text.charAt(cursor - 1);
     const after = text.charAt(cursor + 1);
     const isBlockedCloser = before === " " || before === "$";
-    if (isBlockedCloser || after === "$") {
+    const isBlockedAfter = after === "$" || DIGIT.test(after);
+    if (isBlockedCloser || isBlockedAfter) {
       continue;
     }
     const content = escapeHtml(text.slice(contentStart, cursor));
@@ -151,7 +155,7 @@ function matchMarkdownLink(scan: ScanPosition): Construct | undefined {
     return undefined;
   }
   const urlStart = labelEnd + 2;
-  const urlEnd = text.indexOf(")", urlStart);
+  const urlEnd = findUrlEnd(text, { start: urlStart });
   if (urlEnd === -1) {
     return undefined;
   }
@@ -160,12 +164,37 @@ function matchMarkdownLink(scan: ScanPosition): Construct | undefined {
   return { end: urlEnd + 1, html: renderMarkdownLink(label, { url, image, links }) };
 }
 
+interface FindUrlEndOptions {
+  start: number;
+}
+
+function findUrlEnd(text: string, options: FindUrlEndOptions): number {
+  let depth = 0;
+  for (const [offset, character] of text.slice(options.start).split("").entries()) {
+    const cursor = options.start + offset;
+    switch (character) {
+      case "(":
+        depth += 1;
+        break;
+      case ")":
+        if (depth === 0) {
+          return cursor;
+        }
+        depth -= 1;
+        break;
+      default:
+        break;
+    }
+  }
+  return -1;
+}
+
 function matchTag(scan: ScanPosition): Construct | undefined {
   const { text, index } = scan;
   if (text.charAt(index) !== "#") {
     return undefined;
   }
-  if (index > 0 && text.charAt(index - 1) !== " ") {
+  if (index > 0 && !WHITESPACE.test(text.charAt(index - 1))) {
     return undefined;
   }
   const name = TAG_NAME.exec(text.slice(index + 1))?.[0] ?? "";

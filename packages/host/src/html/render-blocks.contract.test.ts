@@ -35,8 +35,8 @@ describe("renderBlocks contract", () => {
         ordered: true,
         start: 3,
         items: [
-          { text: "a", depth: 0, task: "none" },
-          { text: "b", depth: 0, task: "none" },
+          { text: "a", depth: 0, ordered: true, task: "none" },
+          { text: "b", depth: 0, ordered: true, task: "none" },
         ],
       },
     ];

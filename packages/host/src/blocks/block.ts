@@ -4,10 +4,14 @@ export type Align = "left" | "center" | "right" | "none";
 /** A checkbox at the start of a list item: `[ ]` is open, any other single character is done. */
 export type Task = "open" | "done" | "none";
 
-/** One item of a list. `text` is the item's raw Markdown, without the marker or the checkbox. */
+/**
+ * One item of a list. `text` is the item's raw Markdown, without the marker or the checkbox, and
+ * `ordered` is whether the item's own marker is a number.
+ */
 export interface ListItem {
   text: string;
   depth: number;
+  ordered: boolean;
   task: Task;
 }
 

@@ -3,7 +3,7 @@ import { type ListMarker, listMarkerOf } from "./list-marker.ts";
 import type { VisibleLine } from "@zambil/core/scan-visible-lines";
 
 /** Where to start reading: the index of the first line. */
-export interface ReadListOptions {
+interface ReadListOptions {
   start: number;
 }
 
@@ -60,7 +60,7 @@ interface ItemOfOptions {
 
 function itemOf(marker: ListMarker, options: ItemOfOptions): ListItem {
   const { task, text } = taskOf(marker.rest);
-  return { text, depth: options.depth, task };
+  return { text, depth: options.depth, ordered: marker.ordered, task };
 }
 
 function taskOf(rest: string): { task: Task; text: string } {

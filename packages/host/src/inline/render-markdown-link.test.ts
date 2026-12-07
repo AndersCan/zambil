@@ -5,6 +5,8 @@ import { renderMarkdownLink } from "./render-markdown-link.ts";
 const fixedLinks: LinkResolver = () => "ADDR";
 const namedLinks: LinkResolver = (name) => `/n/${name}`;
 const unresolvedLinks: LinkResolver = () => undefined;
+const knownLinks: LinkResolver = (name) =>
+  name === "My Note" || name === "Note" ? `/n/${name}` : undefined;
 
 describe("renderMarkdownLink", () => {
   test("renders an https link with its label", () => {
@@ -88,10 +90,58 @@ describe("renderMarkdownLink", () => {
     );
   });
 
-  test("a note url with a fragment after .md is a plain link", () => {
-    expect(renderMarkdownLink("L", { url: "a.md#x", image: false, links: fixedLinks })).toEqual(
-      '<a href="a.md#x">L</a>',
+  test("a note url with a fragment after .md links to the heading's slug", () => {
+    expect(renderMarkdownLink("L", { url: "a.md#x", image: false, links: namedLinks })).toEqual(
+      '<a class="internal-link" href="/n/a#x">L</a>',
     );
+  });
+
+  test("a note url with a percent-encoded path links to the decoded note name", () => {
+    expect(
+      renderMarkdownLink("x", { url: "My%20Note.md", image: false, links: knownLinks }),
+    ).toEqual('<a class="internal-link" href="/n/My Note">x</a>');
+  });
+
+  test("a note url whose path does not decode keeps the path as written", () => {
+    expect(renderMarkdownLink("x", { url: "100%.md", image: false, links: namedLinks })).toEqual(
+      '<a class="internal-link" href="/n/100%">x</a>',
+    );
+  });
+
+  test("a note url with a heading gives the note address with the heading's slug", () => {
+    expect(
+      renderMarkdownLink("x", { url: "Note.md#Intro", image: false, links: knownLinks }),
+    ).toEqual('<a class="internal-link" href="/n/Note#intro">x</a>');
+  });
+
+  test("an unresolved note with a heading keeps the is-unresolved form", () => {
+    expect(
+      renderMarkdownLink("x", { url: "Missing.md#Intro", image: false, links: unresolvedLinks }),
+    ).toEqual('<a class="internal-link is-unresolved">x</a>');
+  });
+
+  test.each(["//evil.example/p.png", "\\\\evil.example", "/\\evil", "\\/evil"])(
+    "a url starting with two slashes or backslashes (%s) gives the label alone",
+    (url) => {
+      expect(renderMarkdownLink("L", { url, image: false, links: fixedLinks })).toEqual("L");
+      expect(renderMarkdownLink("L", { url, image: true, links: fixedLinks })).toEqual("L");
+    },
+  );
+
+  test("a javascript: url with a quoted https string gives the label alone", () => {
+    expect(
+      renderMarkdownLink("label", {
+        url: "javascript:alert('https://a')",
+        image: false,
+        links: fixedLinks,
+      }),
+    ).toEqual("label");
+  });
+
+  test("a note link keeps inline tags in its label", () => {
+    expect(
+      renderMarkdownLink("<em>x</em>", { url: "note.md", image: false, links: () => "/n" }),
+    ).toEqual('<a class="internal-link" href="/n"><em>x</em></a>');
   });
 
   test("an absolute https url ending in .md is a plain link", () => {

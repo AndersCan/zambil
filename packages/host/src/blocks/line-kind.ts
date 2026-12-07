@@ -1,5 +1,5 @@
 /** A heading line's level (count of `#`) and its text. */
-export interface Heading {
+interface Heading {
   level: number;
   text: string;
 }

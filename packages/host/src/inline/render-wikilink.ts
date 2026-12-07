@@ -4,7 +4,7 @@ import type { LinkResolver } from "../blocks/block.ts";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 
 /** Whether the link was an embed (`![[…]]`), and how note names become addresses. */
-export interface RenderWikilinkOptions {
+interface RenderWikilinkOptions {
   embed: boolean;
   links: LinkResolver;
 }

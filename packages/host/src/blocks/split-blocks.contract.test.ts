@@ -141,9 +141,9 @@ describe("splitBlocks contract", () => {
           ordered: false,
           start: 1,
           items: [
-            { text: "a", depth: 0, task: "none" },
-            { text: "b", depth: 1, task: "none" },
-            { text: "c", depth: 0, task: "none" },
+            { text: "a", depth: 0, ordered: false, task: "none" },
+            { text: "b", depth: 1, ordered: false, task: "none" },
+            { text: "c", depth: 0, ordered: false, task: "none" },
           ],
         },
       ]);
@@ -156,8 +156,8 @@ describe("splitBlocks contract", () => {
           ordered: true,
           start: 3,
           items: [
-            { text: "x", depth: 0, task: "open" },
-            { text: "y", depth: 0, task: "done" },
+            { text: "x", depth: 0, ordered: true, task: "open" },
+            { text: "y", depth: 0, ordered: true, task: "done" },
           ],
         },
       ]);
@@ -196,7 +196,12 @@ describe("splitBlocks contract", () => {
     test("a list line ends a paragraph", () => {
       expect(splitBlocks([textLine("a"), textLine("- b")])).toStrictEqual([
         { kind: "paragraph", text: "a" },
-        { kind: "list", ordered: false, start: 1, items: [{ text: "b", depth: 0, task: "none" }] },
+        {
+          kind: "list",
+          ordered: false,
+          start: 1,
+          items: [{ text: "b", depth: 0, ordered: false, task: "none" }],
+        },
       ]);
     });
 

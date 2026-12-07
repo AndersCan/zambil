@@ -76,8 +76,8 @@ describe("renderInline", () => {
   });
 
   describe("tags", () => {
-    test("a tag after a newline is not a tag, because only a space counts", () => {
-      expect(renderInline("a\n#tag", unresolved)).toEqual("a<br>\n#tag");
+    test("a tag after a newline is a tag", () => {
+      expect(renderInline("a\n#tag", unresolved)).toEqual('a<br>\n<span class="tag">#tag</span>');
     });
 
     test("a tag may hold a slash and a hyphen", () => {
@@ -106,6 +106,44 @@ describe("renderInline", () => {
 
     test("a link inside a math span is math", () => {
       expect(renderInline("$[a](b)$", unresolved)).toEqual('<span class="math">[a](b)</span>');
+    });
+  });
+
+  describe("contract cases", () => {
+    test("a dollar before a digit does not close math", () => {
+      expect(renderInline("Costs $5-$10 per month", unresolved)).toEqual("Costs $5-$10 per month");
+    });
+
+    test("parenthesised dollar amounts are not math", () => {
+      expect(renderInline("Pick ($5) or ($10)", unresolved)).toEqual("Pick ($5) or ($10)");
+    });
+
+    test("$x$ and $y$ still render two math spans", () => {
+      expect(renderInline("$x$ and $y$", unresolved)).toEqual(
+        '<span class="math">x</span> and <span class="math">y</span>',
+      );
+    });
+
+    test("a tag after a newline is a tag", () => {
+      expect(renderInline("first line\n#todo", unresolved)).toEqual(
+        'first line<br>\n<span class="tag">#todo</span>',
+      );
+    });
+
+    test("a tag inside a word is not a tag", () => {
+      expect(renderInline("a#b", unresolved)).toEqual("a#b");
+    });
+
+    test("a link url may hold balanced parentheses", () => {
+      expect(renderInline("[w](https://en.wikipedia.org/wiki/Foo_(bar))", unresolved)).toEqual(
+        '<a href="https://en.wikipedia.org/wiki/Foo_(bar)">w</a>',
+      );
+    });
+
+    test("an unbalanced link url is not a link", () => {
+      expect(renderInline("[w](https://x.org/Foo_(bar)", unresolved)).toEqual(
+        "[w](https://x.org/Foo_(bar)",
+      );
     });
   });
 });
