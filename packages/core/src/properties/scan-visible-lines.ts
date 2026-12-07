@@ -74,6 +74,8 @@ export function hasUnclosedComment(content: string): boolean {
 
 const indentedPattern = /^(?: {4}|\t)/;
 const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+// A setext underline (`===` or `---` under a paragraph) and a thematic break both end the block before them.
+const blockEndPattern = /^ {0,3}(?:=+|-+|(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
 
 function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   const lines: VisibleLine[] = [];
@@ -97,7 +99,8 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     const isIndentedCode: boolean =
       !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
-    mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text);
+    mayBeIndentedCode =
+      isBlank || isIndentedCode || headingPattern.test(text) || blockEndPattern.test(text);
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
       lines.push({ kind: "text", text });

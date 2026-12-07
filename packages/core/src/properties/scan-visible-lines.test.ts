@@ -40,6 +40,27 @@ describe("scanVisibleLines", () => {
     ]);
   });
 
+  test("an indented code line after a setext heading underline does not open a comment", () => {
+    expect(scanVisibleLines("Title\n=====\n    %% secret\n\nVisible after")).toEqual([
+      { kind: "text", text: "Title" },
+      { kind: "text", text: "=====" },
+      { kind: "text", text: "    %% secret" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible after" },
+    ]);
+  });
+
+  test("an indented code line after a thematic break does not open a comment", () => {
+    expect(scanVisibleLines("Text\n\n---\n    %% secret\n\nVisible after")).toEqual([
+      { kind: "text", text: "Text" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "---" },
+      { kind: "text", text: "    %% secret" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible after" },
+    ]);
+  });
+
   test("an indented code block goes on over its next indented line", () => {
     expect(scanVisibleLines("    code\n    %% still code\n\nVisible")).toEqual([
       { kind: "text", text: "    code" },
