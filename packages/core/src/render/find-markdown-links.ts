@@ -1,14 +1,14 @@
-import { isFile } from "../repo/is-file.ts";
-import { isInSpan, codeSpans } from "../properties/code-spans.ts";
+import { codeSpans, isInSpan } from "../properties/code-spans.ts";
 import { join, posix } from "node:path";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
+import { isFile } from "../repo/is-file.ts";
 import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
-import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 import type { Wikilink } from "./find-wikilinks.ts";
+import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
 /** `[text](target)` links, and `![text](target)` embeds. The target is a destination, with an optional title. */
 const markdownLinkPattern =
-  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|[^\s()<>]+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
+  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|(?:[^\s()<>]|\([^\s()<>]*\))+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -34,7 +34,9 @@ function isSkippedPlace(path: string): boolean {
 function isInSkillFolder(path: string, options: MarkdownLinkOptions): boolean {
   return options.repo.notes.some((note) => {
     if (note.kind !== "skill" || note.path === path) return false;
-    return path.startsWith(`${posix.dirname(note.path)}/`);
+    const dir = posix.dirname(note.path);
+    const folder = `${dir}/`;
+    return path.startsWith(folder);
   });
 }
 
@@ -55,8 +57,8 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   const hash = inner.indexOf("#");
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);
   const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
-  if (pathPart === "" || schemePattern.test(pathPart) || pathPart.startsWith("/")) return undefined;
-  if (pathPart.startsWith("//")) return undefined;
+  const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
+  if (!isLocal || pathPart.startsWith("//")) return undefined;
   const path = decode(pathPart);
   const fragment = decode(fragmentPart);
   if (!path.toLowerCase().endsWith(".md")) return undefined;
@@ -64,8 +66,8 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   if (candidate === ".." || candidate.startsWith("../")) return undefined;
   const lowered = candidate.toLowerCase();
   const note =
-    options.repo.notes.find((item) => item.path === candidate) ??
-    options.repo.notes.find((item) => item.path.toLowerCase() === lowered);
+    options.repo.notes.find((known) => known.path === candidate) ??
+    options.repo.notes.find((known) => known.path.toLowerCase() === lowered);
   if (note === undefined) {
     if (isSkippedPlace(candidate) || isInSkillFolder(candidate, options)) return undefined;
     if (isFile(join(options.repo.root, candidate))) return undefined;
