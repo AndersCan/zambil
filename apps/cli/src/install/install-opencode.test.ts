@@ -93,6 +93,19 @@ describe("zambil install --harness opencode", () => {
     });
   });
 
+  test("writes no plugin when zambil.json does not parse", async () => {
+    const { config, repo, plugin, hooks } = await testMachine();
+    await writeFile(hooks, "{ not json");
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    expect({ code: result.code, pluginWritten: existsSync(plugin) }).toEqual({
+      code: 1,
+      pluginWritten: false,
+    });
+  });
+
   test("says the plugin and the hooks are up to date on a second install, and says that session-start notes wait for the first prompt", async () => {
     const { config, repo, plugin, hooks } = await testMachine();
     const args = ["--repo", repo, "--offline", "--harness", "opencode"];
@@ -131,6 +144,35 @@ describe("zambil install --harness opencode", () => {
       startsWith: result.stderr.startsWith(`zambil changed nothing in ${hooks}: `),
       hooksText: await readFile(hooks, "utf8"),
     }).toEqual({ code: 1, startsWith: true, hooksText: "{ not json" });
+  });
+
+  test("says zambil.json changed and the plugin was not written when the plugins folder is read-only", async () => {
+    const { config, repo, plugin, hooks, opencode } = await testMachine();
+    const plugins = join(opencode, "plugins");
+    await mkdir(plugins);
+    await chmod(plugins, 0o555);
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    expect({
+      code: result.code,
+      hooksWritten: existsSync(hooks),
+      startsWithChanged: result.stderr.startsWith(
+        `zambil changed ${hooks}, but did not write ${plugin}: `,
+      ),
+      saysHowToFinish: result.stderr.includes(
+        "Fix the folder, then run zambil install --harness opencode again.\n",
+      ),
+      saidChangedNothing: result.stderr.includes("changed nothing"),
+    }).toEqual({
+      code: 1,
+      hooksWritten: true,
+      startsWithChanged: true,
+      saysHowToFinish: true,
+      saidChangedNothing: false,
+    });
+    await chmod(plugins, 0o755);
   });
 
   test("uninstall keeps a plugin whose text is not zambil's and says so", async () => {
