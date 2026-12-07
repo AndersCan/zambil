@@ -4,7 +4,8 @@
   "changelog": "default",
   "packages": {
     "zambil": {
-      "sourcePaths": ["../../packages/*/src/**", "!../../packages/*/src/**/*.test.ts"]
+      "sourcePaths": ["../../packages/*/src/**", "!../../packages/*/src/**/*.test.ts"],
+      "changedFilePatterns": ["**/!(README.md|CHANGELOG.md)"]
     }
   }
 }
