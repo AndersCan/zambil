@@ -276,27 +276,53 @@ A name that zambil does not have is an error in `zambil check`. A harness name, 
 
 zambil reports two kinds of problem. An error makes `zambil check` exit with 1. A warning does not change the exit code.
 
-| Problem                                                            | Kind    |
-| ------------------------------------------------------------------ | ------- |
-| Two notes share a name or an alias.                                | error   |
-| The frontmatter is not valid YAML, or not a list of properties.    | error   |
-| A property has the wrong shape.                                    | error   |
-| `expires` is not a date.                                           | error   |
-| `when-expired` names a note that does not exist.                   | error   |
-| `script` points outside the repo, or to a missing file.            | error   |
-| A skill has a `name` that is not its folder name, or a `script`.   | error   |
-| A `SKILL.md` is in the root of the repo.                           | error   |
-| An agent has a `name` that is not its filename, or a `script`.     | error   |
-| A skill has `agent: true`, or a note has another bad `agent`.      | error   |
-| A note cannot be read.                                             | error   |
-| A skill or an agent has no `description`.                          | warning |
-| `when-expired` without `expires`, or `run-with` without `script`.  | warning |
-| A path in `paths` is not a full path and does not start with `~/`. | warning |
-| A name in `projects` holds a `/`.                                  | warning |
-| Obsidian cannot link to a name or an alias.                        | warning |
-| A folder cannot be read.                                           | warning |
-| `hooks` names a hook that zambil does not have.                    | error   |
-| A note has `tools`, which zambil no longer reads.                  | warning |
+| Problem                                                             | Kind    |
+| ------------------------------------------------------------------- | ------- |
+| Two notes share a name or an alias.                                 | error   |
+| The frontmatter is not valid YAML, or not a list of properties.     | error   |
+| A property has the wrong shape.                                     | error   |
+| `expires` is not a date.                                            | error   |
+| `when-expired` names a note that does not exist.                    | error   |
+| `script` points outside the repo, or to a missing file.             | error   |
+| A skill has a `name` that is not its folder name, or a `script`.    | error   |
+| A `SKILL.md` is in the root of the repo.                            | error   |
+| An agent has a `name` that is not its filename, or a `script`.      | error   |
+| A skill has `agent: true`, or a note has another bad `agent`.       | error   |
+| A note cannot be read.                                              | error   |
+| A skill or an agent has no `description`.                           | warning |
+| `when-expired` without `expires`, or `run-with` without `script`.   | warning |
+| A path in `paths` is not a full path and does not start with `~/`.  | warning |
+| A name in `projects` holds a `/`.                                   | warning |
+| Obsidian cannot link to a name or an alias.                         | warning |
+| A folder cannot be read.                                            | warning |
+| `hooks` names a hook that zambil does not have.                     | error   |
+| A note has `tools`, which zambil no longer reads.                   | warning |
+| A `zambil-questions` block does not parse, or has no closing fence. | error   |
+| A fenced block names a `zambil-` widget that zambil does not have.  | warning |
+
+## Widgets
+
+A widget is a fenced code block whose language is `zambil-` and the widget's name. Obsidian, GitHub and the agent see the block as plain text, so it must read well that way. zambil has a fixed list of widgets, and a note never ships code. `zambil check` reports a block that does not parse, and warns about a widget name it does not know.
+
+### Questions
+
+`zambil-questions` holds questions for a person, as a YAML list:
+
+````text
+```zambil-questions
+- id: storage
+  ask: Where do plan files live?
+  options: [zambil notes folder, /work/plans]
+  recommend: zambil notes folder
+  answer:
+```
+````
+
+- `id` is lowercase letters, digits and `-`, and unique in the block.
+- `ask` is the question. `options` lists two or more different choices.
+- `recommend` and `answer`, when set, are one of the options. An empty `answer` means that the question is open.
+
+The core's `setAnswer` writes an answer into the block and keeps every other byte of the file. It needs each question to start with `- id:`.
 
 ## Rendering
 
