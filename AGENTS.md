@@ -83,7 +83,7 @@ If a rebase stops on a conflict in these files, do not edit `pnpm-lock.yaml` by 
 
 ## Before you push
 
-If your change is in `apps/cli` or in the `src` of a package, add a bump file in `.bumpy/`, or CI fails. `docs/releases.md` tells how to write one and how a release is made.
+If your change is in `apps/cli` (except its root `README.md` and `CHANGELOG.md`) or in the `src` of a package, add a bump file in `.bumpy/`, or CI fails. `docs/releases.md` tells how to write one and how a release is made.
 
 Run `pnpm run ready`. CI runs `pnpm run check` and `pnpm test` on each pull request and on each push to `main`. If CI fails, the PR does not land.
 
