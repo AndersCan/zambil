@@ -315,3 +315,67 @@ test("a folder moved in that holds only an unreadable folder warns and does not 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("a folder of notes moved out of the root calls onChange", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const away = mkdtempSync(join(tmpdir(), "watch-away-"));
+  mkdirSync(join(root, "a"));
+  writeFileSync(join(root, "a", "note.md"), "# n");
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    renameSync(join(root, "a"), join(away, "a"));
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(away, { recursive: true, force: true });
+  }
+});
+
+test("a nested folder moved out and made again is watched, and the moved copy is not", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const away = mkdtempSync(join(tmpdir(), "watch-away-"));
+  mkdirSync(join(root, "a", "b"), { recursive: true });
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    renameSync(join(root, "a"), join(away, "a"));
+    await sleep(100);
+    mkdirSync(join(root, "a", "b"), { recursive: true });
+    await sleep(delayMs * 3);
+    const callsBefore = watched.callCount();
+    writeFileSync(join(away, "a", "b", "outside.md"), "# o");
+    await sleep(delayMs * 3);
+    const callsAfterOutside = watched.callCount();
+    writeFileSync(join(root, "a", "b", "note.md"), "# n");
+    await sleep(delayMs * 3);
+    expect([callsAfterOutside, watched.callCount()]).toStrictEqual([callsBefore, callsBefore + 1]);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(away, { recursive: true, force: true });
+  }
+});
+
+test("a folder moved in over an empty folder of the same name is watched", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const away = mkdtempSync(join(tmpdir(), "watch-away-"));
+  mkdirSync(join(root, "a"));
+  mkdirSync(join(away, "a"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    renameSync(join(away, "a"), join(root, "a"));
+    await sleep(delayMs * 3);
+    const callsBefore = watched.callCount();
+    writeFileSync(join(root, "a", "note.md"), "# n");
+    await sleep(delayMs * 3);
+    expect(watched.callCount()).toStrictEqual(callsBefore + 1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+    rmSync(away, { recursive: true, force: true });
+  }
+});
