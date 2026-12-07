@@ -16,6 +16,7 @@ export const parserSharedFiles = [
   "../is-never.ts",
   "../repo/configuration-repo.ts",
   "../repo/find-note.ts",
+  "../repo/index-names.ts",
 ];
 
 /**

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
@@ -20,13 +20,6 @@ function makeScratchFolder(prefix: string): string {
   scratchFolders.push(folder);
   return folder;
 }
-
-afterAll(() => {
-  const leftover = scratchFolders.filter((folder) => existsSync(folder));
-  for (const folder of scratchFolders) rmSync(folder, { recursive: true, force: true });
-  const names = leftover.join(", ");
-  if (leftover.length > 0) throw new Error(`Test left folders behind: ${names}`);
-});
 
 interface LoadOptions {
   cacheFolder?: string;

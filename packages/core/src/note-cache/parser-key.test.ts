@@ -8,18 +8,30 @@ const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
 const importPattern = /from "(?<target>\.\.?\/[^"]+)"/g;
 
-/** The files outside the parser folders that a file in them imports, relative to this folder. */
+/** The relative imports of a source file, as paths relative to this folder. */
+function importsOf(file: string): string[] {
+  const source = readFileSync(join(here, file), "utf8");
+  return [...source.matchAll(importPattern)].map((match) =>
+    relative(here, join(here, dirname(file), match.groups?.target ?? "")),
+  );
+}
+
+/** Every file outside the parser folders that the parser reaches through its imports. */
 function outsideImports(): string[] {
-  const found = new Set<string>();
+  const queue: string[] = [];
   for (const folder of folders) {
-    const path = join(here, folder);
-    for (const name of readdirSync(path)) {
-      if (!name.endsWith(".ts") || name.endsWith(".test.ts")) continue;
-      for (const match of readFileSync(join(path, name), "utf8").matchAll(importPattern)) {
-        const target = relative(here, join(path, match.groups?.target ?? ""));
-        const isInside = folders.some((inner) => target.startsWith(inner));
-        if (!isInside) found.add(target);
-      }
+    for (const name of readdirSync(join(here, folder))) {
+      if (name.endsWith(".ts") && !name.endsWith(".test.ts")) queue.push(`${folder}${name}`);
+    }
+  }
+  const seen = new Set<string>(queue);
+  const found = new Set<string>();
+  for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
+    for (const target of importsOf(file)) {
+      if (seen.has(target)) continue;
+      seen.add(target);
+      queue.push(target);
+      if (!folders.some((folder) => target.startsWith(folder))) found.add(target);
     }
   }
   return [...found].sort();
@@ -34,7 +46,7 @@ describe("parserKey", () => {
     });
   });
 
-  test("covers every file outside the parser folders that the parser imports", () => {
+  test("covers every file outside the parser folders that the parser reaches", () => {
     expect(outsideImports()).toEqual([...parserSharedFiles].sort());
   });
 });
