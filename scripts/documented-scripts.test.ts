@@ -29,3 +29,8 @@ test("every pnpm script that AGENTS.md names exists in package.json", () => {
   const missing = documented.filter((name) => !Object.hasOwn(manifest.scripts, name));
   expect({ documented: documented.length > 0, missing }).toEqual({ documented: true, missing: [] });
 });
+
+test("the README leaves the pnpm PATH lines to pnpm setup", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  expect(readme.split("\n").filter((line) => line.includes("PNPM_HOME"))).toEqual([]);
+});
