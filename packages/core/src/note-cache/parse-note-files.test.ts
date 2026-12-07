@@ -1,9 +1,9 @@
-import { describe, expect, test } from "vite-plus/test";
-import { existsSync, mkdtempSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { afterAll, describe, expect, test } from "vite-plus/test";
+import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
-import type { NoteFile } from "../note/note-file.ts";
 import { noteCachePath } from "./note-cache-file.ts";
+import type { NoteFile } from "../note/note-file.ts";
 import { parseNoteFiles } from "./parse-note-files.ts";
 import { readTextFile } from "../repo/read-text-file.ts";
 import { spawnSync } from "node:child_process";
@@ -11,6 +11,22 @@ import { tmpdir } from "node:os";
 import { writeTestRepo } from "../repo/write-test-repo.ts";
 
 const minuteAgo = new Date(Date.now() - 60_000);
+
+/** The folders that a test makes in the temporary folder. Each test must remove its own. */
+const scratchFolders: string[] = [];
+
+function makeScratchFolder(prefix: string): string {
+  const folder = mkdtempSync(join(tmpdir(), prefix));
+  scratchFolders.push(folder);
+  return folder;
+}
+
+afterAll(() => {
+  const leftover = scratchFolders.filter((folder) => existsSync(folder));
+  for (const folder of scratchFolders) rmSync(folder, { recursive: true, force: true });
+  const names = leftover.join(", ");
+  if (leftover.length > 0) throw new Error(`Test left folders behind: ${names}`);
+});
 
 interface LoadOptions {
   cacheFolder?: string;
@@ -108,36 +124,42 @@ describe("parseNoteFiles", () => {
   });
 
   test("reads no unchanged note file again when the cache holds its note", () => {
-    const root = mkdtempSync(join(tmpdir(), "zambil-repo-"));
-    const names = ["a.md", "b.md"];
-    const files: NoteFile[] = names.map((name) => ({
-      path: name,
-      name: name.slice(0, -3),
-      kind: "note",
-    }));
-    for (const [position, name] of names.entries()) {
-      const path = join(root, name);
-      writeFileSync(path, `---\ndescription: Note ${position}.\n---\n`);
-      utimesSync(path, minuteAgo, minuteAgo);
+    try {
+      const root = makeScratchFolder("zambil-repo-");
+      const names = ["a.md", "b.md"];
+      const files: NoteFile[] = names.map((name) => ({
+        path: name,
+        name: name.slice(0, -3),
+        kind: "note",
+      }));
+      for (const [position, name] of names.entries()) {
+        const path = join(root, name);
+        writeFileSync(path, `---\ndescription: Note ${position}.\n---\n`);
+        utimesSync(path, minuteAgo, minuteAgo);
+      }
+      const cacheFolder = makeScratchFolder("zambil-cache-");
+      const reads: string[] = [];
+      function readText(path: string) {
+        reads.push(path);
+        return readTextFile(path);
+      }
+      const options = { root, cacheFolder, readText };
+      const first = parseNoteFiles(files, options);
+      const firstReads = reads.splice(0);
+      const second = parseNoteFiles(files, options);
+      expect({
+        firstReads: firstReads.map((path) => path.slice(root.length + 1)),
+        secondReads: reads.map((path) => path.slice(root.length + 1)),
+        second: second.notes.map((note) => note.description),
+      }).toEqual({
+        firstReads: names,
+        secondReads: [],
+        second: first.notes.map((note) => note.description),
+      });
+    } finally {
+      for (const folder of scratchFolders.splice(0)) {
+        rmSync(folder, { recursive: true, force: true });
+      }
     }
-    const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
-    const reads: string[] = [];
-    function readText(path: string) {
-      reads.push(path);
-      return readTextFile(path);
-    }
-    const options = { root, cacheFolder, readText };
-    const first = parseNoteFiles(files, options);
-    const firstReads = reads.splice(0);
-    const second = parseNoteFiles(files, options);
-    expect({
-      firstReads: firstReads.map((path) => path.slice(root.length + 1)),
-      secondReads: reads.map((path) => path.slice(root.length + 1)),
-      second: second.notes.map((note) => note.description),
-    }).toEqual({
-      firstReads: names,
-      secondReads: [],
-      second: first.notes.map((note) => note.description),
-    });
   });
 });
