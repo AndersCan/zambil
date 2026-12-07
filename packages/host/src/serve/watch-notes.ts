@@ -40,8 +40,7 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
 
   function handleEvent(folder: string, options: HandleEventOptions): void {
     const { entryName } = options;
-    const isIgnored = ignoredFolderNames.has(entryName);
-    if (isStopped || isIgnored) {
+    if (ignoredFolderNames.has(entryName)) {
       return;
     }
     const entryPath = join(folder, entryName);
@@ -116,5 +115,5 @@ function isDirectory(entryPath: string): boolean {
 }
 
 function describeFailure(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return String(error);
 }
