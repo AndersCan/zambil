@@ -191,7 +191,7 @@ test("a request target that is not a valid URL gets an HTTP answer and the host 
       socket.on("error", reject);
       socket.on("close", () => resolve(received.split("\r\n")[0] ?? ""));
     });
-    expect(statusLine).toMatch(/^HTTP\/1\.1 \d{3} /);
+    expect(statusLine).toMatch(/^HTTP\/1\.1 400 /);
     const response = await fetch(host.url);
     expect(response.status).toBe(200);
   } finally {

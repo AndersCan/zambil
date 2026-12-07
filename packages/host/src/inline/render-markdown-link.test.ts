@@ -174,4 +174,17 @@ describe("renderMarkdownLink", () => {
       renderMarkdownLink("click", { url: "/\\\t/evil.example", image: false, links: fixedLinks }),
     ).toEqual("click");
   });
+
+  test("a url starting with a control character before two slashes is the label alone", () => {
+    expect(
+      renderMarkdownLink("c", { url: "\u0001//evil.example", image: false, links: fixedLinks }),
+    ).toEqual("c");
+    expect(
+      renderMarkdownLink("c", {
+        url: " \u0000\u001f//evil.example",
+        image: false,
+        links: fixedLinks,
+      }),
+    ).toEqual("c");
+  });
 });
