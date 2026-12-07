@@ -1,5 +1,6 @@
 import { expect, test } from "vite-plus/test";
 import { type RunningHost, startHost } from "./start-host.ts";
+import { connect } from "node:net";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
@@ -167,6 +168,32 @@ test("the host takes no connection on another address, such as 127.0.0.2", async
     const otherAddress = new URL(host.url);
     otherAddress.hostname = "127.0.0.2";
     await expect(fetch(otherAddress)).rejects.toThrow("fetch failed");
+  } finally {
+    await host.close();
+  }
+});
+
+test("a request target that is not a valid URL gets an HTTP answer and the host keeps serving", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    const port = Number(new URL(host.url).port);
+    const statusLine = await new Promise<string>((resolve, reject) => {
+      const socket = connect(port, "127.0.0.1", () => {
+        socket.write("GET http://[ HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
+      });
+      let received = "";
+      socket.on("data", (chunk) => {
+        received += chunk.toString();
+      });
+      socket.on("error", reject);
+      socket.on("close", () => resolve(received.split("\r\n")[0] ?? ""));
+    });
+    expect(statusLine).toMatch(/^HTTP\/1\.1 \d{3} /);
+    const response = await fetch(host.url);
+    expect(response.status).toBe(200);
   } finally {
     await host.close();
   }

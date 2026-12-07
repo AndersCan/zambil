@@ -105,9 +105,25 @@ export function startHost(
       response.end(answer.body);
     }
 
+    function requestPathname(target: string): string | undefined {
+      try {
+        return new URL(target, "http://127.0.0.1").pathname;
+      } catch {
+        return undefined;
+      }
+    }
+
     function handleRequest(request: IncomingMessage, response: ServerResponse): void {
       request.resume();
-      const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
+      const pathname = requestPathname(request.url ?? "/");
+      if (pathname === undefined) {
+        sendHostResponse(response, {
+          status: 400,
+          contentType: "text/plain; charset=utf-8",
+          body: "Bad Request",
+        });
+        return;
+      }
       const isEventsGet = request.method === "GET" && pathname === "/events";
       if (isEventsGet && isHostAllowed(request)) {
         openEventStream(response);

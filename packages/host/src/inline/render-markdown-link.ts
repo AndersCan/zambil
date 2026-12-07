@@ -19,6 +19,7 @@ interface NoteLinkOptions {
 const ALLOWED_SCHEME = /^(?:https?:\/\/|mailto:)/i;
 const SCHEME_BEFORE_PATH = /^[^/?#]*:/;
 const PROTOCOL_RELATIVE = /^[/\\]{2}/;
+const ASCII_TAB_OR_NEWLINE = /[\t\n\r]/g;
 const MARKDOWN_SUFFIX = /\.md$/i;
 const HTML_TAG = /<[^>]*>/g;
 
@@ -47,8 +48,10 @@ export function renderMarkdownLink(label: string, options: RenderMarkdownLinkOpt
 }
 
 function isAllowedUrl(url: string): boolean {
+  const browserRead = url.replace(ASCII_TAB_OR_NEWLINE, "");
   return (
-    !PROTOCOL_RELATIVE.test(url) && (ALLOWED_SCHEME.test(url) || !SCHEME_BEFORE_PATH.test(url))
+    !PROTOCOL_RELATIVE.test(browserRead) &&
+    (ALLOWED_SCHEME.test(url) || !SCHEME_BEFORE_PATH.test(url))
   );
 }
 

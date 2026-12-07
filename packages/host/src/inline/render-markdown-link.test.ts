@@ -165,4 +165,13 @@ describe("renderMarkdownLink", () => {
       renderMarkdownLink("L", { url: "javascript:x.md", image: false, links: fixedLinks }),
     ).toEqual("L");
   });
+
+  test("a url a browser reads as a protocol-relative host with a tab inside is the label alone", () => {
+    expect(
+      renderMarkdownLink("click", { url: "/\t/evil.example", image: false, links: fixedLinks }),
+    ).toEqual("click");
+    expect(
+      renderMarkdownLink("click", { url: "/\\\t/evil.example", image: false, links: fixedLinks }),
+    ).toEqual("click");
+  });
 });
