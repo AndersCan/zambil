@@ -167,7 +167,7 @@ describe("parseQuestions", () => {
         "question 2: options must list at least two choices",
         "question 3: options must list at least two choices",
         "question 4: options must list at least two choices",
-        "question 5: options must list at least two choices",
+        'question 5: options must be text: quote a number or other value, as in "1"',
       ],
     });
   });
@@ -392,7 +392,7 @@ describe("parseQuestions", () => {
       ok: false,
       error: [
         "question 1: options must list at least two choices",
-        "question 2: options must list at least two choices",
+        'question 2: options must be text: quote a number or other value, as in "1"',
         "question 3: recommend must be one of the options",
       ],
     });
