@@ -1,14 +1,15 @@
-import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { homedir, tmpdir } from "node:os";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { checkSimilar } from "../doctor/check-similar.ts";
 import type { CliConfig } from "../config.ts";
 import { existsSync } from "node:fs";
+import { harness } from "../harness.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { openNoteSearch } from "@zambil/embed/open-note-search";
 import { saveCommand } from "./save-command.ts";
+import { searchModel } from "@zambil/embed/search-model";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
 
@@ -213,6 +214,36 @@ describe("saveCommand and the index for similar notes", () => {
         ),
       },
       isSaved: true,
+    });
+  });
+
+  test("a verified save does not load a cached model, even when the index lacks the note", async () => {
+    const config = await testMachine();
+    const root = await writeTestRepo({ "zambil-welcome.md": welcome });
+    const created = await run(["alpha", "--repo", root, "--no-expires"], {
+      input: "---\ndescription: Alpha facts.\n---\n\nAlpha text.\n",
+      config,
+    });
+    if (created.code !== 0) throw new Error(created.stderr);
+    const cache = join(config.environment.cacheHome ?? "", "zambil", "models");
+    const modelFolder = join(cache, "multi-qa-minilm-l6-cos-v1", searchModel.revision);
+    await mkdir(modelFolder, { recursive: true });
+    await writeFile(
+      join(modelFolder, "model_quantized.onnx"),
+      Buffer.alloc(searchModel.weights.bytes),
+    );
+    await writeFile(join(modelFolder, "vocab.txt"), Buffer.alloc(searchModel.vocabulary.bytes));
+    const result = await run(["alpha", "--repo", root, "--verified", "--expires", "2030-01-01"], {
+      config,
+    });
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      hasIndexWarning: result.stderr.includes("index"),
+    }).toEqual({
+      code: 0,
+      stdout: expect.stringContaining("Verified alpha.md."),
+      hasIndexWarning: false,
     });
   });
 

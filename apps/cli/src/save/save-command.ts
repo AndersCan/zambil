@@ -282,8 +282,10 @@ interface FollowUpOptions {
 async function followUps(saved: SavedNote, options: FollowUpOptions): Promise<string[]> {
   const repo = loadRepo(options.root);
   if (!repo.ok) return [];
+  // A verified save changes only the expiry, so it never loads the model.
+  const needsIndex = saved.mode !== "verify";
   const [indexed, hint] = await Promise.all([
-    updateIndex(repo.value, options),
+    needsIndex ? updateIndex(repo.value, options) : right("skipped" as const),
     installHint(saved.note, { ...options, repo: repo.value }),
   ]);
   const lines: string[] = [];
