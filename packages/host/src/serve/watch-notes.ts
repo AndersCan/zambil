@@ -1,5 +1,5 @@
 import { type Dirent, type FSWatcher, lstatSync, readdirSync, watch } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
 /** What to call after a burst of changes, how long a burst waits for quiet, and where to report a failure. */
 export interface WatchNotesOptions {
@@ -15,8 +15,8 @@ interface HandleEventOptions {
 }
 
 /**
- * Watches `root` and every folder in it, folders made later included, and calls `onChange` once,
- * `delayMs` after the last change to a `.md` file in a burst. Changes under `.git` and `.obsidian` do
+ * Watches `root` and every folder in it, folders made, moved in or made again later included, and
+ * calls `onChange` once, `delayMs` after the last change to a `.md` file, or to a folder holding one, in a burst. Changes under `.git` and `.obsidian` do
  * not count. A watch that fails, at start or later, goes to `warn` and never throws. Returns a function
  * that stops everything and drops a pending call.
  */
@@ -38,6 +38,15 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
     watchers.delete(folder);
   }
 
+  /** Closes the watchers of `folder` and of every folder below it. */
+  function closeFolderTree(folder: string): void {
+    for (const watchedFolder of [...watchers.keys()]) {
+      if (watchedFolder === folder || watchedFolder.startsWith(folder + sep)) {
+        closeWatcher(watchedFolder);
+      }
+    }
+  }
+
   function handleEvent(folder: string, options: HandleEventOptions): void {
     const { entryName } = options;
     if (ignoredFolderNames.has(entryName)) {
@@ -45,7 +54,15 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
     }
     const entryPath = join(folder, entryName);
     if (isDirectory(entryPath)) {
-      watchFolderTree(entryPath);
+      closeFolderTree(entryPath);
+      if (watchFolderTree(entryPath)) {
+        scheduleChange();
+      }
+      return;
+    }
+    if (watchers.has(entryPath)) {
+      closeFolderTree(entryPath);
+      scheduleChange();
       return;
     }
     const isNoteFile = entryName.endsWith(".md");
@@ -74,9 +91,10 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
     }
   }
 
-  function watchFolderTree(folder: string): void {
+  /** Watches `folder` and the folders below it; tells whether any of them holds a `.md` file. */
+  function watchFolderTree(folder: string): boolean {
     if (isStopped) {
-      return;
+      return false;
     }
     let entries: Dirent[];
     try {
@@ -84,14 +102,18 @@ export function watchNotes(root: string, settings: WatchNotesOptions): () => voi
     } catch (error: unknown) {
       settings.warn(describeFailure(error));
       closeWatcher(folder);
-      return;
+      return false;
     }
     watchFolder(folder);
+    let holdsNote = false;
     for (const entry of entries) {
       if (entry.isDirectory() && !ignoredFolderNames.has(entry.name)) {
-        watchFolderTree(join(folder, entry.name));
+        holdsNote = watchFolderTree(join(folder, entry.name)) || holdsNote;
+      } else if (entry.isFile() && entry.name.endsWith(".md")) {
+        holdsNote = true;
       }
     }
+    return holdsNote;
   }
 
   watchFolderTree(root);

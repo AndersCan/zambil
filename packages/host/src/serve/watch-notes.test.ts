@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { expect, test } from "vite-plus/test";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -195,6 +195,58 @@ test("calls onChange for a .md written in a deeply nested folder made after star
     expect(callCount).toStrictEqual(1);
   } finally {
     stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder deleted and made again is still watched", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  mkdirSync(join(root, "a"));
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    rmSync(join(root, "a"), { recursive: true });
+    await sleep(100);
+    mkdirSync(join(root, "a"));
+    await sleep(delayMs * 3);
+    const callsBefore = watched.callCount();
+    writeFileSync(join(root, "a", "note.md"), "# n");
+    await waitUntil(() => watched.callCount() > callsBefore);
+    expect(watched.callCount()).toStrictEqual(callsBefore + 1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder of notes moved into the root calls onChange", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  const outside = mkdtempSync(join(tmpdir(), "watch-outside-"));
+  writeFileSync(join(outside, "note.md"), "# n");
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    renameSync(outside, join(root, "moved"));
+    await waitUntil(() => watched.callCount() > 0);
+    expect(watched.callCount()).toStrictEqual(1);
+  } finally {
+    watched.stop();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a folder of notes deleted from the root calls onChange", async () => {
+  const root = mkdtempSync(join(tmpdir(), "watch-notes-"));
+  mkdirSync(join(root, "gone"));
+  writeFileSync(join(root, "gone", "note.md"), "# n");
+  const watched = startWatching(root);
+  try {
+    await sleep(100);
+    rmSync(join(root, "gone"), { recursive: true });
+    await waitUntil(() => watched.callCount() > 0);
+    expect(watched.callCount()).toStrictEqual(1);
+  } finally {
+    watched.stop();
     rmSync(root, { recursive: true, force: true });
   }
 });

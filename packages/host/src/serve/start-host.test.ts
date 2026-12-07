@@ -157,3 +157,17 @@ test("the host url names 127.0.0.1, the address the host is bound to", async () 
     await host.close();
   }
 });
+
+test("the host takes no connection on another address, such as 127.0.0.2", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    const otherAddress = new URL(host.url);
+    otherAddress.hostname = "127.0.0.2";
+    await expect(fetch(otherAddress)).rejects.toThrow("fetch failed");
+  } finally {
+    await host.close();
+  }
+});
