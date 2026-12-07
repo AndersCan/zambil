@@ -1,6 +1,7 @@
 import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
 import { findWidgetBlocks } from "./find-widget-blocks.ts";
+import { load } from "js-yaml";
 import { parseQuestions } from "./parse-questions.ts";
 
 /** The opening fence's 1-based line, the question's id, and the option to save as its answer. */
@@ -25,12 +26,23 @@ interface WriteAnswerOptions {
   eol: string;
 }
 
+interface RemoveBodyOptions {
+  lines: string[];
+  index: number;
+  end: number;
+  indent: number;
+  answerLine: string;
+}
+
 const plainAnswerPattern = /^[A-Za-z0-9][A-Za-z0-9 ._/()-]*$/;
+const blockScalarPattern = /^\s*[|>][-+0-9]*\s*(#.*)?$/;
 
 /**
  * Writes `answer` into question `id` of the `zambil-questions` block that opens on `line` (1-based) and
  * returns the whole note; every other byte is kept. The answer must be one of the question's options,
- * and the question must start with a `- id:` line, or the call returns the reason as an error.
+ * the block must have its closing fence, and the question must start with a top-level `- id:` line, or
+ * the call returns the reason as an error. The answer is written bare only when it reads back unchanged
+ * as YAML, and as a JSON string otherwise.
  */
 export function setAnswer(content: string, options: SetAnswerOptions): Either<string, string> {
   const block = findWidgetBlocks(content).find(
@@ -38,6 +50,9 @@ export function setAnswer(content: string, options: SetAnswerOptions): Either<st
   );
   if (block === undefined) {
     return left(`no zambil-questions block starts on line ${options.line}`);
+  }
+  if (!block.closed) {
+    return left(`the zambil-questions block on line ${options.line} has no closing fence`);
   }
   const parsed = parseQuestions(block.body);
   if (!parsed.ok) {
@@ -57,7 +72,7 @@ export function setAnswer(content: string, options: SetAnswerOptions): Either<st
   if (start === undefined) {
     return left(`question "${options.id}" does not start with "- id:", so edit the note by hand`);
   }
-  const eol = content.includes("\r\n") ? "\r" : "";
+  const eol = (lines[start] ?? "").endsWith("\r") ? "\r" : "";
   writeAnswer({ lines, start, end: bodyEnd, answer: options.answer, eol });
   return right(lines.join("\n"));
 }
@@ -65,8 +80,17 @@ export function setAnswer(content: string, options: SetAnswerOptions): Either<st
 function findQuestionStart(options: FindQuestionOptions): number | undefined {
   const { lines, from, to, id } = options;
   const region = lines.slice(from, to);
-  const offset = region.findIndex((line) => questionIdOn(line) === id);
+  const itemIndent = topLevelIndent(region);
+  const offset = region.findIndex(
+    (line) => leadingSpaces(line) === itemIndent && questionIdOn(line) === id,
+  );
   return offset === -1 ? undefined : from + offset;
+}
+
+/** The indent of the first list item: the first line that is neither blank nor a comment. */
+function topLevelIndent(region: string[]): number {
+  const first = region.find((line) => !isBlankOrComment(line));
+  return first === undefined ? 0 : leadingSpaces(first);
 }
 
 function questionIdOn(line: string): string | undefined {
@@ -83,10 +107,11 @@ function writeAnswer(options: WriteAnswerOptions): void {
   let last = start;
   for (let index = start + 1; index < end; index += 1) {
     const line = lines[index] ?? "";
-    if (line.trim() === "") continue;
+    if (isBlankOrComment(line)) continue;
     if (leadingSpaces(line) <= indent.length) break;
     if (line.startsWith(answerPrefix)) {
       lines[index] = answerText;
+      removeBlockScalarBody({ lines, index, end, indent: indent.length, answerLine: line });
       return;
     }
     last = index;
@@ -94,9 +119,31 @@ function writeAnswer(options: WriteAnswerOptions): void {
   lines.splice(last + 1, 0, answerText);
 }
 
+/**
+ * When the replaced answer line opens a block scalar (`answer: |`, `>-` and so on), its continuation
+ * lines are deeper than the question's keys; they are removed with it, up to the last deeper line.
+ */
+function removeBlockScalarBody(options: RemoveBodyOptions): void {
+  const { lines, index, end, indent, answerLine } = options;
+  if (!blockScalarPattern.test(answerLine.slice(answerLine.indexOf(":") + 1))) return;
+  let lastDeeper = index;
+  for (let next = index + 1; next < end; next += 1) {
+    const line = lines[next] ?? "";
+    if (line.trim() === "") continue;
+    if (leadingSpaces(line) <= indent) break;
+    lastDeeper = next;
+  }
+  lines.splice(index + 1, lastDeeper - index);
+}
+
 function answerValue(answer: string): string {
-  const isPlain = plainAnswerPattern.test(answer) && !answer.endsWith(" ");
+  const isPlain = plainAnswerPattern.test(answer) && load(answer) === answer;
   return isPlain ? answer : JSON.stringify(answer);
+}
+
+function isBlankOrComment(line: string): boolean {
+  const trimmed = line.trimStart();
+  return trimmed === "" || trimmed.startsWith("#");
 }
 
 function leadingSpaces(line: string): number {
