@@ -262,6 +262,9 @@ importers:
       '@zambil/embed':
         specifier: workspace:*
         version: link:../../packages/embed
+      '@zambil/host':
+        specifier: workspace:*
+        version: link:../../packages/host
       '@zambil/opencode':
         specifier: workspace:*
         version: link:../../packages/opencode

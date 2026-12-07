@@ -26,6 +26,7 @@
     "@zambil/claude-code": "workspace:*",
     "@zambil/core": "workspace:*",
     "@zambil/embed": "workspace:*",
+    "@zambil/host": "workspace:*",
     "@zambil/opencode": "workspace:*"
   },
   "engines": {

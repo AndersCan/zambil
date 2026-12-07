@@ -1,0 +1,122 @@
+import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
+import { type RunningHost, startHost } from "@zambil/host/start-host";
+import { loadWording } from "../load/load-wording.ts";
+import { openRepo } from "../open-repo.ts";
+import { wrap } from "@zambil/core/either";
+
+/** The port `zambil host` serves on when `--port` is not given. */
+export const defaultPort = 4567;
+
+/**
+ * Runs `zambil host`: opens the repo as other commands do (`--repo`), starts the host on `--port`,
+ * prints `zambil host: <url>`, serves until SIGINT or SIGTERM, then stops and returns 0. A bad flag,
+ * a port outside 0–65535 or no repo returns 2; a port in use returns 1. Both print the reason.
+ */
+export async function runHost(options: CommandRunOptions): Promise<ExitCode> {
+  const { output } = options;
+  const parsed = parseCommandArgs({
+    args: options.args,
+    options: hostOptions,
+    allowPositionals: false,
+  });
+  if (!parsed.ok) {
+    output.error(`${parsed.error}\n${hostCommand.usage}\n`);
+    return 2;
+  }
+  const { values } = parsed.value;
+  const port = parsePort(values.port);
+  if (port === undefined) {
+    output.error(
+      `zambil host: --port needs a whole number from 0 to ${maxPort}.\n${hostCommand.usage}\n`,
+    );
+    return 2;
+  }
+  const repo = openRepo({ flag: values.repo, config: options.config });
+  if (!repo.ok) {
+    output.error(`${repo.error}\n`);
+    return 2;
+  }
+  const wording = loadWording({ repo: values.repo === undefined ? undefined : repo.value.root });
+  const started = await wrap(
+    startHost(repo.value, {
+      port,
+      wording,
+      reload: () => openRepo({ flag: values.repo, config: options.config }),
+      now: () => new Date(),
+      warn: (message) => output.error(`${message}\n`),
+    }),
+  );
+  if (!started.ok) {
+    output.error(`${describeListenError({ error: started.error, port })}\n`);
+    return 1;
+  }
+  const running: RunningHost = started.value;
+  const stopped = waitForStop();
+  output.write(`zambil host: ${new URL(running.url).origin}\n`);
+  await stopped;
+  await running.close();
+  return 0;
+}
+
+const hostOptions = { ...sharedOptions, port: { type: "string" } } as const;
+
+const maxPort = 65535;
+
+/** The port from `--port`, or the default when it is not given. Undefined when it is not a whole number from 0 to 65535. */
+function parsePort(text: string | undefined): number | undefined {
+  if (text === undefined) return defaultPort;
+  if (!/^\d+$/.test(text)) return undefined;
+  const port = Number(text);
+  return port <= maxPort ? port : undefined;
+}
+
+/** Resolves once SIGINT or SIGTERM arrives, and removes the listener for the other signal. */
+function waitForStop(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    function stop(): void {
+      process.off("SIGINT", stop);
+      process.off("SIGTERM", stop);
+      resolve();
+    }
+    process.once("SIGINT", stop);
+    process.once("SIGTERM", stop);
+  });
+}
+
+/** The error from starting the host, and the port it asked for. */
+export interface ListenFailure {
+  error: unknown;
+  port: number;
+}
+
+/** The `code` a system error carries, such as `EADDRINUSE`. Undefined for anything else. */
+function errorCode(error: unknown): unknown {
+  return Reflect.get(Object(error), "code");
+}
+
+/** The line that says why the host did not start on its port: in use, or the error as text. */
+export function describeListenError(failure: ListenFailure): string {
+  const { error, port } = failure;
+  const isInUse = errorCode(error) === "EADDRINUSE";
+  if (isInUse) {
+    return `zambil host: port ${port} is in use`;
+  }
+  return `zambil host: ${String(error)}`;
+}
+
+/** `zambil host`: a local web page that shows each note as Obsidian does and as the agent reads it. */
+export const hostCommand: Command = {
+  summary: "Serve a local page that shows your notes and what the agent reads",
+  usage: "Usage: zambil host [--port <number>] [--repo <path>]",
+  details:
+    "zambil host listens on 127.0.0.1 only and runs until you press Ctrl-C. Each note page shows the note as Obsidian does beside the text an agent gets, and reloads when a note changes.",
+  options: [
+    {
+      flag: "--port <number>",
+      text: `The port to listen on. Default: ${defaultPort}. 0 picks a free one.`,
+    },
+    repoOptionHelp,
+  ],
+  run: runHost,
+};

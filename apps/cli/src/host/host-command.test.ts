@@ -1,0 +1,163 @@
+import type { CommandOutput, CommandRunOptions } from "../command.ts";
+import { defaultPort, describeListenError, runHost } from "./host-command.ts";
+import { describe, expect, test } from "vite-plus/test";
+import { createServer } from "node:net";
+import { writeTestRepo } from "@zambil/core/write-test-repo";
+
+interface Captured {
+  stdout: string;
+  stderr: string;
+}
+
+interface RunWithOptions {
+  captured: Captured;
+  onWrite?: () => void;
+}
+
+/** Runs `runHost` with `args`. Output goes to `captured`. `onWrite` runs after each write to standard output. */
+function runWith(args: string[], options: RunWithOptions): Promise<number> {
+  const output: CommandOutput = {
+    write: (text: string) => {
+      options.captured.stdout += text;
+      options.onWrite?.();
+    },
+    error: (text: string) => {
+      options.captured.stderr += text;
+    },
+  };
+  const runOptions: CommandRunOptions = {
+    args,
+    config: { environment: { home: "/home/ada", workingFolder: "/" } },
+    input: { readAll: () => Promise.reject(new Error("read standard input")) },
+    output,
+    now: new Date(2026, 10, 27),
+  };
+  return runHost(runOptions);
+}
+
+/** Runs `runHost` and stops it as soon as it prints its address, so that it returns 0. */
+function runUntilPrinted(args: string[]): { code: Promise<number>; captured: Captured } {
+  const captured: Captured = { stdout: "", stderr: "" };
+  const code = runWith(args, { captured, onWrite: () => process.emit("SIGINT") });
+  return { code, captured };
+}
+
+function listenerCounts() {
+  return {
+    sigint: process.listenerCount("SIGINT"),
+    sigterm: process.listenerCount("SIGTERM"),
+  };
+}
+
+const usageLine = "Usage: zambil host [--port <number>] [--repo <path>]";
+
+describe("runHost", () => {
+  test("an unknown option returns 2 and prints the usage", async () => {
+    const captured: Captured = { stdout: "", stderr: "" };
+    const code = await runWith(["--qqqqqqqq"], { captured });
+    expect(code).toBe(2);
+    expect(captured.stderr).toMatch(usageLine);
+  });
+
+  test("a positional argument returns 2 and prints the usage", async () => {
+    const captured: Captured = { stdout: "", stderr: "" };
+    const code = await runWith(["stray"], { captured });
+    expect(code).toBe(2);
+    expect(captured.stderr).toMatch(usageLine);
+  });
+
+  test("a port that is not a whole number from 0 to 65535 returns 2 with the reason", async () => {
+    const ports = ["", "-1", "1.5", "0x10", "65536"];
+    const outcomes = await Promise.all(
+      ports.map(async (port) => {
+        const captured: Captured = { stdout: "", stderr: "" };
+        const code = await runWith([`--port=${port}`], { captured });
+        return { code, stderr: captured.stderr, stdout: captured.stdout };
+      }),
+    );
+    const reason = `zambil host: --port needs a whole number from 0 to 65535.\n${usageLine}\n`;
+    expect(outcomes).toStrictEqual(ports.map(() => ({ code: 2, stderr: reason, stdout: "" })));
+  });
+
+  test("the highest port, 65535, is accepted and printed", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const { code, captured } = runUntilPrinted(["--port=65535", "--repo", root]);
+    expect(await code).toBe(0);
+    expect(captured.stdout).toStrictEqual("zambil host: http://127.0.0.1:65535\n");
+  });
+
+  test("without --port, the host uses the default port and reports it when it is in use", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const blocker = createServer();
+    await new Promise<void>((resolve) => blocker.listen(defaultPort, "127.0.0.1", () => resolve()));
+    try {
+      const captured: Captured = { stdout: "", stderr: "" };
+      const code = await runWith(["--repo", root], { captured });
+      expect(code).toBe(1);
+      expect(captured.stderr).toStrictEqual(`zambil host: port ${defaultPort} is in use\n`);
+    } finally {
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
+  });
+
+  test("a note page names the --repo the host was given in the command it prints", async () => {
+    const root = await writeTestRepo({
+      "a.md": "---\nhooks: session-start\n---\nSee [[b]].\n",
+      "b.md": "---\nhooks: session-start\n---\nB.\n",
+    });
+    const captured: Captured = { stdout: "", stderr: "" };
+    const printed = Promise.withResolvers<string>();
+    const code = runWith(["--port=0", "--repo", root], {
+      captured,
+      onWrite: () => printed.resolve(captured.stdout),
+    });
+    const origin = (await printed.promise).replace("zambil host: ", "").trim();
+    const page = await fetch(new URL(`/path/${encodeURIComponent("a.md")}`, origin));
+    process.emit("SIGINT");
+    expect(await code).toBe(0);
+    expect(await page.text()).toMatch(/zambil load b --repo/);
+  });
+
+  test("a port in use is named in the reason, and returns 1", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const blocker = createServer();
+    await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", () => resolve()));
+    try {
+      const address = blocker.address();
+      if (address === null || typeof address === "string") {
+        throw new Error("blocking server has no port");
+      }
+      const captured: Captured = { stdout: "", stderr: "" };
+      const code = await runWith([`--port=${address.port}`, "--repo", root], { captured });
+      expect({ code, captured }).toStrictEqual({
+        code: 1,
+        captured: { stdout: "", stderr: `zambil host: port ${address.port} is in use\n` },
+      });
+    } finally {
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
+  });
+
+  test("the printed line is the origin of the address, without a trailing slash", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const { code, captured } = runUntilPrinted(["--port=0", "--repo", root]);
+    expect(await code).toBe(0);
+    expect(captured.stdout).toMatch(/^zambil host: http:\/\/127\.0\.0\.1:\d+\n$/);
+    expect(captured.stderr).toStrictEqual("");
+  });
+
+  test("after it stops, it removes its SIGINT and SIGTERM listeners", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const before = listenerCounts();
+    const { code } = runUntilPrinted(["--port=0", "--repo", root]);
+    expect(await code).toBe(0);
+    expect(listenerCounts()).toStrictEqual(before);
+  });
+});
+
+test("a listen error other than a port in use is printed as text", () => {
+  const failure = { error: new Error("listen EACCES: permission denied"), port: 80 };
+  expect(describeListenError(failure)).toStrictEqual(
+    "zambil host: Error: listen EACCES: permission denied",
+  );
+});

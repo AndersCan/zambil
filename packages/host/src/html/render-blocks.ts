@@ -9,9 +9,10 @@ import { scanVisibleLines } from "@zambil/core/scan-visible-lines";
 import { splitBlocks } from "../blocks/split-blocks.ts";
 import { splitFrontmatter } from "@zambil/core/split-frontmatter";
 
-/** How note names become addresses. */
+/** How note names become addresses, and whether the blocks sit in a quote or callout. */
 interface RenderBlocksOptions {
   links: LinkResolver;
+  nested?: boolean;
 }
 
 interface RenderHeadingOptions {
@@ -25,7 +26,10 @@ type CalloutBlock = Extract<Block, { kind: "callout" }>;
 
 const widgetPrefix = "zambil-";
 
-/** HTML for blocks, joined with `\n`. Every text field is escaped or rendered inline, so no note content runs. */
+/**
+ * HTML for blocks, joined with `\n`. Every text field is escaped or rendered inline, so no note content
+ * runs. A `zambil-` fence becomes a widget `<pre>` only outside a quote or callout (`nested`).
+ */
 export function renderBlocks(blocks: readonly Block[], options: RenderBlocksOptions): string {
   const rendered = blocks.map((block) => renderBlock(block, options));
   return rendered.join("\n");
@@ -56,7 +60,7 @@ function renderBlock(block: Block, options: RenderBlocksOptions): string {
     case "math":
       return `<div class="math">${escapeHtml(block.tex)}</div>`;
     case "code":
-      return renderCode(block);
+      return renderCode(block, { nested: options.nested === true });
     case "quote":
       return `<blockquote>${renderBody(block.body, options)}</blockquote>`;
     case "callout":
@@ -71,12 +75,16 @@ function renderHeading(options: RenderHeadingOptions): string {
   return `<h${options.level} id="${headingSlug(options.text)}">${content}</h${options.level}>`;
 }
 
-function renderCode(block: CodeBlock): string {
+interface RenderCodeOptions {
+  nested: boolean;
+}
+
+function renderCode(block: CodeBlock, options: RenderCodeOptions): string {
   const code = escapeHtml(block.code);
   if (block.language === "mermaid") {
     return `<pre class="mermaid">${code}</pre>`;
   }
-  if (isWidget(block.language)) {
+  if (!options.nested && isWidget(block.language)) {
     const widget = escapeHtml(block.language);
     return `<pre class="zambil-widget" data-widget="${widget}"><code>${code}</code></pre>`;
   }
@@ -102,5 +110,5 @@ function renderCallout(block: CalloutBlock, options: RenderBlocksOptions): strin
 }
 
 function renderBody(body: string, options: RenderBlocksOptions): string {
-  return renderBlocks(splitBlocks(scanVisibleLines(body)), options);
+  return renderBlocks(splitBlocks(scanVisibleLines(body)), { links: options.links, nested: true });
 }
