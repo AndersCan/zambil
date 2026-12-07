@@ -201,6 +201,66 @@ test("an answer written as JSON keeps other lines as they were", () => {
   });
 });
 
+test("a next question at the question's indent ends the place the answer goes", () => {
+  const content = [
+    "```zambil-questions",
+    "- id: q1",
+    "  ask: Pick one",
+    "  options:",
+    "    - Yes",
+    "    - No",
+    "- id: q2",
+    "  ask: Second",
+    "  options:",
+    "    - A",
+    "    - B",
+    "```",
+  ].join("\n");
+  expect(setAnswer(content, { line: 1, id: "q1", answer: "Yes" })).toStrictEqual({
+    ok: true,
+    value: [
+      "```zambil-questions",
+      "- id: q1",
+      "  ask: Pick one",
+      "  options:",
+      "    - Yes",
+      "    - No",
+      "  answer: Yes",
+      "- id: q2",
+      "  ask: Second",
+      "  options:",
+      "    - A",
+      "    - B",
+      "```",
+    ].join("\n"),
+  });
+});
+
+test("a folded answer that ends the block keeps an indented closing fence", () => {
+  const content = [
+    "```zambil-questions",
+    "- id: a",
+    "  ask: x",
+    "  options: [p, q]",
+    "  answer: >-",
+    "    p",
+    " ```",
+    "",
+  ].join("\n");
+  expect(setAnswer(content, { line: 1, id: "a", answer: "q" })).toStrictEqual({
+    ok: true,
+    value: [
+      "```zambil-questions",
+      "- id: a",
+      "  ask: x",
+      "  options: [p, q]",
+      "  answer: q",
+      " ```",
+      "",
+    ].join("\n"),
+  });
+});
+
 test("with no answer line, the answer goes before an indented closing fence", () => {
   const content = ["# Note", "```zambil-questions", ...body, " ```", ""].join("\n");
   expect(setAnswer(content, { line: 2, id: "q1", answer: "Yes" })).toStrictEqual({
