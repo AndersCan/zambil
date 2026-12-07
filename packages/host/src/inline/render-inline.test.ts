@@ -70,6 +70,13 @@ describe("renderInline", () => {
       expect(renderInline("[a] b)", unresolved)).toEqual("[a] b)");
     });
 
+    test("a markdown link label to a note is escaped", () => {
+      const links = resolvedTo("/n/my-note");
+      expect(renderInline("[<img src=x onerror=1>](My%20Note.md)", links)).toEqual(
+        '<a class="internal-link" href="/n/my-note">&lt;img src=x onerror=1&gt;</a>',
+      );
+    });
+
     test("an image with a disallowed url gives the alt text alone", () => {
       expect(renderInline("![pic](ftp://x)", unresolved)).toEqual("pic");
     });

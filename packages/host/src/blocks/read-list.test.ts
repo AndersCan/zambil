@@ -6,6 +6,12 @@ function text(line: string): VisibleLine {
   return { kind: "text", text: line };
 }
 
+function depthsOf(lines: readonly VisibleLine[]): number[] {
+  const read = readList(lines, { start: 0 });
+  if (read?.block.kind !== "list") return [];
+  return read.block.items.map((listItem) => listItem.depth);
+}
+
 describe("readList", () => {
   test("returns undefined when the start index is past the end", () => {
     expect(readList([text("- a")], { start: 1 })).toEqual(undefined);
@@ -91,6 +97,20 @@ describe("readList", () => {
       },
       next: 4,
     });
+  });
+
+  test("a tab-indented item after a double-tab item returns to depth 1", () => {
+    expect(depthsOf([text("- a"), text("\t- b"), text("\t\t- c"), text("\t- d")])).toEqual([
+      0, 1, 2, 1,
+    ]);
+  });
+
+  test("a three-space item and a two-space item under a flush item are both at depth 1", () => {
+    expect(depthsOf([text("- a"), text("   - b"), text("  - c")])).toEqual([0, 1, 1]);
+  });
+
+  test("a three-space bullet under a numbered step is at depth 1", () => {
+    expect(depthsOf([text("1. step"), text("   - detail")])).toEqual([0, 1]);
   });
 
   test("a continuation after a nested item joins that nested item", () => {

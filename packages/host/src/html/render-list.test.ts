@@ -134,6 +134,18 @@ describe("renderList nested list tags", () => {
     expect(renderList(mixedItems, unordered)).toEqual("<ul><li>a<ol><li>b</li></ol></li></ul>");
   });
 
+  test("reopens a bullet list under a later depth-0 item with its own tag after an ordered nest", () => {
+    const mixedItems = [
+      item("a"),
+      item("b", { depth: 1, ordered: true }),
+      item("c"),
+      item("d", { depth: 1 }),
+    ];
+    expect(renderList(mixedItems, unordered)).toEqual(
+      "<ul><li>a<ol><li>b</li></ol></li><li>c<ul><li>d</li></ul></li></ul>",
+    );
+  });
+
   test("closes two nested levels with the tag each opened with", () => {
     const deepItems = [
       item("a"),

@@ -124,7 +124,7 @@ describe("readList contract", () => {
     });
   });
 
-  test("an other-kind marker at indent 1 is an item at depth 0", () => {
+  test("an other-kind marker at indent 1 is a sibling at depth 0", () => {
     expect(readList([text("1. a"), text(" - b")], { start: 0 })).toEqual({
       block: {
         kind: "list",
@@ -166,7 +166,7 @@ describe("readList contract", () => {
     });
   });
 
-  test("a later depth is floor(indent / 2) while under the cap", () => {
+  test("items indented less than 2 past the open item are its siblings", () => {
     expect(
       readList([text("- a"), text(" - b"), text("  - c"), text("   - d")], { start: 0 }),
     ).toEqual({
@@ -177,8 +177,8 @@ describe("readList contract", () => {
         items: [
           { text: "a", depth: 0, ordered: false, task: "none" },
           { text: "b", depth: 0, ordered: false, task: "none" },
-          { text: "c", depth: 1, ordered: false, task: "none" },
-          { text: "d", depth: 1, ordered: false, task: "none" },
+          { text: "c", depth: 0, ordered: false, task: "none" },
+          { text: "d", depth: 0, ordered: false, task: "none" },
         ],
       },
       next: 4,
@@ -200,7 +200,7 @@ describe("readList contract", () => {
     });
   });
 
-  test("depth follows the item before, not the first item", () => {
+  test("an item returns to the depth of the nearest shallower item", () => {
     expect(
       readList([text("- a"), text("    - b"), text("        - c"), text("    - d")], { start: 0 }),
     ).toEqual({
@@ -212,7 +212,7 @@ describe("readList contract", () => {
           { text: "a", depth: 0, ordered: false, task: "none" },
           { text: "b", depth: 1, ordered: false, task: "none" },
           { text: "c", depth: 2, ordered: false, task: "none" },
-          { text: "d", depth: 2, ordered: false, task: "none" },
+          { text: "d", depth: 1, ordered: false, task: "none" },
         ],
       },
       next: 4,

@@ -61,7 +61,7 @@ function renderNoteLink(label: string, options: NoteLinkOptions): string {
   if (address === undefined) {
     return `<a class="internal-link is-unresolved">${label}</a>`;
   }
-  const slug = headingSlug(options.heading);
+  const slug = headingSlug(decodePath(options.heading));
   const href = slug === "" ? address : `${address}#${slug}`;
   return `<a class="internal-link" href="${escapeHtml(href)}">${label}</a>`;
 }

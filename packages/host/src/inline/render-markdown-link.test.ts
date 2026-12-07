@@ -114,6 +114,16 @@ describe("renderMarkdownLink", () => {
     ).toEqual('<a class="internal-link" href="/n/Note#intro">x</a>');
   });
 
+  test("a note url with a percent-encoded heading links to the decoded heading's slug", () => {
+    expect(
+      renderMarkdownLink("x", {
+        url: "My%20Note.md#Intro%20Part",
+        image: false,
+        links: knownLinks,
+      }),
+    ).toEqual('<a class="internal-link" href="/n/My Note#intro-part">x</a>');
+  });
+
   test("an unresolved note with a heading keeps the is-unresolved form", () => {
     expect(
       renderMarkdownLink("x", { url: "Missing.md#Intro", image: false, links: unresolvedLinks }),

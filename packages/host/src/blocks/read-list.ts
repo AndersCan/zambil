@@ -13,7 +13,8 @@ const taskPrefix = /^\[(.)\](?: |$)/u;
 /**
  * Reads the list whose first item is at `lines[options.start]`, or returns `undefined` when that line is not a
  * text line with a list marker. The list ends at the first blank, code or other line, or at a marker of the
- * other kind at indent 0; a caller can rely on each item's depth being at most one more than the item before.
+ * other kind at indent 0. An item is one deeper than the nearest earlier open item indented at least 2
+ * less (0 with none), so tabs and spaces nest alike and depth grows at most one per item.
  */
 export function readList(
   lines: readonly VisibleLine[],
@@ -25,6 +26,8 @@ export function readList(
   if (first === undefined) return undefined;
   const head = itemOf(first, { depth: 0 });
   const listItems: ListItem[] = [head];
+  // The indents of the items that are open at the current item, outermost first.
+  const openIndents: number[] = [first.indent];
   let last: ListItem = head;
   let next = options.start + 1;
   for (const line of lines.slice(next)) {
@@ -37,8 +40,11 @@ export function readList(
     } else {
       const endsList = marker.indent === 0 && marker.ordered !== first.ordered;
       if (endsList) break;
-      const depth = Math.min(Math.floor(marker.indent / 2), last.depth + 1);
-      last = itemOf(marker, { depth });
+      while ((openIndents.at(-1) ?? -Infinity) + 2 > marker.indent) {
+        openIndents.pop();
+      }
+      last = itemOf(marker, { depth: openIndents.length });
+      openIndents.push(marker.indent);
       listItems.push(last);
     }
     next += 1;
