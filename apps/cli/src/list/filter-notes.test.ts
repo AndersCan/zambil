@@ -1,0 +1,37 @@
+import { describe, expect, test } from "vite-plus/test";
+import { filterNotes } from "./filter-notes.ts";
+import type { Note } from "@zambil/core/note";
+
+interface NoteOptions {
+  description: string;
+}
+
+function note(name: string, options: NoteOptions): Note {
+  return {
+    kind: "note",
+    name,
+    path: `${name}.md`,
+    description: options.description,
+    aliases: [],
+    tags: [],
+    hooks: [],
+    projects: [],
+    paths: [],
+    triggers: [],
+    expiry: { kind: "never" },
+    properties: {},
+  };
+}
+
+describe("filterNotes", () => {
+  test("matches each text word as a whole word, not inside a longer word", () => {
+    const notes = [note("internet-setup", { description: "Set up the router." })];
+    expect(filterNotes(notes, { text: "net", tags: [] })).toEqual([]);
+  });
+
+  test("matches a word after a hyphen and a whole hyphenated word", () => {
+    const notes = [note("internet-setup", { description: "Set up the router." })];
+    expect(filterNotes(notes, { text: "setup", tags: [] })).toEqual(notes);
+    expect(filterNotes(notes, { text: "internet-setup", tags: [] })).toEqual(notes);
+  });
+});

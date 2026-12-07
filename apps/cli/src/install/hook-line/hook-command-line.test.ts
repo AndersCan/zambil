@@ -21,7 +21,7 @@ describe("hookCommandLine", () => {
       repoRoot: "/home/ada/my notes",
       compileCache: "/home/ada/.cache/zambil/node-compile-cache",
     };
-    const guard = `[ -x /home/ada/.local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}"}'; exit 0; }; `;
+    const guard = `[ -x /home/ada/.local/bin/zambil ] || { printf '%s\n' '{"systemMessage":"zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}, then run: zambil install"}'; exit 0; }; `;
     expect([
       hookCommandLine({
         ...paths,
@@ -79,7 +79,7 @@ describe("hookCommandLine", () => {
     }).toEqual({
       status: 0,
       output: {
-        systemMessage: `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}`,
+        systemMessage: `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}, then run: zambil install`,
       },
       stderr: "",
     });

@@ -24,7 +24,7 @@ function pathPrefix(nodeFolders: string[]): string {
  * The harness shows a `systemMessage` in full, and exit code 0 keeps the session going.
  */
 function missingProgramGuard(zambil: string): string {
-  const systemMessage = `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}`;
+  const systemMessage = `zambil cannot start, so no note reaches this session. To install zambil again, run: ${npmInstallCommand}, then run: zambil install`;
   const warning = quoteArgument(JSON.stringify({ systemMessage }));
   return `[ -x ${zambil} ] || { printf '%s\n' ${warning}; exit 0; }; `;
 }
