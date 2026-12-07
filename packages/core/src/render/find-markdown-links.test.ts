@@ -1,0 +1,43 @@
+import { describe, expect, test } from "vite-plus/test";
+import { findMarkdownLinks } from "./find-markdown-links.ts";
+import { loadRepo } from "../repo/load-repo.ts";
+import { writeTestRepo } from "../repo/write-test-repo.ts";
+
+async function linksIn(text: string) {
+  const root = await writeTestRepo({
+    "Sub/host.md": "host\n",
+    "Sub/with (paren).md": "paren\n",
+    "Sub/Ticket 1.md": "ticket\n",
+  });
+  const loaded = loadRepo(root);
+  if (!loaded.ok) throw loaded.error;
+  return findMarkdownLinks(text, { notePath: "Sub/host.md", repo: loaded.value });
+}
+
+describe("findMarkdownLinks with parentheses in the destination", () => {
+  test("resolves an encoded parenthesis in a note name", async () => {
+    const links = await linksIn("see [p](Sub/with%20(paren).md)");
+    expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
+  });
+
+  test("still resolves an angle-bracketed destination", async () => {
+    const links = await linksIn("see [p](<Sub/with (paren).md>)");
+    expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
+  });
+
+  test("still resolves a plain destination", async () => {
+    const links = await linksIn("see [t](Sub/Ticket%201.md)");
+    expect(links.map((link) => link.target.name)).toEqual(["Ticket 1"]);
+  });
+
+  test("ignores a destination with a scheme, an absolute path, another host, or no path", async () => {
+    const texts = [
+      "[a](https://x.example/Sub/host.md)",
+      "[a](/Sub/host.md)",
+      "[a](//x.example/Sub/host.md)",
+      "[a](<#top>)",
+    ];
+    const found = await Promise.all(texts.map((text) => linksIn(text)));
+    expect(found.map((links) => links.length)).toEqual([0, 0, 0, 0]);
+  });
+});
