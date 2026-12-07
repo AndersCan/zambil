@@ -138,7 +138,7 @@ function readChoices(value: unknown): string[] | undefined {
 
 function optionsProblem(value: unknown): string {
   if (!Array.isArray(value)) return "options must list at least two choices";
-  const hasNonText = value.length >= 2 && value.some((entry) => typeof entry !== "string");
+  const hasNonText = value.some((entry) => typeof entry !== "string");
   if (hasNonText) {
     return 'options must be text: quote a number or other value, as in "1"';
   }
