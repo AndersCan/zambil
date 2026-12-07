@@ -12,7 +12,14 @@ You need Node 24 or later and a harness: Claude Code or OpenCode. The steps work
    npm install -g zambil
    ```
 
-   With pnpm, run `pnpm setup` once and open a new terminal, then run `pnpm add -g zambil`. Without `pnpm setup`, pnpm stops with `ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH`. The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
+   With pnpm, run `pnpm setup` once and open a new terminal, then run `pnpm add -g zambil`. Without `pnpm setup`, pnpm stops with `ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH`. If `pnpm setup` cannot infer your shell, it changes no file. Then add these two lines to your shell config file, and open a new terminal:
+
+   ```sh
+   export PNPM_HOME="$HOME/.local/share/pnpm"
+   export PATH="$PNPM_HOME:$PATH"
+   ```
+
+   The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
 
    On Linux with an x64 processor, the install script of ONNX Runtime also downloads files for NVIDIA GPUs. zambil does not use them. To leave them out, set `ONNXRUNTIME_NODE_INSTALL`:
 
@@ -142,7 +149,7 @@ With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hook
 
 ### Switch from the install script
 
-An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script. If you made commits in the clone yourself, first save them to a bundle file, because removing the clone deletes them. `--all` saves every branch and tag, and the commit that is checked out even when no branch holds it. Uncommitted changes are not saved, so commit or copy them first:
+An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script. If you made commits in the clone yourself, first save them to a bundle file, because removing the clone deletes them. `--all` saves every branch and tag, and the commit that is checked out even when no branch holds it. Commits that no branch or tag holds, except the checked-out one, are not in the bundle. Create a branch for each one you want to keep first. Uncommitted changes are not saved, so commit or copy them first:
 
 ```sh
 if [ -d ~/.local/share/zambil ]; then

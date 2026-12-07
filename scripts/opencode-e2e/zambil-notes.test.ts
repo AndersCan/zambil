@@ -11,11 +11,12 @@ import {
 } from "./mock-model.ts";
 import { config } from "./config.ts";
 import { fileURLToPath } from "node:url";
+import { isRequiredOpenCode } from "./opencode-version.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
-const runnable = spawnSync(opencodeBin, ["--version"]).status === 0;
+const runnable = isRequiredOpenCode(opencodeBin);
 
 const MODEL = "mock/acme";
 const TASK_ARGS = { description: "look around", prompt: "look around", subagent_type: "general" };

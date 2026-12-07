@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { MockModel, RequestBody } from "./mock-model.ts";
@@ -10,12 +10,13 @@ import {
   toolResultCount,
 } from "./mock-model.ts";
 import { config } from "./config.ts";
+import { isRequiredOpenCode } from "./opencode-version.ts";
 import { join } from "node:path";
 import { spikePluginSource } from "./fixture-plugin.ts";
 import { tmpdir } from "node:os";
 
 const opencodeBin = config.opencodeBin;
-const runnable = spawnSync(opencodeBin, ["--version"]).status === 0;
+const runnable = isRequiredOpenCode(opencodeBin);
 
 const MODEL = "mock/acme";
 const TASK_ARGS = { description: "look around", prompt: "look around", subagent_type: "general" };

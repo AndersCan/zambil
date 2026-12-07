@@ -20,7 +20,7 @@
 <sub>2026-12-02</sub>
 
 - _(minor)_
-  A note with `agent: true` is an agent note, a Claude Code agent file. zambil does not read its `tools` or `hooks` and never adds its text to the context. `zambil check` now reports an error for `agent: true` in a `SKILL.md`, and in any other note for an `agent` property with a value other than `true`, `false` or empty.
+  A note with `agent: true` is an agent note, a Claude Code agent file. zambil does not read its `tools` or `hooks`. `z:<name>` adds its text to the context. `zambil check` now reports an error for `agent: true` in a `SKILL.md`, and in any other note for an `agent` property with a value other than `true`, `false` or empty.
 - _(minor)_
   `zambil list --tag <tag>` finds the notes with a tag, for example a ticket number. Obsidian comments (`%%...%%`) are hidden from the agent, and a Markdown link to a note, `[text](note.md)`, works like `[[note]]`.
 - _(minor)_
