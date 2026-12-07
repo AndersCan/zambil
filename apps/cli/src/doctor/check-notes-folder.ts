@@ -24,7 +24,7 @@ function sourceFixes(location: RepoLocation): string[] {
     case "user-config":
       return [
         "zambil init <new folder>   # if you moved the folder",
-        "zambil init   # to create the folder again",
+        "zambil init   # to start over with a new, empty folder there",
       ];
     case "environment":
       return ["unset ZAMBIL_REPO   # then zambil reads the user config file, or run zambil init"];
