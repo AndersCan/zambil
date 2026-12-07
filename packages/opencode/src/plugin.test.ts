@@ -256,6 +256,15 @@ describe("the OpenCode plugin at run time", () => {
     expect(notes(slow)).toEqual([]);
   }, 20000);
 
+  test("a hook whose child outlives the shell is stopped, and the message is answered at the timeout", async () => {
+    const hooks = await startPlugin({ hooks: { prompt: ["sleep 30 & wait"] } });
+    const slow = userMessage({ sessionID: "s9", text: "hi" });
+    const started = Date.now();
+    await send({ hooks, message: slow });
+    expect(Date.now() - started).toBeLessThan(15000);
+    expect(notes(slow)).toEqual([]);
+  }, 40000);
+
   test("a context with multi-byte text across output chunks arrives whole", async () => {
     // The 'é' characters are two bytes each, and the odd first 'a' puts a chunk boundary inside one.
     const context = "a" + "é".repeat(50000);

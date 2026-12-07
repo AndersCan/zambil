@@ -55,9 +55,15 @@ async function parentOf(client, sessionID) {
 
 function runHook(command, request, cwd) {
   return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", command], { cwd, stdio: ["pipe", "pipe", "ignore"] });
+    const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
     const chunks = [];
-    const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
+    const timer = setTimeout(() => {
+      try {
+        process.kill(-child.pid, "SIGKILL");
+      } catch {
+        // The group has already exited.
+      }
+    }, TIMEOUT_MS);
     child.stdin.on("error", () => {});
     child.stdout.on("data", (chunk) => chunks.push(chunk));
     child.on("error", () => {
