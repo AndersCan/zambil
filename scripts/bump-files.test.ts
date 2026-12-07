@@ -5,7 +5,7 @@ import { readdir, readFile } from "node:fs/promises";
 const bumpDir = resolve(import.meta.dirname, "..", ".bumpy");
 
 /** A line of the frontmatter, for example `"zambil": minor`. */
-const releaseLine = /^["']?(?<name>[^"':]+)["']?:\s*["']?(?<level>[a-z]+)["']?$/;
+const releaseLine = /^["']?(?<name>[^"':]+)["']?:\s*(?<q>["']?)(?<level>[a-z]+)\k<q>$/;
 
 /** The lines of the frontmatter of a bump file that do not release zambil. */
 function badLines(content: string): string[] {
@@ -21,6 +21,12 @@ function badLines(content: string): string[] {
 describe("bump files", () => {
   test("accept a quoted level, which bumpy reads", () => {
     expect(badLines('---\n"zambil": "minor"\n---\n\nQuoted level.\n')).toEqual([]);
+  });
+
+  test("reject a level whose quotes do not match", () => {
+    expect(badLines('---\nzambil: "minor\n---\n\nMismatched quotes.\n')).toEqual([
+      'zambil: "minor',
+    ]);
   });
 
   // bumpy ignores a wrong name without a message, so the change would not be released.
