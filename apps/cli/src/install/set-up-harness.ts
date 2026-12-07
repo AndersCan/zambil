@@ -126,9 +126,14 @@ async function checkPlugin(
   return right({ path, text, upToDate: current.value === text });
 }
 
+interface WritePluginOptions {
+  settingsFile: string;
+  run: CommandRunOptions;
+}
+
 async function writePlugin(
   change: PluginChange,
-  options: InstallHandlersOptions,
+  options: WritePluginOptions,
 ): Promise<Either<string, undefined>> {
   const { output } = options.run;
   const { path, text } = change;
@@ -137,7 +142,11 @@ async function writePlugin(
     return right(undefined);
   }
   const written = await replaceText(path, { text });
-  if (!written.ok) return left(`zambil changed nothing in ${path}: ${written.error}`);
+  if (!written.ok) {
+    return left(
+      `zambil changed ${options.settingsFile}, but did not write ${path}: ${written.error}. Fix the folder, then run zambil install --harness opencode again.`,
+    );
+  }
   output.write(`Installed the zambil plugin in ${path}.\n`);
   return right(undefined);
 }
@@ -173,7 +182,7 @@ async function installHandlers(
   });
   if (!saved.ok) return left(`zambil changed nothing in ${path}: ${saved.error}`);
   if (plugin !== undefined) {
-    const written = await writePlugin(plugin, options);
+    const written = await writePlugin(plugin, { settingsFile: path, run: options.run });
     if (!written.ok) return written;
   }
   const hookText = hookNames.join(", ");

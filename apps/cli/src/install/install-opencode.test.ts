@@ -146,6 +146,35 @@ describe("zambil install --harness opencode", () => {
     }).toEqual({ code: 1, startsWith: true, hooksText: "{ not json" });
   });
 
+  test("says zambil.json changed and the plugin was not written when the plugins folder is read-only", async () => {
+    const { config, repo, plugin, hooks, opencode } = await testMachine();
+    const plugins = join(opencode, "plugins");
+    await mkdir(plugins);
+    await chmod(plugins, 0o555);
+    const result = await run(installCommand, {
+      config,
+      args: ["--repo", repo, "--offline", "--harness", "opencode"],
+    });
+    expect({
+      code: result.code,
+      hooksWritten: existsSync(hooks),
+      startsWithChanged: result.stderr.startsWith(
+        `zambil changed ${hooks}, but did not write ${plugin}: `,
+      ),
+      saysHowToFinish: result.stderr.includes(
+        "Fix the folder, then run zambil install --harness opencode again.\n",
+      ),
+      saidChangedNothing: result.stderr.includes("changed nothing"),
+    }).toEqual({
+      code: 1,
+      hooksWritten: true,
+      startsWithChanged: true,
+      saysHowToFinish: true,
+      saidChangedNothing: false,
+    });
+    await chmod(plugins, 0o755);
+  });
+
   test("uninstall keeps a plugin whose text is not zambil's and says so", async () => {
     const { config, repo, plugin, opencode } = await testMachine();
     await run(installCommand, {

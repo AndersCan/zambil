@@ -31,20 +31,46 @@ export interface ConnectOptions {
   command: string;
 }
 
+/** The commands with `command` in place of the first older zambil command, or at the end when there was none. Without a command, the older zambil commands are removed. The user's commands keep their order. */
+interface ReplaceZambilCommandsOptions {
+  command: string | undefined;
+}
+
+function replaceZambilCommands(
+  commands: unknown[],
+  options: ReplaceZambilCommandsOptions,
+): unknown[] {
+  const { command } = options;
+  const result: unknown[] = [];
+  let placed = false;
+  for (const entry of commands) {
+    if (typeof entry === "string" && isZambilCommand(entry)) {
+      if (command !== undefined && !placed) result.push(command);
+      placed = true;
+    } else {
+      result.push(entry);
+    }
+  }
+  if (command !== undefined && !placed) result.push(command);
+  return result;
+}
+
 /** The settings with `command` at each named hook. Older zambil commands are replaced, and the user's own commands and other settings stay. */
 export function connectHooks(settings: HarnessSettings, options: ConnectOptions): HarnessSettings {
   const hooks: HarnessSettings = { ...asRecord(settings.hooks) };
   for (const [name, commands] of Object.entries(hooks)) {
     if (!Array.isArray(commands)) continue;
-    const others = commands.filter(
-      (command) => !(typeof command === "string" && isZambilCommand(command)),
-    );
-    if (others.length > 0) hooks[name] = others;
+    const named = options.hooks.some((hook) => hook === name);
+    const next = replaceZambilCommands(commands, {
+      command: named ? options.command : undefined,
+    });
+    if (next.length > 0) hooks[name] = next;
     else delete hooks[name];
   }
   for (const name of options.hooks) {
     const current = hooks[name];
-    hooks[name] = [...(Array.isArray(current) ? current : []), options.command];
+    if (Array.isArray(current)) continue;
+    hooks[name] = [options.command];
   }
   return { ...settings, hooks };
 }

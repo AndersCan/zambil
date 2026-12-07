@@ -29,6 +29,15 @@ describe("the zambil.json hooks", () => {
     });
   });
 
+  test("connect puts the zambil command where the older one was, and keeps the user's commands in order", () => {
+    const settings = {
+      hooks: { prompt: ["zambil hook --old", "echo mine"] },
+    };
+    expect(connectHooks(settings, { hooks: ["prompt"], command })).toEqual({
+      hooks: { prompt: [command, "echo mine"] },
+    });
+  });
+
   test("connect drops a hook that held only an older zambil command and is no longer named", () => {
     const settings = {
       hooks: { "session-start": ["zambil hook --old"], prompt: ["zambil hook --old"] },
