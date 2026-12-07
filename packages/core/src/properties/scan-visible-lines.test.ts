@@ -1,0 +1,72 @@
+import { describe, expect, test } from "vite-plus/test";
+import { scanVisibleLines } from "./scan-visible-lines.ts";
+
+describe("scanVisibleLines", () => {
+  test("an indented code line right after a heading does not open a comment", () => {
+    expect(scanVisibleLines("# Title\n    %% secret\n\nVisible after")).toEqual([
+      { kind: "text", text: "# Title" },
+      { kind: "text", text: "    %% secret" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible after" },
+    ]);
+  });
+
+  test("a fence of the same kind and length closes the block", () => {
+    expect(scanVisibleLines("```\n%% in code\n```\nVisible")).toEqual([
+      { kind: "code", text: "```", fence: "open" },
+      { kind: "code", text: "%% in code", fence: "inside" },
+      { kind: "code", text: "```", fence: "close" },
+      { kind: "text", text: "Visible" },
+    ]);
+  });
+
+  test("a fence of the other kind does not close the block", () => {
+    expect(scanVisibleLines("```\n~~~\n%% x\n```\nVisible")).toEqual([
+      { kind: "code", text: "```", fence: "open" },
+      { kind: "code", text: "~~~", fence: "inside" },
+      { kind: "code", text: "%% x", fence: "inside" },
+      { kind: "code", text: "```", fence: "close" },
+      { kind: "text", text: "Visible" },
+    ]);
+  });
+
+  test("a shorter fence does not close the block", () => {
+    expect(scanVisibleLines("````\n```\n%% x\n````\nVisible")).toEqual([
+      { kind: "code", text: "````", fence: "open" },
+      { kind: "code", text: "```", fence: "inside" },
+      { kind: "code", text: "%% x", fence: "inside" },
+      { kind: "code", text: "````", fence: "close" },
+      { kind: "text", text: "Visible" },
+    ]);
+  });
+
+  test("an indented code line after a setext heading underline does not open a comment", () => {
+    expect(scanVisibleLines("Title\n=====\n    %% secret\n\nVisible after")).toEqual([
+      { kind: "text", text: "Title" },
+      { kind: "text", text: "=====" },
+      { kind: "text", text: "    %% secret" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible after" },
+    ]);
+  });
+
+  test("an indented code line after a thematic break does not open a comment", () => {
+    expect(scanVisibleLines("Text\n\n---\n    %% secret\n\nVisible after")).toEqual([
+      { kind: "text", text: "Text" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "---" },
+      { kind: "text", text: "    %% secret" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible after" },
+    ]);
+  });
+
+  test("an indented code block goes on over its next indented line", () => {
+    expect(scanVisibleLines("    code\n    %% still code\n\nVisible")).toEqual([
+      { kind: "text", text: "    code" },
+      { kind: "text", text: "    %% still code" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Visible" },
+    ]);
+  });
+});

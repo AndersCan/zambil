@@ -14,9 +14,14 @@ export type VisibleLine =
 const fencePattern = /^ {0,3}(?<fence>`{3,}|~{3,})/;
 const commentMark = "%%";
 
-function closesFence(text: string, fence: string): boolean {
+interface ClosesFenceOptions {
+  fence: string;
+}
+
+function closesFence(text: string, options: ClosesFenceOptions): boolean {
   const match = fencePattern.exec(text)?.groups?.fence;
-  const isSameFence = match !== undefined && match[0] === fence[0] && match.length >= fence.length;
+  const isSameFence =
+    match !== undefined && match[0] === options.fence[0] && match.length >= options.fence.length;
   return isSameFence && text.trim() === match;
 }
 
@@ -68,6 +73,9 @@ export function hasUnclosedComment(content: string): boolean {
 }
 
 const indentedPattern = /^(?: {4}|\t)/;
+const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+// A setext underline (`===` or `---` under a paragraph) and a thematic break both end the block before them.
+const blockEndPattern = /^ {0,3}(?:=+|-+|(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
 
 function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   const lines: VisibleLine[] = [];
@@ -76,7 +84,7 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   let mayBeIndentedCode: boolean = true;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
-      const isClosing = closesFence(text, openFence);
+      const isClosing = closesFence(text, { fence: openFence });
       lines.push({ kind: "code", text, fence: isClosing ? "close" : "inside" });
       if (isClosing) openFence = undefined;
       continue;
@@ -90,7 +98,9 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     const isBlank = text.trim() === "";
     const isIndentedCode: boolean =
       !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
-    mayBeIndentedCode = isBlank || isIndentedCode;
+    // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
+    mayBeIndentedCode =
+      isBlank || isIndentedCode || headingPattern.test(text) || blockEndPattern.test(text);
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
       lines.push({ kind: "text", text });
