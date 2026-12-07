@@ -1,4 +1,4 @@
-import { type HarnessId, harnessOf, settingsPath } from "../harness.ts";
+import { type HarnessId, harnessOf, isOpenCode, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -104,6 +104,10 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   const events = Object.keys(hooks.value);
   if (events.length === 0) {
     const text = `${path} has no zambil hook, so no note reaches ${adapter.name}.`;
+    const plugin = isOpenCode(id) ? await pluginProblems(config) : { problems: [], fixes: [] };
+    if (plugin.problems.length > 0) {
+      return { level: "fail", text, details: plugin.problems, fixes: [...plugin.fixes, install] };
+    }
     return { level: "fail", text, fixes: [install] };
   }
   const expected = await expectedCommand(options, id);
@@ -113,16 +117,19 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   for (const command of new Set(Object.values(hooks.value).flat())) {
     for (const problem of commandProblems(command, { repo, expected })) problems.add(problem);
   }
+  const pluginFixes: string[] = [];
   if (id === "opencode") {
-    for (const problem of await pluginProblems(config)) problems.add(problem);
+    const plugin = await pluginProblems(config);
+    for (const problem of plugin.problems) problems.add(problem);
+    pluginFixes.push(...plugin.fixes);
   }
   const eventText = events.join(", ");
   if (problems.size > 0) {
     return {
       level: "fail",
-      text: `The zambil hooks in ${path} do not match what zambil install writes now.`,
+      text: `The zambil hooks for ${adapter.name} in ${path} do not match what zambil install writes now.`,
       details: [...problems],
-      fixes: [install],
+      fixes: [...pluginFixes, install],
     };
   }
   if (repo === undefined || options.zambilPath === undefined) {

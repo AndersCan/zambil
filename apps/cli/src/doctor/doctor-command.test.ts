@@ -1,9 +1,9 @@
-import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mainPath, npmPathAdvice } from "../install/link-hint.ts";
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
 import { doctorCommand } from "./doctor-command.ts";
+import { harness } from "../harness.ts";
 import { installCommand } from "../install/install-command.ts";
 import { join } from "node:path";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
@@ -135,7 +135,7 @@ describe("zambil doctor", () => {
       { level: "skip", text: "zambil check: needs the notes folder." },
       {
         level: "fail",
-        text: `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
+        text: `The zambil hooks for Claude Code in ${setup.settings} do not match what zambil install writes now.`,
         details: [
           `The hooks run ${setup.link}, which does not exist.`,
           `The hooks read the notes folder ${setup.repo}, which does not exist.`,
@@ -158,7 +158,7 @@ describe("zambil doctor", () => {
       lines: [
         "zambil doctor checks your setup. It changes nothing.",
         "",
-        `fail  The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
+        `fail  The zambil hooks for Claude Code in ${setup.settings} do not match what zambil install writes now.`,
         "      subagent-start has no zambil hook, but the note shell.md names it.",
         "      Fix: zambil install",
         expect.stringMatching(
@@ -196,7 +196,7 @@ describe("zambil doctor", () => {
     const unlinked = await hooksResult({ ...setup.config, searchPath: [] });
     await uninstallCommand.run({ args: [], config: setup.config, input, output: silent, now });
     const uninstalled = await hooksResult();
-    const mismatch = `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`;
+    const mismatch = `The zambil hooks for Claude Code in ${setup.settings} do not match what zambil install writes now.`;
     expect({ stale, none, unknown, missing, wired, unlinked }).toEqual({
       stale: {
         level: "fail",
@@ -307,7 +307,7 @@ describe("zambil doctor", () => {
     const setup = await openCodeSetup();
     const plugin = join(setup.opencode, "plugins", "zambil.ts");
     const text = await readFile(plugin, "utf8");
-    const mismatch = `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`;
+    const mismatch = `The zambil hooks for OpenCode in ${setup.settings} do not match what zambil install writes now.`;
     const fix = "zambil install --harness opencode";
     async function hooksResult() {
       const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
@@ -340,7 +340,7 @@ describe("zambil doctor", () => {
         level: "fail",
         text: mismatch,
         details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
-        fixes: [fix],
+        fixes: [`mv ${plugin} ${plugin}.mine   # keep your plugin under another name`, fix],
       },
       restored: {
         level: "ok",
@@ -400,7 +400,7 @@ describe("zambil doctor", () => {
       },
       hooks: {
         level: "fail",
-        text: `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
+        text: `The zambil hooks for Claude Code in ${setup.settings} do not match what zambil install writes now.`,
         details: [
           "The hooks run another command than zambil install writes now, for example for another Node.",
           `Now: ${oldCache}`,
@@ -420,7 +420,7 @@ describe("zambil doctor", () => {
     const hooks = results.find((result) => result.text.includes(setup.settings));
     expect(hooks).toEqual({
       level: "fail",
-      text: `The zambil hooks in ${setup.settings} do not match what zambil install writes now.`,
+      text: `The zambil hooks for OpenCode in ${setup.settings} do not match what zambil install writes now.`,
       details: [expect.stringMatching(`^The OpenCode plugin ${plugin} cannot be read: `)],
       fixes: ["zambil install --harness opencode"],
     });
@@ -448,6 +448,24 @@ describe("zambil doctor", () => {
       level: "fail",
       text: `${setup.settings} has no zambil hook, so no note reaches OpenCode.`,
       fixes: ["zambil install --harness opencode"],
+    });
+  });
+
+  test("reports a foreign OpenCode plugin too, when the settings hold no zambil hook", async () => {
+    const setup = await openCodeSetup();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    await writeFile(setup.settings, "{}");
+    await writeFile(plugin, "export const mine = 1;\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const hooks = results.find((result) => result.text.includes(setup.settings));
+    expect(hooks).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches OpenCode.`,
+      details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
+      fixes: [
+        `mv ${plugin} ${plugin}.mine   # keep your plugin under another name`,
+        "zambil install --harness opencode",
+      ],
     });
   });
 
