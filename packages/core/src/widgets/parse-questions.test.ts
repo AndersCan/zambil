@@ -154,6 +154,14 @@ describe("parseQuestions edges", () => {
     });
   });
 
+  test("a list value in answer gets the plain error, not the quote hint", () => {
+    const body = ["- id: a", "  ask: x", '  options: ["1", "2"]', "  answer: [1]"].join("\n");
+    expect(parseQuestions(body)).toEqual({
+      ok: false,
+      error: ["question 1: answer must be one of the options"],
+    });
+  });
+
   test("a top-level mapping is not a list", () => {
     expect(parseQuestions("id: a")).toEqual({
       ok: false,

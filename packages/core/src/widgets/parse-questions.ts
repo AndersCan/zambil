@@ -116,7 +116,8 @@ function pickProblems(options: PickProblemsOptions): string[] {
 
 function pickProblem(options: PickProblemOptions): string {
   const { name, value, choices } = options;
-  if (typeof value !== "string" && choices.includes(String(value))) {
+  const scalar = typeof value === "number" || typeof value === "boolean";
+  if (scalar && choices.includes(String(value))) {
     return `${name} must be quoted text, as in "${String(value)}"`;
   }
   return `${name} must be one of the options`;
