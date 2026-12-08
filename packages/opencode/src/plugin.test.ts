@@ -159,6 +159,20 @@ describe("the OpenCode plugin at run time", () => {
     expect(notes(second)).toEqual(["Counter note"]);
   });
 
+  test("a user's own prompt hook before zambil's does not hide the prompt note", async () => {
+    const hooks = await startPlugin({
+      hooks: {
+        prompt: [
+          "echo user-own-hook >/dev/null",
+          hookCommand({ context: "NOTES", file: tempFile("prompt.json") }),
+        ],
+      },
+    });
+    const message = userMessage({ sessionID: "s5", text: "hello" });
+    await send({ hooks, message });
+    expect(notes(message)).toEqual(["NOTES"]);
+  });
+
   test("the prompt request carries the session, the user's text and the folder", async () => {
     const saved = tempFile("prompt.json");
     const hooks = await startPlugin({
