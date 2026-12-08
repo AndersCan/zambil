@@ -3,18 +3,23 @@ import { notePage } from "./note-page.ts";
 
 describe("notePage", () => {
   it("renders empty lists as none and the whole page exactly", () => {
-    const page = notePage({
-      name: "plain",
-      path: "notes/plain.md",
-      html: "<p>x</p>",
-      agentText: "text",
-      agentStatus: "shown",
-      hooks: [],
-      triggers: [],
-      expiry: "never",
-      problems: [],
-    });
-    expect(page).toStrictEqual(`<div class="note">
+    const page = notePage(
+      {
+        name: "plain",
+        path: "notes/plain.md",
+        html: "<p>x</p>",
+        agentText: "text",
+        agentStatus: "shown",
+        hooks: [],
+        triggers: [],
+        expiry: "never",
+        problems: [],
+      },
+      { editHref: "/edit/notes%2Fplain.md" },
+    );
+    expect(page)
+      .toStrictEqual(`<p class="note-actions"><a href="/edit/notes%2Fplain.md">Edit</a></p>
+<div class="note">
 <article><p>x</p></article>
 <aside>
 <p>path: notes/plain.md</p>
@@ -32,18 +37,23 @@ describe("notePage", () => {
   });
 
   it("renders non-empty hooks, triggers and problems as items, not none", () => {
-    const page = notePage({
-      name: "plain",
-      path: "notes/plain.md",
-      html: "<p>x</p>",
-      agentText: "text",
-      agentStatus: "unresolved",
-      hooks: ["on-save"],
-      triggers: ["daily"],
-      expiry: "in 3 days",
-      problems: [{ severity: "warning", path: "notes/plain.md", message: "stale link" }],
-    });
-    expect(page).toStrictEqual(`<div class="note">
+    const page = notePage(
+      {
+        name: "plain",
+        path: "notes/plain.md",
+        html: "<p>x</p>",
+        agentText: "text",
+        agentStatus: "unresolved",
+        hooks: ["on-save"],
+        triggers: ["daily"],
+        expiry: "in 3 days",
+        problems: [{ severity: "warning", path: "notes/plain.md", message: "stale link" }],
+      },
+      { editHref: "/edit/notes%2Fplain.md" },
+    );
+    expect(page)
+      .toStrictEqual(`<p class="note-actions"><a href="/edit/notes%2Fplain.md">Edit</a></p>
+<div class="note">
 <article><p>x</p></article>
 <aside>
 <p>path: notes/plain.md</p>
@@ -61,33 +71,39 @@ describe("notePage", () => {
   });
 
   it("escapes a single quote in a hook as an entity", () => {
-    const page = notePage({
-      name: "plain",
-      path: "notes/plain.md",
-      html: "<p>x</p>",
-      agentText: "text",
-      agentStatus: "shown",
-      hooks: ["it's"],
-      triggers: [],
-      expiry: "never",
-      problems: [],
-    });
+    const page = notePage(
+      {
+        name: "plain",
+        path: "notes/plain.md",
+        html: "<p>x</p>",
+        agentText: "text",
+        agentStatus: "shown",
+        hooks: ["it's"],
+        triggers: [],
+        expiry: "never",
+        problems: [],
+      },
+      { editHref: "/edit/notes%2Fplain.md" },
+    );
     expect(page).toMatch(/<ul><li>it&#39;s<\/li><\/ul>/);
     expect(page).not.toMatch(/it's/);
   });
 
   it("shows the expired agent status as its own paragraph", () => {
-    const page = notePage({
-      name: "plain",
-      path: "notes/plain.md",
-      html: "<p>x</p>",
-      agentText: "text",
-      agentStatus: "expired",
-      hooks: [],
-      triggers: [],
-      expiry: "never",
-      problems: [],
-    });
+    const page = notePage(
+      {
+        name: "plain",
+        path: "notes/plain.md",
+        html: "<p>x</p>",
+        agentText: "text",
+        agentStatus: "expired",
+        hooks: [],
+        triggers: [],
+        expiry: "never",
+        problems: [],
+      },
+      { editHref: "/edit/notes%2Fplain.md" },
+    );
     expect(page).toMatch(/<p>agent status: expired<\/p>/);
   });
 });

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
+import { right } from "@zambil/core/either";
 import { rm } from "node:fs/promises";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -45,6 +46,8 @@ function startOn(root: string): Promise<RunningHost> {
   }
   return startHost(loaded.value, {
     port: 0,
+    token: "test-token",
+    save: () => Promise.resolve(right(undefined)),
     wording: testWording,
     reload: () => {
       const reloaded = loadRepo(root);
@@ -194,6 +197,70 @@ test("a request target that is not a valid URL gets an HTTP answer and the host 
     expect(statusLine).toMatch(/^HTTP\/1\.1 400 /);
     const response = await fetch(host.url);
     expect(response.status).toBe(200);
+  } finally {
+    await host.close();
+  }
+});
+
+interface RawAnswer {
+  status: number;
+  contentType: string | undefined;
+  body: string;
+}
+
+function postRaw(url: string, payload: Buffer): Promise<RawAnswer> {
+  return new Promise((resolve, reject) => {
+    const outgoing = httpRequest(
+      new URL("/save/cache%2Frefresh-today.md", url),
+      { method: "POST", headers: { "content-length": payload.byteLength } },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () => {
+          const bytes = Buffer.concat(chunks);
+          const body = bytes.toString("utf8");
+          resolve({
+            status: response.statusCode ?? 0,
+            contentType: response.headers["content-type"],
+            body,
+          });
+        });
+      },
+    );
+    outgoing.on("error", reject);
+    outgoing.end(payload);
+  });
+}
+
+test("a POST body over 1 MiB is answered 413 with the Payload Too Large text", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    const answer = await postRaw(host.url, Buffer.alloc(1024 * 1024 + 1, 0x61));
+    expect(answer).toStrictEqual({
+      status: 413,
+      contentType: "text/plain; charset=utf-8",
+      body: "Payload Too Large",
+    });
+  } finally {
+    await host.close();
+  }
+});
+
+test("a POST body that is not valid UTF-8 is answered 400 with the Bad Request text", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    const answer = await postRaw(host.url, Buffer.from([0xff, 0xfe, 0xfd]));
+    expect(answer).toStrictEqual({
+      status: 400,
+      contentType: "text/plain; charset=utf-8",
+      body: "Bad Request",
+    });
   } finally {
     await host.close();
   }

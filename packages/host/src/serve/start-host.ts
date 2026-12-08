@@ -1,18 +1,31 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { routeRequest, type RouteRequestOptions } from "../server/route-request.ts";
+import type { HostResponse, SaveNoteText } from "../server/host-types.ts";
+import {
+  routeRequest,
+  type RouteRequestOptions,
+  routeSaveRequest,
+} from "../server/route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
-import type { HostResponse } from "../server/host-types.ts";
 import { isAddressInfo } from "./is-address-info.ts";
 import { join } from "node:path";
+import { readBody } from "./read-body.ts";
 import { readFileSync } from "node:fs";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { watchNotes } from "./watch-notes.ts";
 
-/** The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, and where to report. */
+/** The most bytes a POST body may have: 1 MiB. */
+const maxBodyBytes = 1_048_576;
+
+/**
+ * The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, where to
+ * report, this run's token, and how to save a note's new text.
+ */
 export interface StartHostOptions {
   port: number;
+  token: string;
+  save: SaveNoteText;
   wording: RenderWording;
   reload: () => Either<string, ConfigurationRepo>;
   now: () => Date;
@@ -26,10 +39,9 @@ export interface RunningHost {
 }
 
 /**
- * Serves `repo` on 127.0.0.1 only; `url` is built from the bound address. A request with a foreign Host
- * gets 403 on every path. GET `/events` stays open and sends one message per change `watchNotes`
- * reports; other requests go to `routeRequest` with the latest repo, loaded again per change (a
- * failed load or watch goes to `warn`). `close` ends every stream.
+ * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
+ * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), and
+ * is not drained first. Others go to `routeRequest`, the repo reloaded per change. `warn` gets failures.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -57,6 +69,8 @@ export function startHost(
         now: options.now(),
         wording: options.wording,
         port: boundPort,
+        token: options.token,
+        save: options.save,
       };
     }
 
@@ -69,6 +83,18 @@ export function startHost(
         },
         routeOptions(),
       );
+    }
+
+    async function answerPost(request: IncomingMessage): Promise<HostResponse> {
+      const body = await readBody(request, { limit: maxBodyBytes });
+      if (!body.ok) {
+        const status = body.error === "too-large" ? 413 : 400;
+        const text = body.error === "too-large" ? "Payload Too Large" : "Bad Request";
+        return { status, contentType: "text/plain; charset=utf-8", body: text };
+      }
+      const host = request.headers.host;
+      const saveRequest = { method: "POST", url: request.url ?? "/", host, body: body.value };
+      return routeSaveRequest(saveRequest, routeOptions());
     }
 
     /** Asks routeRequest about the root page: any answer but 403 means the Host is one this host serves. */
@@ -114,7 +140,6 @@ export function startHost(
     }
 
     function handleRequest(request: IncomingMessage, response: ServerResponse): void {
-      request.resume();
       const pathname = requestPathname(request.url ?? "/");
       if (pathname === undefined) {
         sendHostResponse(response, {
@@ -129,6 +154,13 @@ export function startHost(
         openEventStream(response);
         return;
       }
+      if (request.method === "POST") {
+        void answerPost(request).then((answer) => {
+          sendHostResponse(response, answer);
+        });
+        return;
+      }
+      request.resume();
       sendHostResponse(response, answerPlain(request));
     }
 

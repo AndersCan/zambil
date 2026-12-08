@@ -3,6 +3,8 @@ import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-comman
 import { type RunningHost, startHost } from "@zambil/host/start-host";
 import { loadWording } from "../load/load-wording.ts";
 import { openRepo } from "../open-repo.ts";
+import { randomBytes } from "node:crypto";
+import { saveNoteText } from "./save-note-text.ts";
 import { wrap } from "@zambil/core/either";
 
 /** The port `zambil host` serves on when `--port` is not given. */
@@ -41,6 +43,13 @@ export async function runHost(options: CommandRunOptions): Promise<ExitCode> {
   const started = await wrap(
     startHost(repo.value, {
       port,
+      token: randomBytes(16).toString("hex"),
+      save: saveNoteText({
+        reload: () => openRepo({ flag: values.repo, config: options.config }),
+        config: options.config,
+        now: () => new Date(),
+        warn: (message) => output.error(`${message}\n`),
+      }),
       wording,
       reload: () => openRepo({ flag: values.repo, config: options.config }),
       now: () => new Date(),

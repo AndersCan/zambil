@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./block": "./src/blocks/block.ts",
+    "./content-hash": "./src/edit/content-hash.ts",
     "./escape-html": "./src/inline/escape-html.ts",
+    "./host-types": "./src/server/host-types.ts",
     "./render-blocks": "./src/html/render-blocks.ts",
     "./start-host": "./src/serve/start-host.ts"
   },

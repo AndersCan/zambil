@@ -54,6 +54,17 @@ button { font: inherit; cursor: pointer; color: #fff; background: var(--accent);
 .note aside { position: sticky; top: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); padding: 0.5rem 1rem 1rem; font-size: 0.85rem; }
 .note aside h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 1rem 0 0.25rem; }
 .note aside pre { white-space: pre-wrap; max-height: 50vh; overflow: auto; }
+.note-actions { margin: 0 0 1rem; text-align: right; }
+.note-actions a { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0.2rem 0.8rem; }
+.editor textarea { box-sizing: border-box; width: 100%; min-height: 65vh; padding: 0.75rem 1rem; font: 0.92rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); resize: vertical; tab-size: 2; }
+.editor textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.editor-actions { display: flex; gap: 1rem; align-items: center; margin: 0.75rem 0 0; }
+.error { padding: 0.6rem 0.9rem; border-left: 3px solid #d1242f; background: #d1242f14; border-radius: 6px; }
+.conflict { margin: 0 0 1rem; }
+.diff { white-space: normal; padding: 0.5rem 0; font-size: 0.85rem; max-height: 40vh; overflow: auto; }
+.diff span { display: block; padding: 0 1rem; white-space: pre-wrap; }
+.diff .removed { background: #d1242f1f; }
+.diff .added { background: #1a7f371f; }
 article h1, article h2, article h3 { line-height: 1.3; margin: 1.6em 0 0.5em; }
 article h2 { border-bottom: 1px solid var(--line); padding-bottom: 0.25rem; }
 pre { padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--code); overflow-x: auto; }
