@@ -53,7 +53,11 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
     return folderResponse(path, tree);
   }
   if (path.startsWith("/edit/")) return editResponse(path, options);
-  return noteResponse(path, { options, tree, saved: params.get("saved") === "1" });
+  return noteResponse(path, {
+    options,
+    tree,
+    saved: params.get("saved") === "1" || params.get("saved") === "2",
+  });
 }
 
 function editResponse(path: string, options: RouteRequestOptions): HostResponse {

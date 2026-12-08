@@ -9,9 +9,9 @@ export interface PageShellOptions {
   reload: boolean;
 }
 
-/** Reloads on a note change. Past the first 5 s (the save's own change) it drops the `saved` notice. */
+/** Reloads on a note change. A `saved=1` within 5 s of load (the save's own change) becomes `saved=2`; any other change drops `saved`. */
 const reloadScript =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (performance.now() > 5000) url.searchParams.delete("saved"); location.replace(url); };';
+  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
 
 /** A complete HTML page with the escaped title, the stylesheet, the sidebar and body inserted as given, and the reload script when `reload` is true. The reload drops a `saved` query. */
 export function pageShell(title: string, options: PageShellOptions): string {

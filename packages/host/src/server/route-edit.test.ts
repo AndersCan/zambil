@@ -198,3 +198,41 @@ describe("routeSave edges", () => {
     expect(result).toStrictEqual({ kind: "error", status: 400 });
   });
 });
+
+describe("routeSave missing token", () => {
+  test("gives 403 when the body has no token field, as for a wrong token", async () => {
+    const notes = await loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const files = filesFrom({ [noteFile]: "Old\n" });
+    const calls: string[] = [];
+    const save: SaveNoteText = () => {
+      calls.push("save");
+      return Promise.resolve({ ok: true, value: undefined });
+    };
+    const result = await routeSave(
+      {
+        requestPath: savePath(note),
+        body: formBody({ text: "New\n", hash: hashOf("Old\n") }),
+      },
+      { notes, read: readerOf(files), token, save },
+    );
+    expect(result).toStrictEqual({ kind: "error", status: 403 });
+    expect(calls).toStrictEqual([]);
+  });
+
+  test("gives 400 when text is missing and the token is also missing", async () => {
+    const notes = await loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const files = filesFrom({ [noteFile]: "Old\n" });
+    const result = await routeSave(
+      { requestPath: savePath(note), body: formBody({ hash: hashOf("Old\n") }) },
+      {
+        notes,
+        read: readerOf(files),
+        token,
+        save: () => Promise.resolve({ ok: true, value: undefined }),
+      },
+    );
+    expect(result).toStrictEqual({ kind: "error", status: 400 });
+  });
+});

@@ -78,7 +78,7 @@ describe("pageShell", () => {
 });
 
 const reloadScriptText =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (performance.now() > 5000) url.searchParams.delete("saved"); location.replace(url); };';
+  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
 
 describe("pageShell whole result", () => {
   it("joins the head, layout and reload script lines when reload is true", () => {

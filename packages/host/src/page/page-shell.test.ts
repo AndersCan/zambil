@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 import { pageShell, reloadPolicy } from "./page-shell.ts";
+import { runInNewContext } from "node:vm";
 
 describe("pageShell reload branch", () => {
   it("writes the reload script as one exact inline script element when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     expect(html).toMatch(
-      /<\/div><\/div>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(performance\.now\(\) > 5000\) url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>\n<\/body>/,
+      /<\/div><\/div>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>\n<\/body>/,
     );
   });
 
@@ -55,8 +56,60 @@ describe("reloadPolicy exact value", () => {
   it("is the policy with the reload script hash", () => {
     expect(reloadPolicy()).toStrictEqual(
       "default-src 'none'; script-src 'sha256-" +
-        "r6ITIKQarl9X03AFxy4ZdjVCyRPre8ph0X+C+PfnSNU=" +
+        "GJ+2R/ILwHjPMpCA6Oe9H8QDl2M/rAhic+dCZAUKnsg=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
+  });
+});
+
+describe("reload script notice rule", () => {
+  /** A stand-in for the browser's EventSource: the script sets its `onmessage`. */
+  interface StubSource {
+    onmessage?: () => void;
+  }
+
+  /** When the reload event fires, measured from the page load. */
+  interface RunReloadOptions {
+    now: number;
+  }
+
+  /** Runs the page's reload script at `startUrl`, fires one change event, and returns the next address. */
+  function runReload(startUrl: string, options: RunReloadOptions): string {
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
+    const match = /<script>([\s\S]*?)<\/script>/.exec(html);
+    if (match?.[1] === undefined) throw new Error("no reload script");
+    let current = startUrl;
+    const sources: StubSource[] = [];
+    function EventSource(this: StubSource): void {
+      sources.push(this);
+    }
+    const location = {
+      get href(): string {
+        return current;
+      },
+      replace: (next: URL) => {
+        current = next.toString();
+      },
+    };
+    runInNewContext(match[1], {
+      EventSource,
+      URL,
+      location,
+      performance: { now: () => options.now },
+    });
+    sources[0]?.onmessage?.();
+    return current;
+  }
+
+  it("turns saved=1 into saved=2 within 5 s of load", () => {
+    expect(runReload("http://h/n.md?saved=1", { now: 2000 })).toBe("http://h/n.md?saved=2");
+  });
+
+  it("drops saved=2 on a later change", () => {
+    expect(runReload("http://h/n.md?saved=2", { now: 2000 })).toBe("http://h/n.md");
+  });
+
+  it("drops saved=1 after 5 s", () => {
+    expect(runReload("http://h/n.md?saved=1", { now: 6000 })).toBe("http://h/n.md");
   });
 });

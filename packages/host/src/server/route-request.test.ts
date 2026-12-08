@@ -112,6 +112,8 @@ describe("routeRequest", () => {
     const options = await optionsFor(files);
     const saved = routeRequest(get("/path/cache%2Frefresh.md?saved=1"), options);
     expect(saved.body).toMatch(/<p class="notice" role="status">Saved\.<\/p>/);
+    const reloaded = routeRequest(get("/path/cache%2Frefresh.md?saved=2"), options);
+    expect(reloaded.body).toMatch(/<p class="notice" role="status">Saved\.<\/p>/);
     const plain = routeRequest(get("/path/cache%2Frefresh.md"), options);
     expect(plain.body).not.toMatch(/class="notice"/);
   });
