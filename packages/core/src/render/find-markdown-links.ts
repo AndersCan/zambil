@@ -6,9 +6,12 @@ import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
 import type { Wikilink } from "./find-wikilinks.ts";
 import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
-/** `[text](target)` links, and `![text](target)` embeds. The target is a destination, with an optional title. */
-const markdownLinkPattern =
-  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|(?:[^\s()<>]|\((?:[^\s()<>]|\((?:[^\s()<>]|\([^\s()<>]*\))*\))*\))+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
+/** The start of a `[text](` link, or of an `![text](` embed. Its destination is read by `parseDestination`. */
+const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
+/** A destination in angle brackets, which may hold parentheses. */
+const angleDestinationPattern = /<[^>\n]*>/y;
+/** The optional title and the closing parenthesis that end a link. */
+const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/y;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -78,6 +81,44 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
 }
 
 /**
+ * The end of a bare destination that starts at `from`, or -1 when there is none. Parentheses must balance, at
+ * any depth, and the destination ends before whitespace, an angle bracket, or the `)` that closes the link.
+ */
+interface DestinationStart {
+  from: number;
+}
+
+function bareDestinationEnd(text: string, start: DestinationStart): number {
+  let depth = 0;
+  let end = start.from;
+  for (; end < text.length; end++) {
+    const char = text.charAt(end);
+    if (char === "(") depth++;
+    else if (char === ")") {
+      if (depth === 0) break;
+      depth--;
+    } else if (/[\s<>]/.test(char)) break;
+  }
+  return end > start.from && depth === 0 ? end : -1;
+}
+
+/** The destination that starts at `from`, with the index just past the whole link, or `undefined` if no link. */
+function parseDestination(
+  text: string,
+  start: DestinationStart,
+): { dest: string; end: number } | undefined {
+  const { from } = start;
+  angleDestinationPattern.lastIndex = from;
+  const angle = angleDestinationPattern.exec(text);
+  const destEnd = angle === null ? bareDestinationEnd(text, start) : from + angle[0].length;
+  if (destEnd === -1) return undefined;
+  linkTailPattern.lastIndex = destEnd;
+  const tail = linkTailPattern.exec(text);
+  if (tail === null) return undefined;
+  return { dest: text.slice(from, destEnd), end: destEnd + tail[0].length };
+}
+
+/**
  * Finds the Markdown links to notes in one line of text, as links and embeds of the same kind as
  * `[[name]]`. A link in an inline code span is plain text. Links with a scheme, other file types and
  * files that are not notes are left out.
@@ -86,13 +127,20 @@ export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): W
   if (!text.includes("](")) return [];
   const spans = codeSpans(text);
   const links: Wikilink[] = [];
-  for (const match of text.matchAll(markdownLinkPattern)) {
+  const head = new RegExp(linkHeadPattern.source, "g");
+  for (let match = head.exec(text); match !== null; match = head.exec(text)) {
     const start = match.index;
+    const parsed = parseDestination(text, { from: start + match[0].length });
+    if (parsed === undefined) {
+      head.lastIndex = start + 1;
+      continue;
+    }
+    head.lastIndex = parsed.end;
     if (isInSpan(spans, start)) continue;
-    const target = targetOf(match.groups?.dest ?? "", options);
+    const target = targetOf(parsed.dest, options);
     if (target === undefined) continue;
     const kind = match.groups?.bang === "!" ? "embed" : "link";
-    links.push({ kind, raw: match[0], start, end: start + match[0].length, target });
+    links.push({ kind, raw: text.slice(start, parsed.end), start, end: parsed.end, target });
   }
   return links;
 }
