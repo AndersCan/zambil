@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { noteListPage } from "./note-list-page.ts";
+import { filterForm, noteListPage } from "./note-list-page.ts";
+import { noteItems } from "../nav/folder-page.ts";
 import type { NoteSummary } from "../server/host-types.ts";
 
 describe("noteListPage contract", () => {
@@ -198,5 +199,233 @@ describe("noteListPage contract", () => {
     const shown = noteListPage(notes, { tag: undefined, hook: undefined });
     expect(shown).toMatch(/a&lt;b[\s\S]*c&amp;d[\s\S]*t&lt;u/);
     expect(shown).toMatch(/href="\/path\/x&quot;y"/);
+  });
+});
+
+describe("noteListPage contract: list, ties and no notes", () => {
+  it("the list follows the filter form directly and is the noteItems of the listed notes", () => {
+    const notes: NoteSummary[] = [
+      { name: "alpha", href: "/n/alpha", description: undefined, tags: ["x"], hooks: [] },
+      { name: "beta", href: "/n/beta", description: undefined, tags: [], hooks: [] },
+    ];
+    const options = { tag: "x", hook: undefined };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "alpha", href: "/n/alpha", description: undefined, tags: ["x"], hooks: [] },
+        ]),
+    );
+  });
+
+  it("a tag filter ignores case and a leading hash on both sides and matches child tags", () => {
+    const notes: NoteSummary[] = [
+      {
+        name: "alpha",
+        href: "/n/alpha",
+        description: undefined,
+        tags: ["#Project/Web"],
+        hooks: [],
+      },
+      { name: "beta", href: "/n/beta", description: undefined, tags: ["misc"], hooks: [] },
+      { name: "gamma", href: "/n/gamma", description: undefined, tags: ["PROJECT"], hooks: [] },
+    ];
+    const options = { tag: "#PROJECT", hook: undefined };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          {
+            name: "alpha",
+            href: "/n/alpha",
+            description: undefined,
+            tags: ["#Project/Web"],
+            hooks: [],
+          },
+          { name: "gamma", href: "/n/gamma", description: undefined, tags: ["PROJECT"], hooks: [] },
+        ]),
+    );
+  });
+
+  it("tag a matches a child tag a/b but not a-b or ab", () => {
+    const notes: NoteSummary[] = [
+      { name: "alpha", href: "/n/alpha", description: undefined, tags: ["a-b"], hooks: [] },
+      { name: "beta", href: "/n/beta", description: undefined, tags: ["a/b"], hooks: [] },
+      { name: "gamma", href: "/n/gamma", description: undefined, tags: ["ab"], hooks: [] },
+    ];
+    const options = { tag: "a", hook: undefined };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "beta", href: "/n/beta", description: undefined, tags: ["a/b"], hooks: [] },
+        ]),
+    );
+  });
+
+  it("tag project/web matches project/web/ui and project/web but not project/webinar", () => {
+    const notes: NoteSummary[] = [
+      {
+        name: "alpha",
+        href: "/n/alpha",
+        description: undefined,
+        tags: ["project/webinar"],
+        hooks: [],
+      },
+      {
+        name: "beta",
+        href: "/n/beta",
+        description: undefined,
+        tags: ["project/web/ui"],
+        hooks: [],
+      },
+      { name: "gamma", href: "/n/gamma", description: undefined, tags: ["project/web"], hooks: [] },
+    ];
+    const options = { tag: "project/web", hook: undefined };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          {
+            name: "beta",
+            href: "/n/beta",
+            description: undefined,
+            tags: ["project/web/ui"],
+            hooks: [],
+          },
+          {
+            name: "gamma",
+            href: "/n/gamma",
+            description: undefined,
+            tags: ["project/web"],
+            hooks: [],
+          },
+        ]),
+    );
+  });
+
+  it("a hook filter is exact: review does not match Review or reviewer", () => {
+    const notes: NoteSummary[] = [
+      { name: "alpha", href: "/n/alpha", description: undefined, tags: [], hooks: ["review"] },
+      { name: "beta", href: "/n/beta", description: undefined, tags: [], hooks: ["Review"] },
+      { name: "gamma", href: "/n/gamma", description: undefined, tags: [], hooks: ["reviewer"] },
+    ];
+    const options = { tag: undefined, hook: "review" };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "alpha", href: "/n/alpha", description: undefined, tags: [], hooks: ["review"] },
+        ]),
+    );
+  });
+
+  it("a hook filter with a leading hash is not stripped, so it matches no note", () => {
+    const notes: NoteSummary[] = [
+      { name: "alpha", href: "/n/alpha", description: undefined, tags: [], hooks: ["review"] },
+    ];
+    const options = { tag: undefined, hook: "#review" };
+    expect(noteListPage(notes, options)).toEqual(filterForm(options) + "<p>No notes.</p>");
+  });
+
+  it("tied names keep the given order", () => {
+    const upper = { name: "Note", href: "/n/Note", description: undefined, tags: [], hooks: [] };
+    const lower = { name: "note", href: "/n/note", description: undefined, tags: [], hooks: [] };
+    const options = { tag: undefined, hook: undefined };
+    expect(noteListPage([upper, lower], options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "Note", href: "/n/Note", description: undefined, tags: [], hooks: [] },
+          { name: "note", href: "/n/note", description: undefined, tags: [], hooks: [] },
+        ]),
+    );
+    expect(noteListPage([lower, upper], options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "note", href: "/n/note", description: undefined, tags: [], hooks: [] },
+          { name: "Note", href: "/n/Note", description: undefined, tags: [], hooks: [] },
+        ]),
+    );
+  });
+
+  it("accents are ignored when sorting, so café and cafe tie and keep the given order", () => {
+    const notes: NoteSummary[] = [
+      { name: "café", href: "/n/café", description: undefined, tags: [], hooks: [] },
+      { name: "cafe", href: "/n/cafe", description: undefined, tags: [], hooks: [] },
+      { name: "bar", href: "/n/bar", description: undefined, tags: [], hooks: [] },
+    ];
+    const options = { tag: undefined, hook: undefined };
+    expect(noteListPage(notes, options)).toEqual(
+      filterForm(options) +
+        noteItems([
+          { name: "bar", href: "/n/bar", description: undefined, tags: [], hooks: [] },
+          { name: "café", href: "/n/café", description: undefined, tags: [], hooks: [] },
+          { name: "cafe", href: "/n/cafe", description: undefined, tags: [], hooks: [] },
+        ]),
+    );
+  });
+
+  it("an empty note list gives the filter form then exactly the no notes paragraph", () => {
+    const options = { tag: undefined, hook: undefined };
+    expect(noteListPage([], options)).toEqual(filterForm(options) + "<p>No notes.</p>");
+  });
+
+  it("when no note matches, the filter form is followed by exactly the no notes paragraph", () => {
+    const notes: NoteSummary[] = [
+      { name: "alpha", href: "/n/alpha", description: undefined, tags: ["misc"], hooks: [] },
+    ];
+    const options = { tag: "project", hook: "review" };
+    expect(noteListPage(notes, options)).toEqual(filterForm(options) + "<p>No notes.</p>");
+  });
+});
+
+describe("filterForm contract", () => {
+  it("opens with the GET form to slash with class filter", () => {
+    expect(filterForm({ tag: undefined, hook: undefined })).toMatch(
+      /^<form class="filter" method="get" action="\/">/,
+    );
+  });
+
+  it("ends with the closing form tag", () => {
+    expect(filterForm({ tag: undefined, hook: undefined })).toMatch(/<\/form>$/);
+  });
+
+  it("wraps a text input named tag in a Tag label", () => {
+    const html = filterForm({ tag: undefined, hook: undefined });
+    expect(html).toMatch(/<label>Tag <input\b(?=[^>]*\bname="tag")[^>]*><\/label>/);
+  });
+
+  it("wraps a text input named hook in a Hook label", () => {
+    const html = filterForm({ tag: undefined, hook: undefined });
+    expect(html).toMatch(/<label>Hook <input\b(?=[^>]*\bname="hook")[^>]*><\/label>/);
+  });
+
+  it("holds the typed tag and hook values in their inputs", () => {
+    const html = filterForm({ tag: "project", hook: "review" });
+    expect(html).toMatch(/<input\b(?=[^>]*\bname="tag")(?=[^>]*\bvalue="project")[^>]*>/);
+    expect(html).toMatch(/<input\b(?=[^>]*\bname="hook")(?=[^>]*\bvalue="review")[^>]*>/);
+  });
+
+  it("escapes the typed values in the inputs", () => {
+    const html = filterForm({ tag: '"<&', hook: '"><script>' });
+    expect(html).toMatch(/<input\b(?=[^>]*\bname="tag")(?=[^>]*\bvalue="&quot;&lt;&amp;")[^>]*>/);
+    expect(html).not.toMatch(/<script>/);
+  });
+
+  it("has a Filter submit button", () => {
+    expect(filterForm({ tag: undefined, hook: undefined })).toMatch(
+      /(<button\b[^>]*>\s*Filter\s*<\/button>|<input\b(?=[^>]*\btype="submit")(?=[^>]*\bvalue="Filter")[^>]*>)/,
+    );
+  });
+
+  it("lists the Tag field, then the Hook field, then the Filter button, then the closing form tag", () => {
+    expect(filterForm({ tag: undefined, hook: undefined })).toMatch(
+      /Tag[\s\S]*Hook[\s\S]*Filter[\s\S]*<\/form>$/,
+    );
+  });
+
+  it("filterForm gives the exact form with escaped values, empty for undefined", () => {
+    expect([
+      filterForm({ tag: 'a"<b>', hook: undefined }),
+      filterForm({ tag: undefined, hook: " x " }),
+    ]).toStrictEqual([
+      '<form class="filter" method="get" action="/"><label>Tag <input name="tag" value="a&quot;&lt;b&gt;"></label> <label>Hook <input name="hook" value=""></label> <button type="submit">Filter</button></form>',
+      '<form class="filter" method="get" action="/"><label>Tag <input name="tag" value=""></label> <label>Hook <input name="hook" value=" x "></label> <button type="submit">Filter</button></form>',
+    ]);
   });
 });

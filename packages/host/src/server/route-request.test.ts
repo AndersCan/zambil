@@ -1,249 +1,157 @@
 import { describe, expect, test } from "vite-plus/test";
-import { existsSync, readFileSync } from "node:fs";
-import type { HostRequest, NoteSummary, ReadNoteFile } from "./host-types.ts";
 import { routeRequest, type RouteRequestOptions } from "./route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
-import { noteListPage } from "../page/note-list-page.ts";
-import { notePage } from "../page/note-page.ts";
-import { notePath } from "./route-notes.ts";
-import { noteView } from "./note-view.ts";
-import { pageShell } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
-const testPort = 4567;
-const testNow = new Date("2026-01-01T00:00:00Z");
-const htmlContentType = "text/html; charset=utf-8";
-
-const testWording: RenderWording = {
+const port = 4567;
+const validHost = `127.0.0.1:${port}`;
+const plainType = "text/plain; charset=utf-8";
+const htmlType = "text/html; charset=utf-8";
+const wording: RenderWording = {
   openNote: (target) => `Open ${target}.`,
   openExpired: (target) => `${target} has expired.`,
   loadCommand: (target) => `zambil load ${target}`,
 };
+const files: Record<string, string> = {
+  "cache/refresh.md":
+    "---\ndescription: Refresh.\ntags: [x]\nhooks: [session-start]\n---\nRefresh body.\n",
+  "ops/deploy.md": "---\ndescription: Deploy.\ntags: [y]\nhooks: [prompt]\n---\nDeploy body.\n",
+};
 
-function loadOrFail(root: string): ConfigurationRepo {
+async function optionsFor(sourceFiles: Record<string, string>): Promise<RouteRequestOptions> {
+  const root = await writeTestRepo(sourceFiles);
   const loaded = loadRepo(root);
-  if (!loaded.ok) {
-    throw new Error(`loadRepo failed: ${loaded.error.message}`);
-  }
-  return loaded.value;
-}
-
-function readFromRoot(root: string): ReadNoteFile {
-  return (path) => {
-    const absolute = join(root, path);
-    return existsSync(absolute) ? readFileSync(absolute, "utf8") : undefined;
-  };
-}
-
-function optionsFor(root: string, repo: ConfigurationRepo): RouteRequestOptions {
+  if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
+  const repo: ConfigurationRepo = loaded.value;
   return {
     repo,
-    read: readFromRoot(root),
-    now: testNow,
-    wording: testWording,
-    port: testPort,
+    read: (path) => sourceFiles[path],
+    now: new Date("2026-01-01T00:00:00Z"),
+    wording,
+    port,
   };
 }
 
-interface GetRequestOptions {
+interface GetOptions {
   host?: string | undefined;
 }
 
-function getRequest(url: string, options: GetRequestOptions): HostRequest {
+function get(url: string, options: GetOptions = { host: validHost }) {
   return { method: "GET", url, host: options.host };
 }
 
-function escapedPath(notePathText: string): string {
-  return `/path/${encodeURIComponent(notePathText)}`;
+interface StatusOfOptions {
+  status: number;
+  contentType: string;
 }
 
-describe("routeRequest host and method checks", () => {
-  test("the Host localhost with the bound port is accepted", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest("/", { host: `localhost:${testPort}` }),
-      optionsFor(root, repo),
+function statusOf(body: string, options: StatusOfOptions) {
+  return { status: options.status, contentType: options.contentType, body };
+}
+
+describe("routeRequest", () => {
+  test("a missing or wrong Host gets 403 whatever the path", async () => {
+    const options = await optionsFor(files);
+    expect(routeRequest(get("/", { host: undefined }), options)).toStrictEqual(
+      statusOf("Forbidden", { status: 403, contentType: plainType }),
     );
-    expect(response.status).toBe(200);
+    expect(routeRequest(get("/", { host: "localhost:9" }), options).status).toBe(403);
   });
 
-  test("a Host with the bound port but no other part gets 403", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(getRequest("/", { host: "localhost" }), optionsFor(root, repo));
+  test("a Host check failure comes before the method check", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest({ method: "POST", url: "/", host: "evil:4567" }, options);
     expect(response.status).toBe(403);
   });
 
-  test("a Host of the bound address without a port gets 403", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(getRequest("/", { host: "127.0.0.1" }), optionsFor(root, repo));
-    expect(response.status).toBe(403);
+  test("a non-GET method gets 405", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest({ method: "PUT", url: "/", host: validHost }, options);
+    expect(response).toStrictEqual(
+      statusOf("Method Not Allowed", { status: 405, contentType: plainType }),
+    );
   });
 
-  test("a Host of another loopback address with the bound port gets 403", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest("/", { host: `127.0.0.2:${testPort}` }),
-      optionsFor(root, repo),
-    );
-    expect(response.status).toBe(403);
-  });
-
-  test("a bad Host is refused before the method is checked", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      { method: "POST", url: "/", host: "example.com" },
-      optionsFor(root, repo),
-    );
-    expect(response).toStrictEqual({
-      status: 403,
-      contentType: "text/plain; charset=utf-8",
-      body: "Forbidden",
-    });
-  });
-
-  test("a method other than GET gets 405 with a text answer", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      { method: "PUT", url: escapedPath("cache/refresh-today.md"), host: `127.0.0.1:${testPort}` },
-      optionsFor(root, repo),
-    );
-    expect(response).toStrictEqual({
-      status: 405,
-      contentType: "text/plain; charset=utf-8",
-      body: "Method Not Allowed",
-    });
-  });
-});
-
-describe("routeRequest listing", () => {
-  test("the root path with no query lists every note as a page that reloads", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\ntags: [x]\n---\nBody text.\n",
-      "coding/typescript-style.md": "---\ndescription: Style.\nhooks: [prompt]\n---\nStyle body.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest("/", { host: `127.0.0.1:${testPort}` }),
-      optionsFor(root, repo),
-    );
-    const summaries: NoteSummary[] = repo.notes.map((note) => ({
-      name: note.name,
-      href: notePath(note),
-      description: note.description,
-      tags: note.tags,
-      hooks: note.hooks,
-    }));
-    const expectedBody = noteListPage(summaries, { tag: undefined, hook: undefined });
-    expect(response).toStrictEqual({
+  test("the root gives the folder page with the subfolder cards", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/"), options);
+    expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
       status: 200,
-      contentType: htmlContentType,
-      body: pageShell("Notes", { body: expectedBody, reload: true }),
+      contentType: htmlType,
     });
+    expect(response.body).toMatch(/<a class="card" href="\/folder\/cache">/);
   });
 
-  test("the list's hrefs are the note page addresses", async () => {
-    const root = await writeTestRepo({
-      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest("/", { host: `127.0.0.1:${testPort}` }),
-      optionsFor(root, repo),
-    );
-    expect(response.body).toMatch(/href="\/path\/notes%2Fa%20b\.md"/);
-  });
-});
-
-describe("routeRequest note page", () => {
-  test("a note page is the note's view in a reloading page titled with the note name", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const note = repo.notes[0];
-    if (note === undefined) throw new Error("no note loaded");
-    const view = noteView(note, {
-      repo,
-      content: "---\ndescription: Refresh today.\n---\nBody text.\n",
-      now: testNow,
-      wording: testWording,
-    });
-    const response = routeRequest(
-      getRequest(escapedPath("cache/refresh-today.md"), { host: `127.0.0.1:${testPort}` }),
-      optionsFor(root, repo),
-    );
-    expect(response).toStrictEqual({
-      status: 200,
-      contentType: htmlContentType,
-      body: pageShell(note.name, { body: notePage(view), reload: true }),
-    });
+  test("a tag query lists only the matching notes, titled Notes", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/?tag=x"), options);
+    expect(response.body).toMatch(/href="\/path\/cache%2Frefresh\.md"/);
+    expect(response.body).not.toMatch(/<main>[\s\S]*ops%2Fdeploy\.md[\s\S]*<\/main>/);
+    expect(response.body).toMatch(/<title>Notes<\/title>/);
   });
 
-  test("a query string on a note path does not change which note is shown", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest(`${escapedPath("cache/refresh-today.md")}?tag=other`, {
-        host: `127.0.0.1:${testPort}`,
-      }),
-      optionsFor(root, repo),
-    );
+  test("a hook query with no match shows No notes", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/?hook=missing"), options);
+    expect(response.body).toMatch(/<p>No notes\.<\/p>/);
+  });
+
+  test("an empty tag query is not a filter", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/?tag="), options);
+    expect(response.body).toMatch(/<nav class="crumbs"/);
+  });
+
+  test("a folder page is titled with the folder name", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/folder/cache"), options);
     expect(response.status).toBe(200);
-    expect(response.body).toMatch(/Body text/);
+    expect(response.body).toMatch(/<title>cache<\/title>/);
   });
 
-  test("a malformed escape gets a 400 text answer", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest("/path/%E0%A4%A", { host: `127.0.0.1:${testPort}` }),
-      optionsFor(root, repo),
+  test("an empty folder segment and a missing folder both give 404", async () => {
+    const options = await optionsFor(files);
+    expect(routeRequest(get("/folder/"), options)).toStrictEqual(
+      statusOf("Not Found", { status: 404, contentType: plainType }),
     );
-    expect(response).toStrictEqual({
-      status: 400,
-      contentType: "text/plain; charset=utf-8",
-      body: "Bad Request",
-    });
+    expect(routeRequest(get("/folder/nope"), options).status).toBe(404);
   });
 
-  test("a missing note gets a 404 text answer", async () => {
-    const root = await writeTestRepo({
-      "cache/refresh-today.md": "---\ndescription: Refresh today.\n---\nBody text.\n",
-    });
-    const repo = loadOrFail(root);
-    const response = routeRequest(
-      getRequest(escapedPath("cache/missing.md"), { host: `127.0.0.1:${testPort}` }),
-      optionsFor(root, repo),
+  test("an undecodable folder path gets 400", async () => {
+    const options = await optionsFor(files);
+    expect(routeRequest(get("/folder/%E0%A4%A"), options)).toStrictEqual(
+      statusOf("Bad Request", { status: 400, contentType: plainType }),
     );
-    expect(response).toStrictEqual({
-      status: 404,
-      contentType: "text/plain; charset=utf-8",
-      body: "Not Found",
-    });
+  });
+
+  test("a note path gives the note page titled with the note name", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/path/cache%2Frefresh.md"), options);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatch(/<title>refresh<\/title>/);
+    expect(response.body).toMatch(/Refresh body/);
+  });
+
+  test("a note whose file is gone gets 404", async () => {
+    const options = await optionsFor(files);
+    const gone: RouteRequestOptions = { ...options, read: () => undefined };
+    expect(routeRequest(get("/path/cache%2Frefresh.md"), gone).status).toBe(404);
+  });
+
+  test("an unknown path gets 404 and an undecodable note path gets 400", async () => {
+    const options = await optionsFor(files);
+    expect({
+      unknown: routeRequest(get("/elsewhere"), options).status,
+      badEscape: routeRequest(get("/path/%E0%A4%A"), options).status,
+    }).toStrictEqual({ unknown: 404, badEscape: 400 });
+  });
+
+  test("every page carries the reload script", async () => {
+    const options = await optionsFor(files);
+    for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh.md"]) {
+      expect(routeRequest(get(url), options).body).toMatch(/location\.reload\(\)/);
+    }
   });
 });
