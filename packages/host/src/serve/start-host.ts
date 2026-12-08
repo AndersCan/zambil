@@ -131,9 +131,8 @@ export function startHost(
       response.end(answer.body);
     }
 
-    /** Answers 500 when a POST failed after it was read (a dropped body or a throwing save), if nothing was sent yet. */
+    /** Answers 500 when a POST failed (a dropped body or a throwing save); nothing was sent for it yet. */
     function sendInternalError(response: ServerResponse): void {
-      if (response.headersSent || response.writableEnded) return;
       sendHostResponse(response, {
         status: 500,
         contentType: "text/plain; charset=utf-8",
