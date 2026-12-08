@@ -86,7 +86,11 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     if (openFence !== undefined) {
       const isClosing = closesFence(text, { fence: openFence });
       lines.push({ kind: "code", text, fence: isClosing ? "close" : "inside" });
-      if (isClosing) openFence = undefined;
+      if (isClosing) {
+        openFence = undefined;
+        // The block after a closing fence starts fresh, so an indented line there is code.
+        mayBeIndentedCode = true;
+      }
       continue;
     }
     const fence = state.inComment ? undefined : fencePattern.exec(text)?.groups?.fence;
