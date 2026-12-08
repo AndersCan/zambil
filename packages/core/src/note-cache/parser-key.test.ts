@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
-const importPattern = /\b(?:from|import) "(?<target>\.\.?\/[^"]+)"/g;
+const importPattern = /\b(?:from|import)\s*\(?\s*"(?<target>\.\.?\/[^"]+)"/g;
 
 /** The folder listing and file reading the scan uses; tests pass their own. */
 type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
@@ -74,6 +74,17 @@ describe("parserKey", () => {
   test("follows side-effect imports as well as named ones", () => {
     const files: Record<string, string> = {
       "../note/parse-note.ts": 'import "../repo/read-folder.ts";\n',
+    };
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => files[file] ?? "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
+  });
+
+  test("follows dynamic imports", () => {
+    const files: Record<string, string> = {
+      "../note/parse-note.ts": 'const load = () => import("../repo/read-folder.ts");\n',
     };
     const io: ScanIo = {
       list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
