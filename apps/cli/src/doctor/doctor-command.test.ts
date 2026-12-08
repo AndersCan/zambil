@@ -176,9 +176,26 @@ describe("zambil doctor", () => {
       ],
       fixes: [
         "zambil init <new folder>   # if you moved the folder",
-        `mv ${quoted} ${quoted}.mine   # move the file out of the way, then run zambil init to start over`,
+        `mv ${quoted} ${quoteArgument(`${setup.repo}.mine`)}   # move the file out of the way, then run zambil init to start over`,
       ],
     });
+  });
+
+  test("moves a file that is not a folder to a free name, without overwriting an earlier backup", async () => {
+    const setup = await installedSetup();
+    await rm(setup.repo, { recursive: true });
+    await writeFile(setup.repo, "not a folder\n");
+    await writeFile(`${setup.repo}.mine`, "older backup\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const notes = results.find((result) => result.text.includes("is not a folder"));
+    const quoted = quoteArgument(setup.repo);
+    expect(notes).toMatchObject({
+      fixes: [
+        "zambil init <new folder>   # if you moved the folder",
+        `mv ${quoted} ${quoteArgument(`${setup.repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
+      ],
+    });
+    expect(await readFile(`${setup.repo}.mine`, "utf8")).toBe("older backup\n");
   });
 
   test("reports a note that names a new hook and a missing model, and exits with 1", async () => {
