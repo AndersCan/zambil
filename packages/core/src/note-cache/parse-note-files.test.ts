@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
@@ -54,12 +54,18 @@ function expiryIn(timeZone: string, options: ExpiryInOptions): string {
 }
 
 describe("parseNoteFiles", () => {
+  afterEach(() => {
+    for (const folder of scratchFolders.splice(0)) {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  });
+
   test("reuses a parsed note while its file is unchanged, and parses it again after any write", async () => {
     const root = await writeTestRepo({
       "deploy.md": "---\ndescription: Deploy A.\nexpires: 2030-01-01\n---\nText.\n",
     });
     const path = join(root, "deploy.md");
-    const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
+    const cacheFolder = makeScratchFolder("zambil-cache-");
     const cachePath = noteCachePath(root, { cacheFolder });
     utimesSync(path, minuteAgo, minuteAgo);
     const fresh = loadRepo(root);
@@ -90,7 +96,7 @@ describe("parseNoteFiles", () => {
   test("parses a file again on the next load when it changed in the last two seconds", async () => {
     const root = await writeTestRepo({ "deploy.md": "---\ndescription: Deploy A.\n---\n" });
     const path = join(root, "deploy.md");
-    const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
+    const cacheFolder = makeScratchFolder("zambil-cache-");
     const first = descriptions(root, { cacheFolder });
     const isCached = existsSync(noteCachePath(root, { cacheFolder }));
     const { mtime } = statSync(path);
@@ -108,7 +114,7 @@ describe("parseNoteFiles", () => {
       "deploy.md": "---\ndescription: Deploy.\nexpires: 2030-01-01\n---\n",
     });
     utimesSync(join(root, "deploy.md"), minuteAgo, minuteAgo);
-    const cacheFolder = mkdtempSync(join(tmpdir(), "zambil-cache-"));
+    const cacheFolder = makeScratchFolder("zambil-cache-");
     const utc = expiryIn("UTC", { root, cacheFolder });
     const tokyo = expiryIn("Asia/Tokyo", { root, cacheFolder });
     expect({ utc, tokyo }).toEqual({
@@ -118,45 +124,39 @@ describe("parseNoteFiles", () => {
   });
 
   test("reads no unchanged note file again when the cache holds its note", () => {
-    try {
-      const root = makeScratchFolder("zambil-repo-");
-      const names = ["a.md", "b.md"];
-      const files: NoteFile[] = names.map((name) => ({
-        path: name,
-        name: name.slice(0, -3),
-        kind: "note",
-      }));
-      for (const [position, name] of names.entries()) {
-        const path = join(root, name);
-        writeFileSync(path, `---\ndescription: Note ${position}.\n---\n`);
-        utimesSync(path, minuteAgo, minuteAgo);
-      }
-      const cacheFolder = makeScratchFolder("zambil-cache-");
-      const reads: string[] = [];
-      const io: NoteFilesIo = {
-        ...nodeNoteFilesIo,
-        readText(path) {
-          if (path.startsWith(root)) reads.push(path);
-          return nodeNoteFilesIo.readText(path);
-        },
-      };
-      const options = { root, cacheFolder, io };
-      const first = parseNoteFiles(files, options);
-      const firstReads = reads.splice(0);
-      const second = parseNoteFiles(files, options);
-      expect({
-        firstReads: firstReads.map((path) => path.slice(root.length + 1)),
-        secondReads: reads.map((path) => path.slice(root.length + 1)),
-        second: second.notes.map((note) => note.description),
-      }).toEqual({
-        firstReads: names,
-        secondReads: [],
-        second: first.notes.map((note) => note.description),
-      });
-    } finally {
-      for (const folder of scratchFolders.splice(0)) {
-        rmSync(folder, { recursive: true, force: true });
-      }
+    const root = makeScratchFolder("zambil-repo-");
+    const names = ["a.md", "b.md"];
+    const files: NoteFile[] = names.map((name) => ({
+      path: name,
+      name: name.slice(0, -3),
+      kind: "note",
+    }));
+    for (const [position, name] of names.entries()) {
+      const path = join(root, name);
+      writeFileSync(path, `---\ndescription: Note ${position}.\n---\n`);
+      utimesSync(path, minuteAgo, minuteAgo);
     }
+    const cacheFolder = makeScratchFolder("zambil-cache-");
+    const reads: string[] = [];
+    const io: NoteFilesIo = {
+      ...nodeNoteFilesIo,
+      readText(path) {
+        if (path.startsWith(root)) reads.push(path);
+        return nodeNoteFilesIo.readText(path);
+      },
+    };
+    const options = { root, cacheFolder, io };
+    const first = parseNoteFiles(files, options);
+    const firstReads = reads.splice(0);
+    const second = parseNoteFiles(files, options);
+    expect({
+      firstReads: firstReads.map((path) => path.slice(root.length + 1)),
+      secondReads: reads.map((path) => path.slice(root.length + 1)),
+      second: second.notes.map((note) => note.description),
+    }).toEqual({
+      firstReads: names,
+      secondReads: [],
+      second: first.notes.map((note) => note.description),
+    });
   });
 });
