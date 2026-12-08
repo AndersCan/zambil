@@ -63,6 +63,13 @@ describe("the zambil.json hooks", () => {
     expect(disconnectHooks(connected)).toEqual({ ok: true, value: { other: true, hooks: {} } });
   });
 
+  test("disconnect returns the settings unchanged when no zambil command is there", () => {
+    const settings = { theme: "dark" };
+    expect(disconnectHooks(settings)).toEqual({ ok: true, value: { theme: "dark" } });
+    const withoutZambil = { theme: "dark", hooks: { stop: ["echo mine"], prompt: [] } };
+    expect(disconnectHooks(withoutZambil)).toEqual({ ok: true, value: withoutZambil });
+  });
+
   test("disconnect removes a zambil command run by absolute path", () => {
     const absolute = "/usr/bin/zambil hook --harness opencode --repo /home/u/proj";
     expect(disconnectHooks({ other: true, hooks: { prompt: [absolute] } })).toEqual({

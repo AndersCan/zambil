@@ -240,4 +240,18 @@ describe("zambil install --harness opencode", () => {
       '--harness takes claude-code or opencode, not "foo".',
     );
   });
+  test.each(['{"theme":"dark"}', '{"theme":"dark","hooks":{"stop":[]}}'])(
+    "uninstall leaves a zambil.json with no zambil hooks (%s) byte for byte and says so",
+    async (text) => {
+      const { config, hooks } = await testMachine();
+      await writeFile(hooks, text);
+      const removed = await run(uninstallCommand, { config, args: ["--harness", "opencode"] });
+
+      expect({
+        code: removed.code,
+        unchanged: (await readFile(hooks, "utf8")) === text,
+        said: removed.stdout.includes(`${hooks} has no zambil hooks.`),
+      }).toEqual({ code: 0, unchanged: true, said: true });
+    },
+  );
 });
