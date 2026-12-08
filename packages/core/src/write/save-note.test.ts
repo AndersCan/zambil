@@ -503,3 +503,207 @@ describe("saveNote with frontmatter that it cannot edit line by line", () => {
     ]);
   });
 });
+
+describe("saveNote in replace mode", () => {
+  test("writes the whole text as given and drops a property that the text does not keep", async () => {
+    const text = [
+      "---",
+      "description: How to deploy the web app.",
+      "owner: grace",
+      "---",
+      "",
+      "",
+      "Run `make deploy` twice.",
+    ].join("\n");
+    const { root, summary } = await save({ mode: "replace", name: "deploy", text });
+    expect({ summary, text: await read(root, { path: "ops/deploy.md" }) }).toEqual({
+      summary: { saved: "ops/deploy.md", mode: "replace", warnings: [] },
+      text,
+    });
+  });
+
+  test("keeps a future expires date and a when-expired link that the text states", async () => {
+    const text =
+      '---\ndescription: How to deploy.\nexpires: 2027-01-15\nwhen-expired: "[[check-deploy]]"\n---\n\nRun `make deploy`.\n';
+    const { root, summary } = await save({ mode: "replace", name: "deploy", text });
+    expect({ summary, text: await read(root, { path: "ops/deploy.md" }) }).toEqual({
+      summary: { saved: "ops/deploy.md", mode: "replace", warnings: [] },
+      text,
+    });
+  });
+
+  const refusals: [string, string, string][] = [
+    [
+      "frontmatter without a closing line",
+      "---\ndescription: Open.\nText.",
+      "The frontmatter of the new text has no closing --- line.",
+    ],
+    [
+      "frontmatter that is not YAML",
+      "---\ndescription: [unclosed\n---\nText.",
+      "The frontmatter of the new text is wrong: the frontmatter is not valid YAML: deficient indentation (2:1).",
+    ],
+    [
+      "expires that is not a date",
+      "---\nexpires: next week\n---\nText.",
+      '"next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
+    ],
+    [
+      "expires that has passed",
+      "---\nexpires: 2026-11-01\n---\nText.",
+      "The expires date 2026-11-01 is not in the future.",
+    ],
+    [
+      "when-expired without expires",
+      '---\nwhen-expired: "[[check-deploy]]"\n---\nText.',
+      "A note without expires has no when-expired note.",
+    ],
+    [
+      "when-expired that names no note",
+      '---\nexpires: 2027-01-01\nwhen-expired: "[[nowhere]]"\n---\nText.',
+      'No note has the name "nowhere" for when-expired. Save that note first.',
+    ],
+    ["text that is empty", "---\ndescription: Empty.\n---\n\n", "The note has no text."],
+    [
+      "alias that another note uses",
+      "---\naliases:\n- release\n---\nText.",
+      'The alias "release" in the text is already used by skills/release/SKILL.md. Pick another alias.',
+    ],
+  ];
+
+  test.each(refusals)(
+    "refuses a replace with %s and leaves the note as it is",
+    async (_rule, text, message) => {
+      const { root, summary } = await save({ mode: "replace", name: "deploy", text });
+      expect({ summary, text: await read(root, { path: "ops/deploy.md" }) }).toEqual({
+        summary: { refused: { reason: "invalid", message } },
+        text: deploy,
+      });
+    },
+  );
+
+  test("refuses a replace of a name that no note has", async () => {
+    const { root, summary } = await save({ mode: "replace", name: "missing", text: "Text." });
+    expect({ summary, text: await read(root, { path: "ops/deploy.md" }) }).toEqual({
+      summary: { refused: { reason: "missing", message: 'No note has the name "missing".' } },
+      text: deploy,
+    });
+  });
+
+  test("keeps an expires date that has passed when the note already has it", async () => {
+    const old = "---\ndescription: Old.\nexpires: 2026-11-01\n---\n\nText.\n";
+    const root = await writeTestRepo({ "old.md": old });
+    const text = "---\ndescription: Old and kept.\nexpires: 2026-11-01\n---\n\nText.\n";
+    const { summary } = await save({ mode: "replace", name: "old", text }, { root });
+    expect({ summary, text: await read(root, { path: "old.md" }) }).toEqual({
+      summary: { saved: "old.md", mode: "replace", warnings: [] },
+      text,
+    });
+  });
+
+  test("refuses a replace whose new expires date is the current moment, and writes a content line of dashes", async () => {
+    const root = await writeTestRepo({ "old.md": "---\ndescription: Old.\n---\n\nText.\n" });
+    const dashes = "---\ndescription: Dashes.\n---\n---\nText.\n";
+    const atNow = await save(
+      { mode: "replace", name: "old", text: "---\nexpires: 2026-11-27\n---\nText." },
+      { root },
+    );
+    const kept = await save({ mode: "replace", name: "old", text: dashes }, { root });
+    expect({
+      atNow: atNow.summary,
+      kept: kept.summary,
+      text: await read(root, { path: "old.md" }),
+    }).toEqual({
+      atNow: {
+        refused: {
+          reason: "invalid",
+          message: "The expires date 2026-11-27 is not in the future.",
+        },
+      },
+      kept: { saved: "old.md", mode: "replace", warnings: [] },
+      text: dashes,
+    });
+  });
+
+  test("refuses an expires date that has passed when it moves to another past date", async () => {
+    const root = await writeTestRepo({
+      "old.md": "---\ndescription: Old.\nexpires: 2026-11-01\n---\n\nText.\n",
+    });
+    const text = "---\ndescription: Old and moved.\nexpires: 2026-10-01\n---\n\nText.\n";
+    const { summary } = await save({ mode: "replace", name: "old", text }, { root });
+    expect({ summary, text: await read(root, { path: "old.md" }) }).toEqual({
+      summary: {
+        refused: {
+          reason: "invalid",
+          message: "The expires date 2026-10-01 is not in the future.",
+        },
+      },
+      text: "---\ndescription: Old.\nexpires: 2026-11-01\n---\n\nText.\n",
+    });
+  });
+
+  test("keeps a passed expires date only when when-expired stays as it is on disk", async () => {
+    const old =
+      '---\ndescription: Old.\nexpires: 2026-11-01\nwhen-expired: "[[check]]"\n---\n\nText.\n';
+    const root = await writeTestRepo({
+      "old.md": old,
+      "check.md": "---\ndescription: Check.\n---\n\nRead.\n",
+      "other.md": "---\ndescription: Other.\n---\n\nRead.\n",
+    });
+    const head = "---\ndescription: Old and kept.\nexpires: 2026-11-01\n";
+    const moved = await save(
+      { mode: "replace", name: "old", text: `${head}when-expired: "[[other]]"\n---\n\nText.\n` },
+      { root },
+    );
+    const dropped = await save(
+      { mode: "replace", name: "old", text: `${head}---\n\nText.\n` },
+      { root },
+    );
+    const kept = await save(
+      { mode: "replace", name: "old", text: `${head}when-expired: "[[check]]"\n---\n\nText.\n` },
+      { root },
+    );
+    expect({
+      moved: moved.summary,
+      dropped: dropped.summary,
+      kept: kept.summary,
+    }).toEqual({
+      moved: {
+        refused: {
+          reason: "invalid",
+          message: "The expires date 2026-11-01 is not in the future.",
+        },
+      },
+      dropped: {
+        refused: {
+          reason: "invalid",
+          message: "The expires date 2026-11-01 is not in the future.",
+        },
+      },
+      kept: { saved: "old.md", mode: "replace", warnings: [] },
+    });
+  });
+
+  test("names the field that has the wrong shape when a property is a list or a number", async () => {
+    const lists = '---\nwhen-expired: ["[[a]]", "[[b]]"]\n---\nText.';
+    const number = "---\nexpires: 5\n---\nText.";
+    const results = await Promise.all([
+      save({ mode: "replace", name: "deploy", text: lists }),
+      save({ mode: "replace", name: "deploy", text: number }),
+    ]);
+    expect(results.map(({ summary }) => summary)).toEqual([
+      {
+        refused: {
+          reason: "invalid",
+          message: "when-expired must name one note, as in [[name]].",
+        },
+      },
+      {
+        refused: {
+          reason: "invalid",
+          message: "expires must be a date, as in 2027-01-31.",
+        },
+      },
+    ]);
+  });
+});

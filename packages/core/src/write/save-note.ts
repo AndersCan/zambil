@@ -21,8 +21,8 @@ import { splitFrontmatter } from "../properties/split-frontmatter.ts";
 import { splitYamlBlocks } from "./edit-frontmatter.ts";
 import { writeNoteFile } from "./write-note-file.ts";
 
-/** `create` writes a new note, `rewrite` changes an existing one, `verify` gives it a new `expires` date only. */
-export type SaveMode = "create" | "rewrite" | "verify";
+/** `create` writes a new note, `rewrite` changes an existing one, `replace` writes the whole file of one, `verify` gives it a new `expires` date only. */
+export type SaveMode = "create" | "rewrite" | "replace" | "verify";
 
 /** The writer's choice about expiry: a date, or on purpose no expiry at all. */
 export type ExpiryChoice = { kind: "expires"; text: string } | { kind: "none" };
@@ -35,10 +35,23 @@ export interface WriteRequest {
   whenExpired?: string;
 }
 
+/**
+ * A replace writes `text` as the whole file of the existing note `name`: its frontmatter and its content, with
+ * `expires` and `when-expired` allowed. Properties that the text leaves out are removed.
+ * A date that has passed is kept only when it is unchanged, meaning the same moment as on disk, and its
+ * `when-expired` note is unchanged too.
+ */
+export interface ReplaceRequest {
+  mode: "replace";
+  name: string;
+  text: string;
+}
+
 /** What to save. Only a new note takes a folder, relative to the repo root. */
 export type SaveRequest =
   | ({ mode: "create"; folder?: string } & WriteRequest)
   | ({ mode: "rewrite" } & WriteRequest)
+  | ReplaceRequest
   | { mode: "verify"; name: string; expires: string };
 
 /** `taken` and `missing` mean that the writer picked the wrong mode. `invalid` is any other refusal. */
@@ -205,8 +218,10 @@ function verifyChanges(expires: string, options: ChangeOptions): Either<SaveRefu
   );
 }
 
+type ChangeRequest = Exclude<SaveRequest, ReplaceRequest>;
+
 function requestChanges(
-  request: SaveRequest,
+  request: ChangeRequest,
   options: ChangeOptions,
 ): Either<SaveRefusal, Changes> {
   switch (request.mode) {
@@ -218,6 +233,78 @@ function requestChanges(
     default:
       return isNever(request);
   }
+}
+
+function changedText(request: ChangeRequest, options: ChangeOptions): Either<SaveRefusal, string> {
+  const changes = requestChanges(request, options);
+  if (!changes.ok) return changes;
+  return composeText(options.target, { changes: changes.value });
+}
+
+interface SameWhenExpiredOptions {
+  text: string | undefined;
+  change: ChangeOptions;
+}
+
+function sameWhenExpired(saved: string | undefined, options: SameWhenExpiredOptions): boolean {
+  const { text, change } = options;
+  if (text === undefined || saved === undefined) return text === saved;
+  const name = whenExpiredName(text, change);
+  return name.ok && nameKey(name.value) === nameKey(saved);
+}
+
+function replaceExpiry(
+  properties: Record<string, unknown>,
+  options: ChangeOptions,
+): Either<SaveRefusal, true> {
+  const expires = properties.expires ?? undefined;
+  const whenExpired = properties["when-expired"] ?? undefined;
+  if (whenExpired !== undefined && typeof whenExpired !== "string") {
+    return invalid("when-expired must name one note, as in [[name]].");
+  }
+  if (expires === undefined) {
+    if (whenExpired !== undefined) {
+      return invalid("A note without expires has no when-expired note.");
+    }
+    return right(true);
+  }
+  if (typeof expires !== "string") {
+    return invalid("expires must be a date, as in 2027-01-31.");
+  }
+  const text = expires;
+  const expiry = parseExpires(text);
+  if (expiry.kind !== "at") {
+    return invalid(`"${text}" is not a date. Write 2026-11-28 or 2026-11-28T09:30.`);
+  }
+  const savedNote = parseNote(options.target.oldText ?? "", { file: options.target.file }).note;
+  const saved = savedNote.expiry;
+  const isSaved = saved.kind === "at" && saved.time.getTime() === expiry.time.getTime();
+  const isPast = expiry.time.getTime() <= options.now.getTime();
+  const keepsLink =
+    isSaved && sameWhenExpired(savedNote.whenExpired, { text: whenExpired, change: options });
+  if (isPast && !keepsLink) {
+    return invalid(`The expires date ${text} is not in the future.`);
+  }
+  if (whenExpired === undefined) return right(true);
+  const name = whenExpiredName(whenExpired, options);
+  if (!name.ok) return name;
+  return right(true);
+}
+
+function replacementText(
+  request: ReplaceRequest,
+  options: ChangeOptions,
+): Either<SaveRefusal, string> {
+  const split = splitFrontmatter(request.text);
+  if (split.frontmatter === undefined && delimiterLine.test(split.content)) {
+    return invalid("The frontmatter of the new text has no closing --- line.");
+  }
+  const parsed = readFrontmatter(split.frontmatter);
+  if (!parsed.ok) return invalid(`The frontmatter of the new text is wrong: ${parsed.error}.`);
+  const expiry = replaceExpiry(parsed.value, options);
+  if (!expiry.ok) return expiry;
+  if (split.content.trim() === "") return invalid("The note has no text.");
+  return right(request.text);
 }
 
 function readFrontmatter(yaml: string | undefined): Either<string, Record<string, unknown>> {
@@ -356,9 +443,10 @@ export function saveNote(
   const target = findTarget(request, options);
   if (!target.ok) return target;
   const changeOptions = { repo: options.repo, now: options.now, target: target.value };
-  const changes = requestChanges(request, changeOptions);
-  if (!changes.ok) return changes;
-  const text = composeText(target.value, { changes: changes.value });
+  const text =
+    request.mode === "replace"
+      ? replacementText(request, changeOptions)
+      : changedText(request, changeOptions);
   if (!text.ok) return text;
   const reviewed = reviewNote(text.value, { repo: options.repo, target: target.value });
   if (!reviewed.ok) return reviewed;

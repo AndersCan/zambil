@@ -156,6 +156,7 @@ function describeSaved(saved: SavedNote): string {
     case "create":
       return `Created ${path}.`;
     case "rewrite":
+    case "replace":
       return `Rewrote ${path}.`;
     case "verify": {
       const expires = String(saved.note.properties.expires);
