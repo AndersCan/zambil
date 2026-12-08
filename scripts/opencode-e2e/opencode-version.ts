@@ -8,6 +8,10 @@ const versionTimeoutMs = 5_000;
 
 /** True when the binary runs and reports the version that the tests need. */
 export function isRequiredOpenCode(bin: string): boolean {
-  const result = spawnSync(bin, ["--version"], { encoding: "utf8", timeout: versionTimeoutMs });
+  const result = spawnSync(bin, ["--version"], {
+    encoding: "utf8",
+    timeout: versionTimeoutMs,
+    killSignal: "SIGKILL",
+  });
   return result.status === 0 && result.stdout.split(/\s+/).includes(requiredOpenCodeVersion);
 }
