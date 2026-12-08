@@ -39,4 +39,14 @@ describe("filterNotes", () => {
     const notes = [note("router", { description: "ルーターの設定" })];
     expect(filterNotes(notes, { text: "設定", tags: [] })).toEqual(notes);
   });
+
+  test("finds a Thai word inside a run of Thai text without spaces", () => {
+    const notes = [note("router", { description: "ติดตั้งโปรแกรม" })];
+    expect(filterNotes(notes, { text: "โปรแกรม", tags: [] })).toEqual(notes);
+  });
+
+  test("finds a Latin word that touches Japanese text", () => {
+    const notes = [note("router", { description: "wifi設定" })];
+    expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
+  });
 });
