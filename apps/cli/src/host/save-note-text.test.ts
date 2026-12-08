@@ -209,6 +209,28 @@ describe("saveNoteText", () => {
     ]);
   });
 
+  test("an index that resolves left still gives right, keeps the written file and records one warning", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const repo = loadOrFail(root);
+    const newText = "---\ndescription: Changed.\n---\nChanged body.\n";
+    const warnings: string[] = [];
+    const save = saveNoteText({
+      reload: () => right(repo),
+      index: () => Promise.resolve(left("index is locked")),
+      now: fixedNow,
+      warn: (m) => warnings.push(m),
+    });
+    const result = await save(noteAt(repo, { path: notePath }), {
+      text: newText,
+      expectedHash: sha256Hex(originalText),
+    });
+    expect(result).toStrictEqual(right(undefined));
+    expect(readFileSync(join(root, notePath), "utf8")).toStrictEqual(newText);
+    expect(warnings).toStrictEqual([
+      `${notePath}: warning: zambil cannot add the note to the index for similar notes: index is locked`,
+    ]);
+  });
+
   test("a second reload that fails warns with its message and still gives right", async () => {
     const root = await writeTestRepo({ [notePath]: originalText });
     const repo = loadOrFail(root);
