@@ -18,7 +18,7 @@ a:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 1rem 0.75rem; font-size: 0.92rem; }
 .brand { display: block; font-weight: 700; font-size: 1.1rem; color: var(--text); padding: 0.25rem 0.5rem 0.75rem; letter-spacing: 0.02em; }
-.content { min-width: 0; padding: 0 2.5rem 4rem; }
+.content { min-width: 0; padding: 0 2.5rem 4rem; overflow-wrap: anywhere; }
 header { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
 header h1 { font-size: 1.75rem; margin: 1.5rem 0 0.75rem; line-height: 1.25; }
 main { max-width: 76rem; }
