@@ -47,9 +47,11 @@ jobs:
           base=$(git show "$fork:apps/cli/package.json" | jq -r .version)
           head=$(git show "$HEAD_SHA:apps/cli/package.json" | jq -r .version)
           deleted=$(git diff --name-only --diff-filter=D "$fork" "$HEAD_SHA" -- .bumpy)
+          # bumpy version adds the section for the new version to the changelog.
+          section=$(git diff "$fork" "$HEAD_SHA" -- apps/cli/CHANGELOG.md | grep -cx "+## $head" || true)
           # Bump files left on the pull request. README.md is not a bump file.
           left=$(git ls-tree -r --name-only "$HEAD_SHA" -- .bumpy | grep -E '^\.bumpy/.+\.md$' | grep -vx '\.bumpy/README\.md' || true)
-          if [ "$base" != "$head" ] && [ -n "$deleted" ] && [ -z "$left" ]; then
+          if [ "$base" != "$head" ] && [ -n "$deleted" ] && [ -z "$left" ] && [ "$section" -gt 0 ]; then
             echo "This pull request releases $head."
             exit 0
           fi
