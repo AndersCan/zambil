@@ -3,15 +3,14 @@ import { escapeHtml } from "../inline/escape-html.ts";
 import type { NoteFolder } from "./note-tree.ts";
 import type { NoteSummary } from "../server/host-types.ts";
 
-/** `folderHref` gives the href of a folder's page from its path (`""` is the root); `filterForm` is the form's HTML. */
+/** `folderHref` gives the href of a folder's page from its path (`""` is the root). */
 export interface FolderPageOptions {
   folderHref: (path: string) => string;
-  filterForm: string;
 }
 
-/** Body HTML of a folder page: the filter form, breadcrumb, subfolder cards and notes, joined with `\n`. Empty folders show `No notes.`. */
+/** Body HTML of a folder page: the breadcrumb, subfolder cards and notes, joined with `\n`. Empty folders show `No notes.`. */
 export function folderPage(folder: NoteFolder, options: FolderPageOptions): string {
-  const parts: string[] = [options.filterForm, breadcrumb(folder, options)];
+  const parts: string[] = [breadcrumb(folder, options)];
   if (folder.folders.length === 0 && folder.notes.length === 0) {
     parts.push("<p>No notes.</p>");
     return parts.join("\n");

@@ -11,6 +11,7 @@ import { isAddressInfo } from "./is-address-info.ts";
 import { join } from "node:path";
 import { readBody } from "./read-body.ts";
 import { readFileSync } from "node:fs";
+import { readSearchBodies } from "../search/search-body.ts";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { watchNotes } from "./watch-notes.ts";
@@ -41,7 +42,7 @@ export interface RunningHost {
 /**
  * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
  * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), and
- * is not drained first. Others go to `routeRequest`, the repo reloaded per change. `warn` gets failures.
+ * is not drained first. Others go to `routeRequest`, the repo and search texts reloaded per change.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -51,6 +52,7 @@ export function startHost(
     const server = createServer(handleRequest);
     const eventStreams = new Set<ServerResponse>();
     let latestRepo = repo;
+    let latestBodies: ReadonlyMap<string, string> = new Map();
     let boundPort = 0;
     let stopWatching = (): void => {};
 
@@ -66,6 +68,7 @@ export function startHost(
       return {
         repo: latestRepo,
         read: readNoteFile,
+        bodies: latestBodies,
         now: options.now(),
         wording: options.wording,
         port: boundPort,
@@ -185,6 +188,7 @@ export function startHost(
       } else {
         options.warn(reloaded.error);
       }
+      latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
       for (const stream of eventStreams) {
         stream.write("data: change\n\n");
       }
@@ -212,6 +216,7 @@ export function startHost(
         return;
       }
       boundPort = address.port;
+      latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
       stopWatching = watchNotes(repo.root, {
         delayMs: 100,
         onChange: onNoteChange,

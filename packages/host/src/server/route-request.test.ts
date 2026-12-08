@@ -36,6 +36,7 @@ async function optionsFor(sourceFiles: Record<string, string>): Promise<RouteReq
   return {
     repo,
     read: (path) => sourceFiles[path],
+    bodies: new Map(),
     now: new Date("2026-01-01T00:00:00Z"),
     wording,
     port,
@@ -94,18 +95,30 @@ describe("routeRequest", () => {
     expect(response.body).toMatch(/<a class="card" href="\/folder\/cache">/);
   });
 
-  test("a tag query lists only the matching notes, titled Notes", async () => {
+  test("a tag query redirects to the search for that tag", async () => {
     const options = await optionsFor(files);
     const response = routeRequest(get("/?tag=x"), options);
-    expect(response.body).toMatch(/href="\/path\/cache%2Frefresh\.md"/);
-    expect(response.body).not.toMatch(/<main>[\s\S]*ops%2Fdeploy\.md[\s\S]*<\/main>/);
-    expect(response.body).toMatch(/<title>Notes<\/title>/);
+    expect({ status: response.status, location: response.location }).toStrictEqual({
+      status: 303,
+      location: "/search?q=tag%3Ax",
+    });
   });
 
-  test("a hook query with no match shows No notes", async () => {
+  test("a lone # is no tag filter, so the old link still shows the folder page", async () => {
     const options = await optionsFor(files);
-    const response = routeRequest(get("/?hook=missing"), options);
-    expect(response.body).toMatch(/<p>No notes\.<\/p>/);
+    const response = routeRequest(get("/?tag=%23"), options);
+    expect({
+      status: response.status,
+      location: response.location,
+      hasCrumbs: response.body.includes('<nav class="crumbs"'),
+    }).toStrictEqual({ status: 200, location: undefined, hasCrumbs: true });
+  });
+
+  test("a search for a word lists the notes whose text has it", async () => {
+    const options = await optionsFor(files);
+    const bodies = new Map([["ops/deploy.md", "Deploy body."]]);
+    const response = routeRequest(get("/search?q=body"), { ...options, bodies });
+    expect(response.body).toMatch(/<main>[\s\S]*ops%2Fdeploy\.md[\s\S]*<\/main>/);
   });
 
   test("a note URL with saved=1 shows the saved notice; without it, none", async () => {
@@ -170,7 +183,7 @@ describe("routeRequest", () => {
 
   test("every page carries the reload script", async () => {
     const options = await optionsFor(files);
-    for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh.md"]) {
+    for (const url of ["/", "/search?q=body", "/folder/cache", "/path/cache%2Frefresh.md"]) {
       expect(routeRequest(get(url), options).body).toMatch(/location\.replace\(url\)/);
     }
   });

@@ -22,8 +22,12 @@ function directiveTokens(policy: string, options: DirectiveTokensOptions): strin
   return found === undefined ? undefined : found.split(/\s+/).slice(1);
 }
 
-function inlineScriptText(html: string): string {
-  return /<script[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+function reloadScriptOf(html: string): string {
+  return /<script>(new EventSource[\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+}
+
+function keyScriptOf(html: string): string {
+  return /<script>(\{ const box[\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
 }
 
 function sha256Source(scriptText: string): string {
@@ -44,9 +48,29 @@ describe("pageShell", () => {
     );
   });
 
-  it("puts the escaped title in the h1 inside the header", () => {
+  it("puts the search form, then the escaped title in the h1, inside the header", () => {
     const html = pageShell("A & B", { body: "", sidebar: "", reload: false });
-    expect(html).toMatch(/<header><h1>A &amp; B<\/h1><\/header>/);
+    expect(html).toMatch(
+      /<header><form class="search" role="search"[^>]*>[\s\S]*<\/form><h1>A &amp; B<\/h1><\/header>/,
+    );
+  });
+
+  it("sends the search form as a GET to /search with the text in q", () => {
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: false });
+    expect(html).toMatch(/<form class="search" role="search" method="get" action="\/search">/);
+    expect(html).toMatch(/<input id="search-box" type="search" name="q" /);
+  });
+
+  it("labels the search box for screen readers", () => {
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: false });
+    expect(html).toMatch(/<label class="visually-hidden" for="search-box">Search notes<\/label>/);
+  });
+
+  it("puts the escaped query in the search box, and nothing when there is none", () => {
+    const typed = pageShell("Notes", { body: "", sidebar: "", reload: false, query: 'a "b" <c>' });
+    const none = pageShell("Notes", { body: "", sidebar: "", reload: false });
+    expect(typed).toMatch(/name="q" value="a &quot;b&quot; &lt;c&gt;"/);
+    expect(none).toMatch(/name="q" value=""/);
   });
 
   it("places the body HTML verbatim inside main", () => {
@@ -66,16 +90,33 @@ describe("pageShell", () => {
 
   it("includes a reload script whose sha256 the policy allows when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
-    const scriptText = inlineScriptText(html);
+    const scriptText = reloadScriptOf(html);
     expect(html).toMatch(/<script[^>]*>[\s\S]*\/events[\s\S]*<\/script>/);
     expect(reloadPolicy()).toMatch(new RegExp(sha256Source(scriptText).replace(/[+/=]/g, "\\$&")));
   });
 
-  it("includes no script tag when reload is false", () => {
+  it("includes no reload script when reload is false", () => {
     const html = pageShell("Notes", { body: "<p>Static</p>", sidebar: "", reload: false });
-    expect(html).not.toMatch(/<script/i);
+    expect(html).not.toMatch(/EventSource/);
+  });
+
+  it("includes the search key script whose sha256 the policy allows, with or without reload", () => {
+    for (const reload of [true, false]) {
+      const html = pageShell("Notes", { body: "", sidebar: "", reload });
+      const scriptText = keyScriptOf(html);
+      expect(scriptText).toMatch(/search-box/);
+      expect(reloadPolicy()).toMatch(
+        new RegExp(sha256Source(scriptText).replace(/[+/=]/g, "\\$&")),
+      );
+    }
   });
 });
+
+const searchKeyScriptText =
+  '{ const box = document.getElementById("search-box"); const hint = document.querySelector(".search-key"); if (box instanceof HTMLInputElement) { box.setAttribute("aria-keyshortcuts", "/"); hint?.removeAttribute("hidden"); document.addEventListener("keydown", (event) => { const target = event.target; const isTyping = target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)); if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || isTyping) return; event.preventDefault(); box.focus(); box.select(); }); box.addEventListener("keydown", (event) => { if (event.key === "Escape") box.blur(); }); } }';
+
+const searchFormHtml =
+  '<form class="search" role="search" method="get" action="/search"><label class="visually-hidden" for="search-box">Search notes</label><span class="search-field"><input id="search-box" type="search" name="q" value="" placeholder="Search notes" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd class="search-key" hidden>/</kbd></span><button type="submit">Search</button></form>';
 
 const reloadScriptText =
   'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
@@ -99,7 +140,8 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        '<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><nav>T & U</nav></aside><div class="content"><header><h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>',
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
+        `<script>${searchKeyScriptText}</script>`,
         `<script>${reloadScriptText}</script>`,
         "</body>",
         "</html>",
@@ -107,7 +149,7 @@ describe("pageShell whole result", () => {
     );
   });
 
-  it("has no script line and empty main and sidebar when reload is false and the inputs are empty", () => {
+  it("has only the search key script and empty main and sidebar when reload is false and the inputs are empty", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: false });
     expect(html).toStrictEqual(
       [
@@ -121,7 +163,8 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        '<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a></aside><div class="content"><header><h1>Notes</h1></header><main></main></div></div>',
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main></main></div></div>`,
+        `<script>${searchKeyScriptText}</script>`,
         "</body>",
         "</html>",
       ].join("\n"),
@@ -136,10 +179,12 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("allows the reload script only by a single sha256 source in script-src", () => {
+  it("allows scripts only by two sha256 sources in script-src", () => {
     const tokens = directiveTokens(reloadPolicy(), { directiveName: "script-src" });
-    expect(tokens).toHaveLength(1);
-    expect(tokens?.[0]).toMatch(reloadScriptHashPattern);
+    expect(tokens).toHaveLength(2);
+    for (const token of tokens ?? []) {
+      expect(token).toMatch(reloadScriptHashPattern);
+    }
   });
 
   it("allows inline styles through style-src", () => {
@@ -180,7 +225,8 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("is exactly the eight directives the contract names, with the reload script's sha256", () => {
+  it("is exactly the eight directives the contract names, with both scripts' sha256", () => {
+    const keyHash = createHash("sha256").update(searchKeyScriptText).digest("base64");
     const hash = createHash("sha256").update(reloadScriptText).digest("base64");
     const rawParts = reloadPolicy().split(";");
     const trimmedParts = rawParts.map((part) => part.trim());
@@ -193,7 +239,7 @@ describe("reloadPolicy", () => {
         "form-action 'self'",
         "frame-ancestors 'none'",
         "img-src 'self' https: data:",
-        `script-src 'sha256-${hash}'`,
+        `script-src 'sha256-${keyHash}' 'sha256-${hash}'`,
         "style-src 'unsafe-inline'",
       ].sort(),
     );
