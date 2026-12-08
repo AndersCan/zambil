@@ -19,6 +19,7 @@ import { harness } from "../harness.ts";
 import { installCommand } from "../install/install-command.ts";
 import { join } from "node:path";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
+import { quoteArgument } from "@zambil/core/quote-argument";
 import { promisify } from "node:util";
 import { runChecks } from "./doctor-command.ts";
 import { uninstallCommand } from "../install/uninstall-command.ts";
@@ -156,6 +157,28 @@ describe("zambil doctor", () => {
       },
       { level: "skip", text: "Similar notes: needs the notes folder." },
     ]);
+  });
+
+  test("does not offer zambil init as a start-over when the configured notes path is a file", async () => {
+    const setup = await installedSetup();
+    await rm(setup.repo, { recursive: true });
+    await writeFile(setup.repo, "not a folder\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const notes = results.find((result) => result.text.includes("is not a folder"));
+    const configPath = join(setup.home, ".config", "zambil", "config.json");
+    const quoted = quoteArgument(setup.repo);
+    expect(notes).toEqual({
+      level: "fail",
+      text: `The configuration repo ${setup.repo} is not a folder.`,
+      details: [
+        `The path comes from "repo": ${JSON.stringify(setup.repo)} in ${configPath}.`,
+        "Fix the path in that file, or run `zambil init` to set up zambil.",
+      ],
+      fixes: [
+        "zambil init <new folder>   # if you moved the folder",
+        `mv ${quoted} ${quoted}.mine   # move the file out of the way, then run zambil init to start over`,
+      ],
+    });
   });
 
   test("reports a note that names a new hook and a missing model, and exits with 1", async () => {
