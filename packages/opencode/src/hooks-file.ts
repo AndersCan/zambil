@@ -3,11 +3,17 @@ import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
 
-const zambilCommand = /(?:^|[\s/'"])zambil['"]?\s+hook(?:\s|$)/;
+/**
+ * The start of a shell command that runs `zambil hook`: the program, by any path and quoting, after
+ * any `NAME=value` settings, at the start of a command line or after a shell operator. Text that
+ * only mentions `zambil hook` inside another command does not match.
+ */
+export const zambilCommandPattern =
+  /(?:^|[;&|({]\s*)(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S)*\s+)*(?:'[^']*\/|"[^"]*\/|[^\s'"]*\/)?['"]?zambil['"]?\s+hook(?:\s|$)/;
 
 /** Whether a command line runs `zambil hook`, by any path. The user's own commands never match. */
 function isZambilCommand(command: string): boolean {
-  return zambilCommand.test(command);
+  return zambilCommandPattern.test(command);
 }
 
 /** The hooks in the settings, checked to be an object whose values are lists of command lines. */
