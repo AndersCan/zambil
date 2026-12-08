@@ -18,14 +18,26 @@ export interface NotesFolderCheck {
   repo: ConfigurationRepo | undefined;
 }
 
-function sourceFixes(location: RepoLocation): string[] {
+interface SourceFixesOptions {
+  notAFolder: boolean;
+}
+
+function sourceFixes(location: RepoLocation, options: SourceFixesOptions): string[] {
   const { source } = location;
   switch (source) {
-    case "user-config":
+    case "user-config": {
+      if (options.notAFolder) {
+        const quoted = quoteArgument(location.root);
+        return [
+          "zambil init <new folder>   # if you moved the folder",
+          `mv ${quoted} ${quoted}.mine   # move the file out of the way, then run zambil init to start over`,
+        ];
+      }
       return [
         "zambil init <new folder>   # if you moved the folder",
         "zambil init   # to start over with a new, empty folder there",
       ];
+    }
     case "environment":
       return ["unset ZAMBIL_REPO   # then zambil reads the user config file, or run zambil init"];
     case "flag": {
@@ -61,6 +73,7 @@ export function checkNotesFolder(
     };
   }
   const [text = "", ...details] = opened.error.split("\n");
-  const fixes = sourceFixes(located.value);
+  const notAFolder = text === `The configuration repo ${located.value.root} is not a folder.`;
+  const fixes = sourceFixes(located.value, { notAFolder });
   return { result: { level: "fail", text, details, fixes }, repo: undefined };
 }
