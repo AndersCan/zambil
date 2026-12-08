@@ -47,6 +47,10 @@ interface ReplaceOptions {
 /** Writes the text when the file still has `expectedHash`; a missing file counts as changed. */
 function replaceIfCurrent(options: ReplaceOptions): Either<SaveRefused, void> {
   const { repo, note } = options;
+  const reloadedNote = repo.notes.find((candidate) => candidate.name === note.name);
+  if (reloadedNote === undefined || reloadedNote.path !== note.path) {
+    return left({ kind: "stale" });
+  }
   const current = options.readFile(join(repo.root, note.path));
   if (current === undefined || contentHash(current) !== options.expectedHash) {
     return left({ kind: "stale" });

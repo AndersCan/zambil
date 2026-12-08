@@ -1,6 +1,7 @@
 import { expect, test } from "vite-plus/test";
-import { type RunningHost, startHost } from "./start-host.ts";
+import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
 import { connect } from "node:net";
+import { createHash } from "node:crypto";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
@@ -39,7 +40,11 @@ function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Prom
   });
 }
 
-function startOn(root: string): Promise<RunningHost> {
+interface StartOnOptions {
+  save?: StartHostOptions["save"];
+}
+
+function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHost> {
   const loaded = loadRepo(root);
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
@@ -47,7 +52,7 @@ function startOn(root: string): Promise<RunningHost> {
   return startHost(loaded.value, {
     port: 0,
     token: "test-token",
-    save: () => Promise.resolve(right(undefined)),
+    save: options.save ?? (() => Promise.resolve(right(undefined))),
     wording: testWording,
     reload: () => {
       const reloaded = loadRepo(root);
@@ -261,6 +266,33 @@ test("a POST body that is not valid UTF-8 is answered 400 with the Bad Request t
       contentType: "text/plain; charset=utf-8",
       body: "Bad Request",
     });
+  } finally {
+    await host.close();
+  }
+});
+
+test("a save that throws is answered 500 with the Internal Server Error text, and the host keeps serving", async () => {
+  const fileText = noteText("Refresh today.");
+  const root = await writeTestRepo({ "cache/refresh-today.md": fileText });
+  const host = await startOn(root, {
+    save: () => {
+      throw new Error("disk full");
+    },
+  });
+  try {
+    const form = new URLSearchParams({
+      text: "Refreshed.\n",
+      hash: createHash("sha256").update(fileText, "utf8").digest("hex"),
+      token: "test-token",
+    });
+    const answer = await postRaw(host.url, Buffer.from(form.toString(), "utf8"));
+    expect(answer).toStrictEqual({
+      status: 500,
+      contentType: "text/plain; charset=utf-8",
+      body: "Internal Server Error",
+    });
+    const after = await fetch(host.url);
+    expect(after.status).toBe(200);
   } finally {
     await host.close();
   }

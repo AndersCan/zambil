@@ -131,6 +131,16 @@ export function startHost(
       response.end(answer.body);
     }
 
+    /** Answers 500 when a POST failed after it was read (a dropped body or a throwing save), if nothing was sent yet. */
+    function sendInternalError(response: ServerResponse): void {
+      if (response.headersSent || response.writableEnded) return;
+      sendHostResponse(response, {
+        status: 500,
+        contentType: "text/plain; charset=utf-8",
+        body: "Internal Server Error",
+      });
+    }
+
     function requestPathname(target: string): string | undefined {
       try {
         return new URL(target, "http://127.0.0.1").pathname;
@@ -155,9 +165,14 @@ export function startHost(
         return;
       }
       if (request.method === "POST") {
-        void answerPost(request).then((answer) => {
-          sendHostResponse(response, answer);
-        });
+        void answerPost(request).then(
+          (answer) => {
+            sendHostResponse(response, answer);
+          },
+          () => {
+            sendInternalError(response);
+          },
+        );
         return;
       }
       request.resume();

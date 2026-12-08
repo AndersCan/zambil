@@ -82,6 +82,28 @@ describe("saveNoteText", () => {
     expect(result).toStrictEqual(left({ kind: "stale" }));
   });
 
+  test("when the note's name is now on another path, the result is stale and the old file is not written", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const repo = loadOrFail(root);
+    const note = noteAt(repo, { path: notePath });
+    const reloaded: ConfigurationRepo = {
+      ...repo,
+      notes: [{ ...note, path: "archive/refresh-today.md" }],
+    };
+    const save = saveNoteText({
+      reload: () => right(reloaded),
+      config,
+      now: fixedNow,
+      warn: () => {},
+    });
+    const result = await save(note, {
+      text: "---\ndescription: Changed.\n---\nChanged body.\n",
+      expectedHash: sha256Hex(originalText),
+    });
+    expect(result).toStrictEqual(left({ kind: "stale" }));
+    expect(readFileSync(join(root, notePath), "utf8")).toStrictEqual(originalText);
+  });
+
   test("a stale hash writes nothing, reports nothing and skips the index", async () => {
     const root = await writeTestRepo({ [notePath]: originalText });
     const repo = loadOrFail(root);
