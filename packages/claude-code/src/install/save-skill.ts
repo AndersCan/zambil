@@ -17,10 +17,10 @@ export function saveSkillText(options: SaveSkillOptions): string {
   return [
     "---",
     `name: ${saveSkillName}`,
-    "description: Write, rewrite or verify a note in the user's zambil notes. Use it when the user asks you to write, save, change or verify a note, or to keep something as a note.",
+    "description: Write, rewrite or verify a note in the user's zambil notes. Use it when the user asks you to write, save, change or verify a note, or to keep something as a note. Also use it to update an expired note when its when-expired note, saved at the user's request, says how to update it.",
     "---",
     "",
-    `The notes of the user are in the zambil configuration repo ${options.repoRoot}. zambil never writes a note on its own. Write a note only when the user asks for it.`,
+    `The notes of the user are in the zambil configuration repo ${options.repoRoot}. zambil never writes a note on its own. Write a note only when the user asks for it, or update an expired note only as its when-expired note, saved at the user's request, says.`,
     "",
     `1. Run \`zambil save-guide --repo ${repo}\` and follow it.`,
     `2. Look for a note that covers it already: run \`zambil search "<what the note is about>" --repo ${repo}\` and \`zambil list <word> --repo ${repo}\`. If one does, change that note with --rewrite instead of saving a second note.`,

@@ -158,6 +158,25 @@ describe("renderNote", () => {
     ]);
   });
 
+  test("leaves out the follow sentence for an expired note that has no when-expired note", async () => {
+    const files = {
+      "plain.md": "---\ndescription: A date.\nexpires: 2026-11-28\n---\nToday is 2026-11-27.\n",
+    };
+    const shown = await render(files, { target: "plain", now: afterExpiry });
+    const read = await render(files, { target: "plain", now: afterExpiry, expired: "show" });
+    expect([shown.status, shown.text, read.text.split("\n").slice(0, 2)]).toEqual([
+      "expired",
+      [
+        '<zambil-note name="plain" kind="note" path="plain.md">',
+        "Description: A date.",
+        "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
+        "You can skip this note. Open plain anyway.",
+        "</zambil-note>",
+      ].join("\n"),
+      ['<zambil-note name="plain" kind="note" path="plain.md">', "Description: A date."],
+    ]);
+  });
+
   test("reads an expired note only when asked, and still warns about the expired notes it embeds", async () => {
     const files = {
       ...cacheNotes,
@@ -165,17 +184,16 @@ describe("renderNote", () => {
     };
     const read = await render(files, { target: "week", now: afterExpiry, expired: "show" });
     const lines = read.text.split("\n");
-    expect({ status: read.status, head: lines.slice(0, 4), embed: lines[5] }).toEqual({
+    expect({ status: read.status, head: lines.slice(0, 3), embed: lines[4] }).toEqual({
       status: "shown",
       head: [
         '<zambil-note name="week" kind="note" path="week.md">',
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is shown because you chose to read it anyway.",
-        "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.",
         "",
       ],
       embed: '<zambil-note name="today" kind="note" path="today.md">',
     });
-    expect(lines.slice(6, 8)).toEqual([
+    expect(lines.slice(5, 7)).toEqual([
       "Description: The date.",
       "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
     ]);

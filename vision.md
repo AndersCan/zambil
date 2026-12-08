@@ -86,7 +86,7 @@ small, visible steps.
    agent that writes a note decides on its expiry and its "when expired"
    note. A cache is one use: a note holds today's date and expires tomorrow,
    so the agent knows the day without work. An expiry warning can offer an
-   update. A "when expired" note is the user's standing request: when it
+   update. A "when expired" note saved at the user's request is a standing request: when it
    says how to update the note, the agent follows it and saves the result,
    a new `expires` date included, without asking again. Any other change
    waits until the user asks.
