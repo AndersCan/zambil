@@ -1,4 +1,4 @@
-import { zambilCommandPattern } from "./hooks-file.ts";
+import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
 
 /** The first line of every plugin that zambil writes. A file without it is the user's, and zambil never touches it. */
 export const ZAMBIL_PLUGIN_MARKER =

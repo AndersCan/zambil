@@ -40,7 +40,8 @@
     "./search-texts": "./src/note/search-texts.ts",
     "./set-answer": "./src/widgets/set-answer.ts",
     "./split-frontmatter": "./src/properties/split-frontmatter.ts",
-    "./write-test-repo": "./src/repo/write-test-repo.ts"
+    "./write-test-repo": "./src/repo/write-test-repo.ts",
+    "./zambil-command-pattern": "./src/zambil-command-pattern.ts"
   },
   "dependencies": {
     "js-yaml": "catalog:"

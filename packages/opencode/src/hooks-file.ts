@@ -2,14 +2,7 @@ import type { ConnectedHooks, HarnessSettings, HookName } from "@zambil/core/har
 import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
-
-/**
- * The start of a shell command that runs `zambil hook`: the program, by any path and quoting, after
- * any `NAME=value` settings, at the start of a command line or after a shell operator. Text that
- * only mentions `zambil hook` inside another command does not match.
- */
-export const zambilCommandPattern =
-  /(?:^|[;&|({]\s*)(?:[A-Za-z_]\w*=(?:'[^']*'|"[^"]*"|\S)*\s+)*(?:'[^']*\/|"[^"]*\/|[^\s'"]*\/)?['"]?zambil['"]?\s+hook(?:\s|$)/;
+import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
 
 /** Whether a command line runs `zambil hook`, by any path. The user's own commands never match. */
 function isZambilCommand(command: string): boolean {
