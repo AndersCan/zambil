@@ -12,7 +12,7 @@ You need Node 24 or later and a harness: Claude Code or OpenCode. The steps work
    npm install -g zambil
    ```
 
-   With pnpm, run `pnpm setup` once. If it cannot infer your shell, it changes no file, so add the lines that it prints to your shell config file. Then open a new terminal and run `pnpm add -g zambil`. Without `pnpm setup`, pnpm stops with `ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH`.
+   With pnpm, run `pnpm setup` once. If it cannot infer your shell, it changes no shell config file, but it still creates pnpm's own folders, so add the lines that it prints to your shell config file. Then open a new terminal and run `pnpm add -g zambil`. Without `pnpm setup`, pnpm stops with `ERR_PNPM_GLOBAL_BIN_DIR_NOT_IN_PATH`.
 
    The install downloads zambil and ONNX Runtime, which runs the model for similar notes. Together they take about 300 MB.
 
