@@ -28,6 +28,12 @@ describe("isRequiredOpenCode", () => {
     expect(isRequiredOpenCode(fakeOpenCode("exec sleep 600"))).toEqual(false);
   }, 30_000);
 
+  test("gives up on an OpenCode that traps SIGTERM and still hangs", () => {
+    const started = Date.now();
+    expect(isRequiredOpenCode(fakeOpenCode('trap "" TERM; exec sleep 20'))).toEqual(false);
+    expect(Date.now() - started).toBeLessThan(10_000);
+  }, 30_000);
+
   test.runIf(config.inCi)(
     "CI has the OpenCode version that the proof needs, so the proof cannot skip",
     () => {
