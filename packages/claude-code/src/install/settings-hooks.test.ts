@@ -188,3 +188,33 @@ describe("a user's command that only mentions zambil hook", () => {
     });
   });
 });
+
+describe("shell escapes outside and inside double quotes", () => {
+  function hookWith(line: string) {
+    return { hooks: { Stop: [{ hooks: [{ type: "command", command: line }] }] } };
+  }
+
+  test("an escaped quote is a literal, so the ; after it starts zambil's command", () => {
+    const line = String.raw`echo \"done; zambil hook --repo /n\"`;
+    expect(listZambilHooks(hookWith(line))).toEqual({ ok: true, value: { Stop: [line] } });
+  });
+
+  test("an escaped single quote outside quotes is also a literal", () => {
+    const line = String.raw`echo \'x; zambil hook y\'`;
+    expect(listZambilHooks(hookWith(line))).toEqual({ ok: true, value: { Stop: [line] } });
+  });
+
+  test("a single-quoted ; before zambil hook is not a boundary", () => {
+    expect(listZambilHooks(hookWith("echo 'run; zambil hook prompt'"))).toEqual({
+      ok: true,
+      value: {},
+    });
+  });
+
+  test("an escaped quote inside double quotes keeps the text quoted", () => {
+    expect(listZambilHooks(hookWith('echo "a \\" b; zambil hook x"'))).toEqual({
+      ok: true,
+      value: {},
+    });
+  });
+});
