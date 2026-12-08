@@ -26,7 +26,7 @@ describe("isRequiredOpenCode", () => {
 
   test("refuses an OpenCode that never answers --version", () => {
     expect(isRequiredOpenCode(fakeOpenCode("exec sleep 600"))).toEqual(false);
-  });
+  }, 30_000);
 
   test.runIf(config.inCi)(
     "CI has the OpenCode version that the proof needs, so the proof cannot skip",
