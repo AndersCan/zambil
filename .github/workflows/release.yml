@@ -133,7 +133,14 @@ jobs:
           if [ "$PUBLISHED" = true ]; then
             commit=$GITHUB_SHA
           else
-            commit=$(curl -fsS "https://registry.npmjs.org/zambil/$VERSION" | jq -r '.gitHead // empty' || true)
+            # A 404 means npm has no such version, so there is no gitHead to read. Any other failure stops the step.
+            packument=$(mktemp)
+            status=$(curl -sS --retry 3 -o "$packument" -w '%{http_code}' "https://registry.npmjs.org/zambil/$VERSION")
+            case "$status" in
+              200) commit=$(jq -r '.gitHead // empty' "$packument") ;;
+              404) commit= ;;
+              *) echo "The npm registry answered $status for zambil@$VERSION" >&2; exit 1 ;;
+            esac
             if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
               commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
             fi
