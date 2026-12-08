@@ -123,6 +123,15 @@ function userMessage(options: MessageOptions): UserMessage {
   };
 }
 
+function onPath(name: string): boolean {
+  try {
+    execFileSync("/bin/sh", ["-c", `command -v ${name}`], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A hook command in zambil's form: it runs `zambil hook` (a program that is not installed, so it fails
  * quietly), then saves its request to `file` and prints zambil's wire JSON with `context`.
@@ -283,6 +292,21 @@ describe("the OpenCode plugin at run time", () => {
     expect(Date.now() - started).toBeLessThan(15000);
     expect(notes(slow)).toEqual([]);
   }, 40000);
+
+  test.skipIf(!onPath("setsid"))(
+    "a hook whose grandchild leaves the process group and holds stdout is answered at the timeout",
+    async () => {
+      const hooks = await startPlugin({
+        hooks: { prompt: [zambilRun + "setsid sleep 30 & wait"] },
+      });
+      const slow = userMessage({ sessionID: "s10", text: "hi" });
+      const started = Date.now();
+      await send({ hooks, message: slow });
+      expect(Date.now() - started).toBeLessThan(15000);
+      expect(notes(slow)).toEqual([]);
+    },
+    40000,
+  );
 
   test("a context with multi-byte text across output chunks arrives whole", async () => {
     // The 'é' characters are two bytes each, and the odd first 'a' puts a chunk boundary inside one.
