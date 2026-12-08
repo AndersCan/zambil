@@ -141,6 +141,19 @@ describe("parseQuestions edges", () => {
     });
   });
 
+  test("an unquoted number in answer or recommend says to quote it, when the quoted option matches", () => {
+    const answer = ["- id: a", "  ask: x", '  options: ["1", "2"]', "  answer: 1"].join("\n");
+    expect(parseQuestions(answer)).toEqual({
+      ok: false,
+      error: ['question 1: answer must be quoted text, as in "1"'],
+    });
+    const recommend = ["- id: a", "  ask: x", '  options: ["1", "2"]', "  recommend: 2"].join("\n");
+    expect(parseQuestions(recommend)).toEqual({
+      ok: false,
+      error: ['question 1: recommend must be quoted text, as in "2"'],
+    });
+  });
+
   test("a top-level mapping is not a list", () => {
     expect(parseQuestions("id: a")).toEqual({
       ok: false,
