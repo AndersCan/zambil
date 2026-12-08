@@ -80,9 +80,12 @@ export function disconnectHooks(settings: HarnessSettings): Either<string, Harne
   const found = reportHooks(settings);
   if (!found.ok) return found;
   const kept: ConnectedHooks = {};
+  let removed = false;
   for (const [name, commands] of Object.entries(found.value)) {
     const others = commands.filter((command) => !isZambilCommand(command));
+    if (others.length < commands.length) removed = true;
     if (others.length > 0) kept[name] = others;
   }
+  if (!removed) return right(settings);
   return right({ ...settings, hooks: kept });
 }

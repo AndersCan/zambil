@@ -62,23 +62,27 @@ function runHook(command, request, cwd) {
   return new Promise((resolve) => {
     const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
     const chunks = [];
+    let settled = false;
+    const finish = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
     const timer = setTimeout(() => {
       try {
         process.kill(-child.pid, "SIGKILL");
       } catch {
         // The group has already exited.
       }
+      // A grandchild that left the group may still hold stdout open, so do not wait for close.
+      child.stdout.destroy();
+      finish(undefined);
     }, TIMEOUT_MS);
     child.stdin.on("error", () => {});
     child.stdout.on("data", (chunk) => chunks.push(chunk));
-    child.on("error", () => {
-      clearTimeout(timer);
-      resolve(undefined);
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve(code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined);
-    });
+    child.on("error", () => finish(undefined));
+    child.on("close", (code) => finish(code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined));
     child.stdin.end(JSON.stringify(request));
   });
 }
