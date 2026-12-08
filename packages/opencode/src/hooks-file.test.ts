@@ -71,6 +71,18 @@ describe("the zambil.json hooks", () => {
     });
   });
 
+  test("connect and disconnect keep a user's own command that only mentions zambil hook", () => {
+    const mine = "echo run zambil hook later";
+    const settings = { hooks: { stop: [mine, "echo mine"], prompt: ["zambil hook --old"] } };
+    expect(connectHooks(settings, { hooks: ["prompt"], command })).toEqual({
+      hooks: { stop: [mine, "echo mine"], prompt: [command] },
+    });
+    expect(disconnectHooks({ hooks: { stop: [mine] } })).toEqual({
+      ok: true,
+      value: { hooks: { stop: [mine] } },
+    });
+  });
+
   test("report gives the connected hooks, and a left when they are malformed", () => {
     expect(reportHooks({ hooks: { prompt: [command] } })).toEqual({
       ok: true,

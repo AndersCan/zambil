@@ -1,3 +1,5 @@
+import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
+
 /** The first line of every plugin that zambil writes. A file without it is the user's, and zambil never touches it. */
 export const ZAMBIL_PLUGIN_MARKER =
   "// zambil: brings up your notes in OpenCode. Written by `zambil install --harness opencode`; edits are overwritten.";
@@ -18,6 +20,7 @@ import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const SETTINGS_PATH = ${JSON.stringify(options.settingsPath)};
+const ZAMBIL_COMMAND = new RegExp(${JSON.stringify(zambilCommandPattern.source)});
 const WIRE_VERSION = 1;
 const TIMEOUT_MS = 10000;
 const MAX_REMEMBERED = 1000;
@@ -41,7 +44,9 @@ function readHooks() {
 
 function commandOf(hooks, name) {
   const commands = hooks[name];
-  return Array.isArray(commands) && typeof commands[0] === "string" ? commands[0] : undefined;
+  return Array.isArray(commands)
+    ? commands.find((command) => typeof command === "string" && ZAMBIL_COMMAND.test(command))
+    : undefined;
 }
 
 async function parentOf(client, sessionID) {

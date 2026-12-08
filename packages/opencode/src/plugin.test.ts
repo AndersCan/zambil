@@ -123,10 +123,15 @@ function userMessage(options: MessageOptions): UserMessage {
   };
 }
 
-/** A hook command that saves its request to `file` and prints zambil's wire JSON with `context`. */
+/**
+ * A hook command in zambil's form: it runs `zambil hook` (a program that is not installed, so it fails
+ * quietly), then saves its request to `file` and prints zambil's wire JSON with `context`.
+ */
+const zambilRun = "/nonexistent/zambil hook 2>/dev/null; ";
+
 function hookCommand(options: HookCommandOptions): string {
   const wire = JSON.stringify({ v: 1, context: options.context });
-  return `cat > '${options.file}'; printf '%s' '${wire}'`;
+  return `${zambilRun}cat > '${options.file}'; printf '%s' '${wire}'`;
 }
 
 function tempFile(name: string): string {
@@ -157,6 +162,20 @@ describe("the OpenCode plugin at run time", () => {
     const second = userMessage({ sessionID: "s1", text: "again" });
     await send({ hooks, message: second });
     expect(notes(second)).toEqual(["Counter note"]);
+  });
+
+  test("a user's own prompt hook before zambil's does not hide the prompt note", async () => {
+    const hooks = await startPlugin({
+      hooks: {
+        prompt: [
+          "echo user-own-hook >/dev/null",
+          hookCommand({ context: "NOTES", file: tempFile("prompt.json") }),
+        ],
+      },
+    });
+    const message = userMessage({ sessionID: "s5", text: "hello" });
+    await send({ hooks, message });
+    expect(notes(message)).toEqual(["NOTES"]);
   });
 
   test("the prompt request carries the session, the user's text and the folder", async () => {
@@ -198,7 +217,7 @@ describe("the OpenCode plugin at run time", () => {
     const hooks = await startPlugin({
       hooks: {
         "session-start": [
-          `test -f '${flag}' && printf '%s' '{"v":1,"context":"Welcome"}' || exit 1`,
+          `${zambilRun}test -f '${flag}' && printf '%s' '{"v":1,"context":"Welcome"}' || exit 1`,
         ],
       },
     });
@@ -270,7 +289,7 @@ describe("the OpenCode plugin at run time", () => {
     const context = "a" + "é".repeat(50000);
     const file = tempFile("wire.json");
     writeFileSync(file, JSON.stringify({ v: 1, context }));
-    const hooks = await startPlugin({ hooks: { prompt: [`cat '${file}'`] } });
+    const hooks = await startPlugin({ hooks: { prompt: [`${zambilRun}cat '${file}'`] } });
     const sent = userMessage({ sessionID: "s10", text: "hi" });
     await send({ hooks, message: sent });
     expect(notes(sent)).toEqual([context]);

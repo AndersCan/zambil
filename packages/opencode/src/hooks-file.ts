@@ -2,12 +2,11 @@ import type { ConnectedHooks, HarnessSettings, HookName } from "@zambil/core/har
 import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
-
-const zambilCommand = /(?:^|[\s/'"])zambil['"]?\s+hook(?:\s|$)/;
+import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
 
 /** Whether a command line runs `zambil hook`, by any path. The user's own commands never match. */
 function isZambilCommand(command: string): boolean {
-  return zambilCommand.test(command);
+  return zambilCommandPattern.test(command);
 }
 
 /** The hooks in the settings, checked to be an object whose values are lists of command lines. */
@@ -77,6 +76,7 @@ export function connectHooks(settings: HarnessSettings, options: ConnectOptions)
 
 /** The settings without the command lines that run `zambil hook`. Every other setting stays. */
 export function disconnectHooks(settings: HarnessSettings): Either<string, HarnessSettings> {
+  if (settings.hooks === undefined) return right(settings);
   const found = reportHooks(settings);
   if (!found.ok) return found;
   const kept: ConnectedHooks = {};

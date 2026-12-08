@@ -1,6 +1,7 @@
 import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
+import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
 
 /** Claude Code settings as parsed JSON. zambil reads and changes only `hooks`. */
 export type Settings = Record<string, unknown>;
@@ -14,12 +15,10 @@ export interface InstallHooksOptions {
 /** The seconds that Claude Code waits for `zambil hook` before it goes on without it. */
 const hookTimeout = 10;
 
-const zambilHookCommand = /(?:^|[\s/'"])zambil['"]?\s+hook(?:\s|$)/;
-
 /** A hook handler that runs `zambil hook`, by any path. The user's own hooks never match. */
 function isZambilHandler(handler: unknown): boolean {
   const command = asRecord(handler)?.command;
-  return typeof command === "string" && zambilHookCommand.test(command);
+  return typeof command === "string" && zambilCommandPattern.test(command);
 }
 
 function handlersOf(group: unknown): unknown[] {

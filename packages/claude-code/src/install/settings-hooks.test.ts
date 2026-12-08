@@ -164,3 +164,17 @@ describe("uninstallHooks", () => {
     ]);
   });
 });
+
+describe("a user's command that only mentions zambil hook", () => {
+  test("installHooks keeps the user's hook", () => {
+    const userHook = { type: "command", command: "echo run zambil hook later" };
+    const installed = installHooks(
+      { hooks: { Stop: [{ hooks: [userHook] }] } },
+      { command, hookNames: ["Stop"] },
+    );
+    expect(installed).toEqual({
+      ok: true,
+      value: { hooks: { Stop: [{ hooks: [userHook] }, { hooks: [zambil] }] } },
+    });
+  });
+});
