@@ -57,8 +57,10 @@ interface BlockOptions {
   context: EmbedContext;
 }
 
-const updateSentence =
-  "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.";
+function updateSentence(note: Note): string {
+  if (note.whenExpired === undefined) return "";
+  return "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.";
+}
 
 interface CannotShowOptions {
   reason: string;
@@ -106,7 +108,7 @@ function expiredBlock(note: Note, options: BlockOptions): string {
     `Warning: this note ${expiredPhrase(note)}, so its content can be out of date. It is not shown here.`,
     whenExpiredSentence(note, { ...options, lead: "To update or verify it, read" }),
     `You can skip this note. ${readAnyway}`,
-    updateSentence,
+    updateSentence(note),
   ];
   return wrap(note, { ...options, parts: [escapeTags(joinLines(head))] });
 }
@@ -131,7 +133,7 @@ function readAnywayLines(note: Note, options: BlockOptions): string[] {
   return [
     `Warning: this note ${expiredPhrase(note)}, so its content can be out of date. It is shown because you chose to read it anyway.`,
     whenExpiredSentence(note, { ...options, lead: "To update or verify it, read" }),
-    updateSentence,
+    updateSentence(note),
   ];
 }
 

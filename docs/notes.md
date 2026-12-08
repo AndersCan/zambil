@@ -197,7 +197,7 @@ A note that makes claims goes out of date. For example, a note says how a module
 
 A cache is one use of `expires`. For example, a note holds the date of today and expires tomorrow, so the agent knows the day without work.
 
-zambil never gives a note a new `expires` date on its own, before or after the date. An expiry warning can offer an update. The agent saves it only when the user asks.
+zambil never gives a note a new `expires` date on its own, before or after the date. An expiry warning can offer an update. When the note's `when-expired` note says how to update it, the agent follows it and saves the result, a new `expires` date included, without asking again: a when-expired note saved at the user's request is a standing request. Any other update waits until the user asks.
 
 zambil reads these forms:
 
@@ -228,7 +228,7 @@ A `when-expired` note that names no hook is not a similar note to a prompt, beca
 
 ## Write a note
 
-Writing a note is a deliberate act. zambil, a hook or a background process never writes a note on its own. A note changes in two cases only: the user edits it, or the user asks the agent to run `zambil save`. The one exception is `zambil init`: in a new or empty folder, it writes the starter note `zambil-welcome.md`. Most often, the agent writes the first version. At the request of the user, it rewrites the note. Then the user fine-tunes it by hand in Obsidian. `zambil save-guide` prints these rules for the agent.
+Writing a note is a deliberate act. zambil, a hook or a background process never writes a note on its own. A note changes in three cases only: the user edits it, the user asks the agent to run `zambil save`, or an expired note's `when-expired` note, saved at the user's request, says how to update it and the agent does so. The one exception is `zambil init`: in a new or empty folder, it writes the starter note `zambil-welcome.md`. Most often, the agent writes the first version. At the request of the user, it rewrites the note. Then the user fine-tunes it by hand in Obsidian. `zambil save-guide` prints these rules for the agent.
 
 `zambil save <name>` has three modes:
 
@@ -353,7 +353,7 @@ An embed gets a warning in its place when no note has the name, when more than o
 
 Expired notes follow the rules in [Expiry](#expiry):
 
-- An expired note gets a warning in place of its content, in an embed and in `zambil load`. The warning names the `when-expired` note, if the note has one. It says that the agent can skip the note or read it anyway. The caller words how to read it anyway, and `zambil load` says `zambil load <name> --expired`. It says that the agent can offer an update, but saves a change only when the user asks for it.
+- An expired note gets a warning in place of its content, in an embed and in `zambil load`. The warning names the `when-expired` note, if the note has one. It says that the agent can skip the note or read it anyway. The caller words how to read it anyway, and `zambil load` says `zambil load <name> --expired`. It says that the agent can offer an update, but saves a change only when the user asks for it, or when a when-expired note saved at the user's request says how to update it.
 - `--expired`, or the option `expired: "show"`, reads only the named note anyway. An expired note that it embeds still gets the warning.
 - A link to an expired note gives its description with a warning, and names its `when-expired` note with the warning of that note too.
 - A current note that has `when-expired` names that note as the way to verify its claims, because a note can be wrong before its date. If the `when-expired` note expired too, it gets the expiry warning.

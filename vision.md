@@ -86,8 +86,10 @@ small, visible steps.
    agent that writes a note decides on its expiry and its "when expired"
    note. A cache is one use: a note holds today's date and expires tomorrow,
    so the agent knows the day without work. An expiry warning can offer an
-   update. The agent saves a change, a new `expires` date included, only
-   when the user asks.
+   update. A "when expired" note saved at the user's request is a standing
+   request: when it says how to update the note, the agent follows it and
+   saves the result, a new `expires` date included, without asking again.
+   Any other change waits until the user asks.
 7. **The repo opens in Obsidian.** A user opens their configuration repo in
    Obsidian and gets its features. They search their notes, see the
    properties, and follow links.
@@ -132,7 +134,9 @@ that tells how to update or verify it. Then the warning links to it.
 **Notes are written on purpose.** Writing a note is never automatic. zambil,
 a hook or a background process never writes a note on its own. This includes
 an update or a new `expires` date, before or after the note expires. The user
-writes the note, or asks the agent to write it.
+writes the note, or asks the agent to write it. A "when expired" note that
+says how to update its note is such a request, made once: the agent follows it
+when the note expires.
 
 **Nothing runs because it matched.** A match adds an offer to the context. It
 never runs a script. Script source is not added to the context.
