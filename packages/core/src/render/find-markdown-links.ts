@@ -6,9 +6,10 @@ import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
 import type { Wikilink } from "./find-wikilinks.ts";
 import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
-/** `[text](target)` links, and `![text](target)` embeds. The target is a destination, with an optional title. */
-const markdownLinkPattern =
-  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|(?:[^\s()<>]|\([^\s()<>]*\))+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
+/** The start of a `[text](` link, or of an `![text](` embed. Its destination is read by `parseDestination`. */
+const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
+/** The optional title and the closing parenthesis that end a link. */
+const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/y;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -78,6 +79,92 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
 }
 
 /**
+ * Lookup tables for one line, built in a single pass so that each link head is read in constant time.
+ * `balance[i]` is the count of `(` minus `)` in `text[0..i)`. `dropBelow[i]` is the first `j > i` where
+ * `balance[j] < balance[i]`, or `n + 1`. `hardStop[i]` is the first index `>= i` of whitespace, `<` or `>`,
+ * or `n`. `angleEnd[i]` is the first index `>= i` of `>` or a newline, or `n`.
+ */
+interface DestinationIndex {
+  balance: Int32Array;
+  dropBelow: Int32Array;
+  hardStop: Int32Array;
+  angleEnd: Int32Array;
+}
+
+function indexDestinations(text: string): DestinationIndex {
+  const length = text.length;
+  const balance = new Int32Array(length + 1);
+  const hardStop = new Int32Array(length + 1);
+  const angleEnd = new Int32Array(length + 1);
+  const dropBelow = new Int32Array(length + 1);
+  const stack = new Int32Array(length + 1);
+  hardStop[length] = length;
+  angleEnd[length] = length;
+  for (let at = 0; at < length; at++) {
+    const char = text.charAt(at);
+    const step = char === "(" ? 1 : char === ")" ? -1 : 0;
+    balance[at + 1] = (balance[at] ?? 0) + step;
+  }
+  for (let at = length - 1; at >= 0; at--) {
+    const char = text.charAt(at);
+    hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
+    angleEnd[at] = char === ">" || char === "\n" ? at : (angleEnd[at + 1] ?? 0);
+  }
+  let depth = 0;
+  for (let at = length; at >= 0; at--) {
+    while (depth > 0 && (balance[stack[depth - 1] ?? 0] ?? 0) >= (balance[at] ?? 0)) depth--;
+    dropBelow[at] = depth === 0 ? length + 1 : (stack[depth - 1] ?? 0);
+    stack[depth] = at;
+    depth++;
+  }
+  return { balance, dropBelow, hardStop, angleEnd };
+}
+
+interface BareDestinationEndOptions {
+  from: number;
+}
+
+/**
+ * The end of a bare destination that starts at `from`, or -1 when there is none. Parentheses must balance, at
+ * any depth, and the destination ends before whitespace, an angle bracket, or the `)` that closes the link.
+ */
+function bareDestinationEnd(index: DestinationIndex, options: BareDestinationEndOptions): number {
+  const { from } = options;
+  const { balance, dropBelow, hardStop } = index;
+  const hard = hardStop[from] ?? 0;
+  const drop = dropBelow[from] ?? 0;
+  // The first unmatched `)` sits just before `drop`, where the balance first falls below its start.
+  if (drop - 1 < hard) return drop - 1 > from ? drop - 1 : -1;
+  if (hard <= from || (balance[hard] ?? 0) !== (balance[from] ?? 0)) return -1;
+  return hard;
+}
+
+interface ParseDestinationOptions {
+  index: DestinationIndex;
+  from: number;
+}
+
+/** The destination that starts at `from`, with the index just past the whole link, or `undefined` if no link. */
+function parseDestination(
+  text: string,
+  options: ParseDestinationOptions,
+): { dest: string; end: number } | undefined {
+  const { index, from } = options;
+  let destEnd: number;
+  const angleStop = text.charAt(from) === "<" ? (index.angleEnd[from + 1] ?? 0) : -1;
+  if (angleStop !== -1 && text.charAt(angleStop) === ">") {
+    destEnd = angleStop + 1;
+  } else {
+    destEnd = bareDestinationEnd(index, { from });
+  }
+  if (destEnd === -1) return undefined;
+  linkTailPattern.lastIndex = destEnd;
+  const tail = linkTailPattern.exec(text);
+  if (tail === null) return undefined;
+  return { dest: text.slice(from, destEnd), end: destEnd + tail[0].length };
+}
+
+/**
  * Finds the Markdown links to notes in one line of text, as links and embeds of the same kind as
  * `[[name]]`. A link in an inline code span is plain text. Links with a scheme, other file types and
  * files that are not notes are left out.
@@ -85,14 +172,22 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
 export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): Wikilink[] {
   if (!text.includes("](")) return [];
   const spans = codeSpans(text);
+  const index = indexDestinations(text);
   const links: Wikilink[] = [];
-  for (const match of text.matchAll(markdownLinkPattern)) {
+  const head = new RegExp(linkHeadPattern.source, "g");
+  for (let match = head.exec(text); match !== null; match = head.exec(text)) {
     const start = match.index;
+    const parsed = parseDestination(text, { index, from: start + match[0].length });
+    if (parsed === undefined) {
+      head.lastIndex = start + 1;
+      continue;
+    }
+    head.lastIndex = parsed.end;
     if (isInSpan(spans, start)) continue;
-    const target = targetOf(match.groups?.dest ?? "", options);
+    const target = targetOf(parsed.dest, options);
     if (target === undefined) continue;
     const kind = match.groups?.bang === "!" ? "embed" : "link";
-    links.push({ kind, raw: match[0], start, end: start + match[0].length, target });
+    links.push({ kind, raw: text.slice(start, parsed.end), start, end: parsed.end, target });
   }
   return links;
 }
