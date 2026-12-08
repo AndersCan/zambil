@@ -8,8 +8,6 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
 /** The start of a `[text](` link, or of an `![text](` embed. Its destination is read by `parseDestination`. */
 const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
-/** A destination in angle brackets, which may hold parentheses. */
-const angleDestinationPattern = /<[^>\n]*>/y;
 /** The optional title and the closing parenthesis that end a link. */
 const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/y;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
@@ -81,36 +79,84 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
 }
 
 /**
- * The end of a bare destination that starts at `from`, or -1 when there is none. Parentheses must balance, at
- * any depth, and the destination ends before whitespace, an angle bracket, or the `)` that closes the link.
+ * Lookup tables for one line, built in a single pass so that each link head is read in constant time.
+ * `balance[i]` is the count of `(` minus `)` in `text[0..i)`. `dropBelow[i]` is the first `j > i` where
+ * `balance[j] < balance[i]`, or `n + 1`. `hardStop[i]` is the first index `>= i` of whitespace, `<` or `>`,
+ * or `n`. `angleEnd[i]` is the first index `>= i` of `>` or a newline, or `n`.
  */
-interface DestinationStart {
+interface DestinationIndex {
+  balance: Int32Array;
+  dropBelow: Int32Array;
+  hardStop: Int32Array;
+  angleEnd: Int32Array;
+}
+
+function indexDestinations(text: string): DestinationIndex {
+  const length = text.length;
+  const balance = new Int32Array(length + 1);
+  const hardStop = new Int32Array(length + 1);
+  const angleEnd = new Int32Array(length + 1);
+  const dropBelow = new Int32Array(length + 1);
+  const stack = new Int32Array(length + 1);
+  hardStop[length] = length;
+  angleEnd[length] = length;
+  for (let at = 0; at < length; at++) {
+    const char = text.charAt(at);
+    const step = char === "(" ? 1 : char === ")" ? -1 : 0;
+    balance[at + 1] = (balance[at] ?? 0) + step;
+  }
+  for (let at = length - 1; at >= 0; at--) {
+    const char = text.charAt(at);
+    hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
+    angleEnd[at] = char === ">" || char === "\n" ? at : (angleEnd[at + 1] ?? 0);
+  }
+  let depth = 0;
+  for (let at = length; at >= 0; at--) {
+    while (depth > 0 && (balance[stack[depth - 1] ?? 0] ?? 0) >= (balance[at] ?? 0)) depth--;
+    dropBelow[at] = depth === 0 ? length + 1 : (stack[depth - 1] ?? 0);
+    stack[depth] = at;
+    depth++;
+  }
+  return { balance, dropBelow, hardStop, angleEnd };
+}
+
+interface BareDestinationEndOptions {
   from: number;
 }
 
-function bareDestinationEnd(text: string, start: DestinationStart): number {
-  let depth = 0;
-  let end = start.from;
-  for (; end < text.length; end++) {
-    const char = text.charAt(end);
-    if (char === "(") depth++;
-    else if (char === ")") {
-      if (depth === 0) break;
-      depth--;
-    } else if (/[\s<>]/.test(char)) break;
-  }
-  return end > start.from && depth === 0 ? end : -1;
+/**
+ * The end of a bare destination that starts at `from`, or -1 when there is none. Parentheses must balance, at
+ * any depth, and the destination ends before whitespace, an angle bracket, or the `)` that closes the link.
+ */
+function bareDestinationEnd(index: DestinationIndex, options: BareDestinationEndOptions): number {
+  const { from } = options;
+  const { balance, dropBelow, hardStop } = index;
+  const hard = hardStop[from] ?? 0;
+  const drop = dropBelow[from] ?? 0;
+  // The first unmatched `)` sits just before `drop`, where the balance first falls below its start.
+  if (drop - 1 < hard) return drop - 1 > from ? drop - 1 : -1;
+  if (hard <= from || (balance[hard] ?? 0) !== (balance[from] ?? 0)) return -1;
+  return hard;
+}
+
+interface ParseDestinationOptions {
+  index: DestinationIndex;
+  from: number;
 }
 
 /** The destination that starts at `from`, with the index just past the whole link, or `undefined` if no link. */
 function parseDestination(
   text: string,
-  start: DestinationStart,
+  options: ParseDestinationOptions,
 ): { dest: string; end: number } | undefined {
-  const { from } = start;
-  angleDestinationPattern.lastIndex = from;
-  const angle = angleDestinationPattern.exec(text);
-  const destEnd = angle === null ? bareDestinationEnd(text, start) : from + angle[0].length;
+  const { index, from } = options;
+  let destEnd: number;
+  const angleStop = text.charAt(from) === "<" ? (index.angleEnd[from + 1] ?? 0) : -1;
+  if (angleStop !== -1 && text.charAt(angleStop) === ">") {
+    destEnd = angleStop + 1;
+  } else {
+    destEnd = bareDestinationEnd(index, { from });
+  }
   if (destEnd === -1) return undefined;
   linkTailPattern.lastIndex = destEnd;
   const tail = linkTailPattern.exec(text);
@@ -126,11 +172,12 @@ function parseDestination(
 export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): Wikilink[] {
   if (!text.includes("](")) return [];
   const spans = codeSpans(text);
+  const index = indexDestinations(text);
   const links: Wikilink[] = [];
   const head = new RegExp(linkHeadPattern.source, "g");
   for (let match = head.exec(text); match !== null; match = head.exec(text)) {
     const start = match.index;
-    const parsed = parseDestination(text, { from: start + match[0].length });
+    const parsed = parseDestination(text, { index, from: start + match[0].length });
     if (parsed === undefined) {
       head.lastIndex = start + 1;
       continue;

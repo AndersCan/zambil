@@ -36,6 +36,16 @@ describe("findMarkdownLinks with parentheses in the destination", () => {
     expect(links).toEqual([]);
   });
 
+  test("scans a line of fifty thousand unclosed link heads in linear time", async () => {
+    const links = await linksIn("[a](".repeat(50000));
+    expect(links).toEqual([]);
+  });
+
+  test("finds fifty thousand links on one line in linear time", async () => {
+    const links = await linksIn("[a](Sub/host.md) ".repeat(50000));
+    expect(links).toHaveLength(50000);
+  });
+
   test("still resolves an angle-bracketed destination", async () => {
     const links = await linksIn("see [p](<Sub/with (paren).md>)");
     expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
