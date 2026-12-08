@@ -173,3 +173,10 @@ describe("compareByName", () => {
     expect(compareByName({ left: second, right: first })).toBe(1);
   });
 });
+
+describe("compareByName on equal entries", () => {
+  test("the same name and path compare as 0", () => {
+    const entry = { name: "a.md", path: "x/a.md" };
+    expect(compareByName({ left: entry, right: { ...entry } })).toBe(0);
+  });
+});

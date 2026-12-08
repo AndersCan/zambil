@@ -41,7 +41,7 @@ button { font: inherit; cursor: pointer; color: #fff; background: var(--accent);
 .card { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); }
 .card:hover { border-color: var(--accent); text-decoration: none; }
 .card-name { font-weight: 600; }
-.card-name::before { content: "📁 "; }
+.card-name::before { content: "📁 " / ""; }
 .card-count { color: var(--muted); font-size: 0.85rem; }
 .notes { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
 .notes > li { padding: 0.75rem 0.25rem; border-bottom: 1px solid var(--line); }

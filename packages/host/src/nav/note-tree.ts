@@ -129,5 +129,8 @@ export function compareByName(options: CompareByNameOptions): number {
   if (left.name > right.name) {
     return 1;
   }
+  if (left.path === right.path) {
+    return 0;
+  }
   return left.path < right.path ? -1 : 1;
 }
