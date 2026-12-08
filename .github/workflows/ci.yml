@@ -86,6 +86,9 @@ jobs:
       - name: Format, lint and typecheck
         run: pnpm run check
 
+      - name: Install OpenCode for the end-to-end proof
+        run: npm install -g opencode-ai@1.19.6
+
       - name: Test
         run: pnpm test
 

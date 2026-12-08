@@ -1,5 +1,6 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { describe, expect, onTestFinished, test } from "vite-plus/test";
+import { config } from "./config.ts";
 import { isRequiredOpenCode } from "./opencode-version.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -22,4 +23,11 @@ describe("isRequiredOpenCode", () => {
   test("accepts the OpenCode version that the tests need", () => {
     expect(isRequiredOpenCode(fakeOpenCode("1.19.6"))).toEqual(true);
   });
+
+  test.runIf(config.inCi)(
+    "CI has the OpenCode version that the proof needs, so the proof cannot skip",
+    () => {
+      expect(isRequiredOpenCode(config.opencodeBin)).toEqual(true);
+    },
+  );
 });
