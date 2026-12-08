@@ -68,6 +68,8 @@ interface PullRequestRepoOptions {
   prDeletesBumpFile: boolean;
   /** Adds a second bump file on the fork that the pull request leaves in place. */
   forkHasOtherBumpFile?: boolean;
+  /** Adds the version's section to the changelog, as `bumpy version` does. */
+  prAddsChangelogSection?: boolean;
 }
 
 interface PullRequestRepo {
@@ -86,6 +88,7 @@ function repoWithPullRequest(options: PullRequestRepoOptions): PullRequestRepo {
   git(dir, "init", "-q", "-b", "main");
   writePackage(dir, { version: options.forkVersion });
   writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 1;\n");
+  writeFileSync(join(dir, "apps/cli/CHANGELOG.md"), "# Changelog\n");
   mkdirSync(join(dir, ".bumpy"), { recursive: true });
   writeFileSync(join(dir, ".bumpy/feature.md"), '---\n"zambil": patch\n---\n\nA change.\n');
   if (options.forkHasOtherBumpFile) {
@@ -97,6 +100,12 @@ function repoWithPullRequest(options: PullRequestRepoOptions): PullRequestRepo {
   git(dir, "checkout", "-q", "-b", "pr");
   writePackage(dir, { version: options.prVersion });
   writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 2;\n");
+  if (options.prAddsChangelogSection) {
+    writeFileSync(
+      join(dir, "apps/cli/CHANGELOG.md"),
+      `# Changelog\n\n## ${options.prVersion}\n\n- _(patch)_ A change.\n`,
+    );
+  }
   if (options.prDeletesBumpFile) git(dir, "rm", "-q", ".bumpy/feature.md");
   git(dir, "add", ".");
   git(dir, "commit", "-q", "-m", "Pull request");
@@ -169,12 +178,24 @@ test("a pull request that changes the version without deleting bump files runs t
   expect(result).toEqual({ status: 1, bumpyRan: true });
 });
 
-test("a release pull request that changes the version and deletes bump files passes without the bump check", () => {
+test("a pull request that changes the version and deletes its bump file but adds no changelog section runs the bump check", () => {
+  const repo = repoWithPullRequest({
+    forkVersion: "0.2.0",
+    mainVersion: "0.2.0",
+    prVersion: "0.2.1",
+    prDeletesBumpFile: true,
+  });
+  const result = runBumpCheck(repo, { bumpyExitCode: 1 });
+  expect(result).toEqual({ status: 1, bumpyRan: true });
+});
+
+test("a release pull request that changes the version, adds the changelog section and deletes bump files passes without the bump check", () => {
   const repo = repoWithPullRequest({
     forkVersion: "0.2.0",
     mainVersion: "0.2.0",
     prVersion: "0.3.0",
     prDeletesBumpFile: true,
+    prAddsChangelogSection: true,
   });
   const result = runBumpCheck(repo, { bumpyExitCode: 1 });
   expect(result).toEqual({ status: 0, bumpyRan: false });
