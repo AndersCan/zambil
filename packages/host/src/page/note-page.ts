@@ -1,14 +1,21 @@
 import { escapeHtml } from "../inline/escape-html.ts";
 import type { NoteView } from "../server/host-types.ts";
 
+/** Where the note's editor is. */
+export interface NotePageOptions {
+  editHref: string;
+}
+
 /**
- * Body HTML of one note: `view.html` in an `<article>`, beside an `<aside>` with the agent status and
- * text (in a `<pre>`), the path, hooks, triggers and expiry, and each problem as `severity: message`.
- * An empty list shows `none`. Every value but `view.html` is escaped.
+ * Body HTML of one note: `<p class="note-actions"><a href="EDITHREF">Edit</a></p>`, then `view.html` in
+ * an `<article>`, beside an `<aside>` with the agent status and text (in a `<pre>`), the path, hooks,
+ * triggers and expiry, and each problem as `severity: message`. An empty list shows `none`. Every value
+ * but `view.html` is escaped.
  */
-export function notePage(view: NoteView): string {
+export function notePage(view: NoteView, options: NotePageOptions): string {
   const problemLines = view.problems.map((problem) => `${problem.severity}: ${problem.message}`);
-  return `<div class="note">
+  return `<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a></p>
+<div class="note">
 <article>${view.html}</article>
 <aside>
 <p>path: ${escapeHtml(view.path)}</p>

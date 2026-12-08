@@ -1,7 +1,15 @@
 import { describe, expect, test } from "vite-plus/test";
-import { routeRequest, type RouteRequestOptions } from "./route-request.ts";
+import { left, right } from "@zambil/core/either";
+import {
+  routeRequest,
+  type RouteRequestOptions,
+  routeSaveRequest,
+  type SaveHostRequest,
+} from "./route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { createHash } from "node:crypto";
 import { loadRepo } from "@zambil/core/load-repo";
+import type { Note } from "@zambil/core/note";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -31,6 +39,8 @@ async function optionsFor(sourceFiles: Record<string, string>): Promise<RouteReq
     now: new Date("2026-01-01T00:00:00Z"),
     wording,
     port,
+    token: "test-token",
+    save: () => Promise.resolve(right(undefined)),
   };
 }
 
@@ -153,5 +163,113 @@ describe("routeRequest", () => {
     for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh.md"]) {
       expect(routeRequest(get(url), options).body).toMatch(/location\.reload\(\)/);
     }
+  });
+});
+
+function hashOf(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+interface PostOfOptions {
+  fields: Record<string, string>;
+  host?: string;
+}
+
+function postOf(url: string, options: PostOfOptions): SaveHostRequest {
+  return {
+    method: "POST",
+    url,
+    host: options.host ?? validHost,
+    body: new URLSearchParams(options.fields).toString(),
+  };
+}
+
+describe("routeSaveRequest", () => {
+  const saveUrl = "/save/cache%2Frefresh.md";
+  const refreshText = files["cache/refresh.md"] ?? "";
+
+  test("a good save gives 303 to the note page and calls save once", async () => {
+    const calls: string[] = [];
+    const base = await optionsFor(files);
+    const options = {
+      ...base,
+      save: (note: Note) => {
+        calls.push(note.path);
+        return Promise.resolve(right(undefined));
+      },
+    };
+    const answer = await routeSaveRequest(
+      postOf(saveUrl, {
+        fields: { text: "New.\n", hash: hashOf(refreshText), token: "test-token" },
+      }),
+      options,
+    );
+    expect({ status: answer.status, location: answer.location, calls }).toStrictEqual({
+      status: 303,
+      location: "/path/cache%2Frefresh.md",
+      calls: ["cache/refresh.md"],
+    });
+  });
+
+  test("a stale save gives 409 with the editor page", async () => {
+    const base = await optionsFor(files);
+    const options = {
+      ...base,
+      save: () => Promise.resolve(left({ kind: "stale" as const })),
+    };
+    const answer = await routeSaveRequest(
+      postOf(saveUrl, {
+        fields: { text: "New.\n", hash: hashOf(refreshText), token: "test-token" },
+      }),
+      options,
+    );
+    expect({ status: answer.status, contentType: answer.contentType }).toStrictEqual({
+      status: 409,
+      contentType: htmlType,
+    });
+    expect(answer.body).toMatch(/<title>Edit refresh<\/title>/);
+  });
+
+  test("a wrong token gets 403 Forbidden", async () => {
+    const options = await optionsFor(files);
+    const answer = await routeSaveRequest(
+      postOf(saveUrl, { fields: { text: "x", hash: hashOf(refreshText), token: "nope" } }),
+      options,
+    );
+    expect(answer).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a foreign Host gets 403 before the method is checked", async () => {
+    const options = await optionsFor(files);
+    const answer = await routeSaveRequest(
+      { method: "GET", url: saveUrl, host: "evil.example", body: "" },
+      options,
+    );
+    expect(answer).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a GET, or a POST outside /save/, gets 405", async () => {
+    const options = await optionsFor(files);
+    const getAnswer = await routeSaveRequest(
+      { method: "GET", url: saveUrl, host: validHost, body: "" },
+      options,
+    );
+    const postAnswer = await routeSaveRequest(
+      postOf("/path/cache%2Frefresh.md", { fields: {} }),
+      options,
+    );
+    expect({ get: getAnswer.status, other: postAnswer.status }).toStrictEqual({
+      get: 405,
+      other: 405,
+    });
+  });
+
+  test("a save path with no note behind it gets 404 Not Found", async () => {
+    const options = await optionsFor(files);
+    const answer = await routeSaveRequest(
+      postOf("/save/nope.md", { fields: { text: "x", hash: "0", token: "test-token" } }),
+      options,
+    );
+    expect(answer).toStrictEqual({ status: 404, contentType: plainType, body: "Not Found" });
   });
 });

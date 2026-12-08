@@ -1,3 +1,5 @@
+import type { Either } from "@zambil/core/either";
+import type { Note } from "@zambil/core/note";
 import type { NoteProblem } from "@zambil/core/note-problem";
 import type { RenderStatus } from "@zambil/core/render-note";
 
@@ -44,3 +46,22 @@ export interface HostResponse {
 
 /** Reads a file by its path relative to the repo root, at request time; `undefined` when it is gone. */
 export type ReadNoteFile = (path: string) => string | undefined;
+
+/** Why a save wrote nothing: the file changed since `expectedHash`, or the text was refused with a message. */
+export type SaveRefused = { kind: "stale" } | { kind: "refused"; message: string };
+
+/** The whole new text of a note, and the `contentHash` of the file it was edited from. */
+export interface SaveNoteOptions {
+  text: string;
+  expectedHash: string;
+}
+
+/**
+ * Saves a note's whole new text on purpose, as `zambil save` would (checked, written, then indexed). It
+ * reads the file first and gives `stale` when its hash is not `expectedHash`. Nothing is written on a
+ * refusal.
+ */
+export type SaveNoteText = (
+  note: Note,
+  options: SaveNoteOptions,
+) => Promise<Either<SaveRefused, void>>;

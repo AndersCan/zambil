@@ -1,8 +1,15 @@
 import { describe, expect, test } from "vite-plus/test";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import type { HostRequest, ReadNoteFile } from "./host-types.ts";
-import { routeRequest, type RouteRequestOptions } from "./route-request.ts";
+import { left, right } from "@zambil/core/either";
+import {
+  routeRequest,
+  type RouteRequestOptions,
+  routeSaveRequest,
+  type SaveHostRequest,
+} from "./route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { RenderWording } from "@zambil/core/render-wording";
@@ -53,6 +60,8 @@ function optionsFor(root: string, repo: ConfigurationRepo): RouteRequestOptions 
     now: new Date("2026-01-01T00:00:00Z"),
     wording: testWording,
     port: testPort,
+    token: "test-token",
+    save: () => Promise.resolve(right(undefined)),
   };
 }
 
@@ -562,5 +571,346 @@ describe("routeRequest contract", () => {
       expect(sidebar).not.toMatch(/<details open>/);
       expect(sidebar).not.toMatch(/aria-current="page"/);
     });
+  });
+});
+
+const editUrl = "/edit/cache%2Frefresh-today.md";
+const noteUrl = "/path/cache%2Frefresh-today.md";
+const saveUrl = "/save/cache%2Frefresh-today.md";
+const refreshFile = sampleFiles["cache/refresh-today.md"] ?? "";
+
+function sha256Hex(text: string): string {
+  return createHash("sha256").update(text, "utf8").digest("hex");
+}
+
+function formBody(fields: Record<string, string>): string {
+  return new URLSearchParams(fields).toString();
+}
+
+interface SaveCall {
+  path: string;
+  text: string;
+  expectedHash: string;
+}
+
+interface SaveRecorderOptions {
+  calls: SaveCall[];
+  answer: "ok" | "stale" | "refused";
+}
+
+function recordingSave(options: SaveRecorderOptions): RouteRequestOptions["save"] {
+  return (...args: Parameters<RouteRequestOptions["save"]>) => {
+    const [note, request] = args;
+    options.calls.push({ path: note.path, text: request.text, expectedHash: request.expectedHash });
+    if (options.answer === "stale") return Promise.resolve(left({ kind: "stale" }));
+    if (options.answer === "refused") {
+      return Promise.resolve(left({ kind: "refused", message: "Refused by test." }));
+    }
+    return Promise.resolve(right(undefined));
+  };
+}
+
+function saveRequestFor(url: string, fields: Record<string, string>): SaveHostRequest {
+  return { method: "POST", url, host: validHost, body: formBody(fields) };
+}
+
+describe("routeRequest for the editor page (contract)", () => {
+  test("GET /edit/ answers 200 html with the title Edit NAME", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: editUrl, host: validHost },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+      status: 200,
+      contentType: htmlType,
+    });
+    expect(response.body).toMatch(/<title>Edit refresh-today<\/title>/);
+  });
+
+  test("the editor page has no reload script, and the note page has one", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const options = optionsFor(root, loadOrFail(root));
+    const editResponse = routeRequest({ method: "GET", url: editUrl, host: validHost }, options);
+    const noteResponse = routeRequest({ method: "GET", url: noteUrl, host: validHost }, options);
+    expect(editResponse.body).not.toMatch(reloadScriptLine);
+    expect(noteResponse.body).toMatch(reloadScriptLine);
+  });
+
+  test("an /edit/ path that does not decode gets 400 Bad Request", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: "/edit/%E0%A4%A", host: validHost },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({
+      status: 400,
+      contentType: plainType,
+      body: "Bad Request",
+    });
+  });
+
+  test("an /edit/ path with no note behind it gets 404 Not Found", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: "/edit/nope.md", host: validHost },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({
+      status: 404,
+      contentType: plainType,
+      body: "Not Found",
+    });
+  });
+
+  test("an /edit/ path whose file cannot be read gets 404 Not Found", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const options = { ...optionsFor(root, loadOrFail(root)), read: () => undefined };
+    const response = routeRequest({ method: "GET", url: editUrl, host: validHost }, options);
+    expect(response).toStrictEqual({
+      status: 404,
+      contentType: plainType,
+      body: "Not Found",
+    });
+  });
+});
+
+describe("routeSaveRequest (contract)", () => {
+  test("a foreign Host gets 403 Forbidden before the method is checked", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      { method: "GET", url: saveUrl, host: "evil.example", body: "" },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a GET of a /save/ path gets 405 Method Not Allowed", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      { method: "GET", url: saveUrl, host: validHost, body: "" },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({
+      status: 405,
+      contentType: plainType,
+      body: "Method Not Allowed",
+    });
+  });
+
+  test("a POST to a path that is not under /save/ gets 405 Method Not Allowed", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      { method: "POST", url: noteUrl, host: validHost, body: "" },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({
+      status: 405,
+      contentType: plainType,
+      body: "Method Not Allowed",
+    });
+  });
+
+  test("the query is cut off the path, and a good save gives 303 to the note's location", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const calls: SaveCall[] = [];
+    const options = {
+      ...optionsFor(root, loadOrFail(root)),
+      save: recordingSave({ calls, answer: "ok" }),
+    };
+    const response = await routeSaveRequest(
+      saveRequestFor(`${saveUrl}?tag=x`, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect({ status: response.status, location: response.location }).toStrictEqual({
+      status: 303,
+      location: noteUrl,
+    });
+  });
+
+  test("a good save passes the posted text and hash to save", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const calls: SaveCall[] = [];
+    const options = {
+      ...optionsFor(root, loadOrFail(root)),
+      save: recordingSave({ calls, answer: "ok" }),
+    };
+    await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect(calls).toStrictEqual([
+      {
+        path: "cache/refresh-today.md",
+        text: "Refreshed.\n",
+        expectedHash: sha256Hex(refreshFile),
+      },
+    ]);
+  });
+
+  test("a posted text whose file now has CRLF is saved with CRLF line ends", async () => {
+    const crlfFile = "---\r\ndescription: Refresh today.\r\n---\r\nBody text.\r\n";
+    const root = await writeTestRepo({ "cache/refresh-today.md": crlfFile });
+    const calls: SaveCall[] = [];
+    const options = {
+      ...optionsFor(root, loadOrFail(root)),
+      save: recordingSave({ calls, answer: "ok" }),
+    };
+    await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Line one\nLine two\n",
+        hash: sha256Hex(crlfFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect(calls).toStrictEqual([
+      {
+        path: "cache/refresh-today.md",
+        text: "Line one\r\nLine two\r\n",
+        expectedHash: sha256Hex(crlfFile),
+      },
+    ]);
+  });
+
+  test("a hash other than the file's current hash gets 409 with the editor page", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: "0".repeat(64),
+        token: "test-token",
+      }),
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+      status: 409,
+      contentType: htmlType,
+    });
+    expect(response.body).toMatch(/<title>Edit refresh-today<\/title>/);
+  });
+
+  test("save reporting stale gives 409 with the editor page and the stale message", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const calls: SaveCall[] = [];
+    const options = {
+      ...optionsFor(root, loadOrFail(root)),
+      save: recordingSave({ calls, answer: "stale" }),
+    };
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+      status: 409,
+      contentType: htmlType,
+    });
+    expect(response.body).toMatch(/This note changed on disk after you opened it/);
+  });
+
+  test("save refusing gives 422 with the editor page showing the message", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const calls: SaveCall[] = [];
+    const options = {
+      ...optionsFor(root, loadOrFail(root)),
+      save: recordingSave({ calls, answer: "refused" }),
+    };
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+      status: 422,
+      contentType: htmlType,
+    });
+    expect(response.body).toMatch(/Refused by test\./);
+  });
+
+  test("a body with no hash gets 400 Bad Request", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, { text: "Refreshed.\n", token: "test-token" }),
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 400, contentType: plainType, body: "Bad Request" });
+  });
+
+  test("a posted token other than the run's token gets 403 Forbidden", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "wrong-token",
+      }),
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("an empty run token gets 403 Forbidden even when the posted token is empty", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const options = { ...optionsFor(root, loadOrFail(root)), token: "" };
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, { text: "Refreshed.\n", hash: sha256Hex(refreshFile), token: "" }),
+      options,
+    );
+    expect(response).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a /save/ path that does not decode gets 400 Bad Request", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor("/save/%E0%A4%A", {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 400, contentType: plainType, body: "Bad Request" });
+  });
+
+  test("a /save/ path with no note behind it gets 404 Not Found", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor("/save/nope.md", {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 404, contentType: plainType, body: "Not Found" });
+  });
+
+  test("a note whose file cannot be read now gets 404 Not Found", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const options = { ...optionsFor(root, loadOrFail(root)), read: () => undefined };
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: sha256Hex(refreshFile),
+        token: "test-token",
+      }),
+      options,
+    );
+    expect(response).toStrictEqual({ status: 404, contentType: plainType, body: "Not Found" });
   });
 });

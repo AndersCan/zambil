@@ -1,7 +1,14 @@
 import { buildNoteTree, type NoteFolder, type PlacedNote } from "../nav/note-tree.ts";
+import { editPath, routeEdit, routeSave } from "./route-edit.ts";
 import { filterForm, noteListPage } from "../page/note-list-page.ts";
 import { folderPath, notePath, routeFolder, routeNote } from "./route-notes.ts";
-import type { HostRequest, HostResponse, NoteSummary, ReadNoteFile } from "./host-types.ts";
+import type {
+  HostRequest,
+  HostResponse,
+  NoteSummary,
+  ReadNoteFile,
+  SaveNoteText,
+} from "./host-types.ts";
 import { renderNoteTree, type RenderNoteTreeOptions } from "../nav/render-note-tree.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { folderPage } from "../nav/folder-page.ts";
@@ -11,18 +18,24 @@ import { noteView } from "./note-view.ts";
 import { pageShell } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 
-/** The loaded repo, how to read a note file now, the clock, the agent tool's words and the bound port. */
+/**
+ * The loaded repo, how to read a note file now, the clock, the agent tool's words, the bound port, this
+ * run's token (the editor's form carries it), and how to save a note's new text.
+ */
 export interface RouteRequestOptions {
   repo: ConfigurationRepo;
   read: ReadNoteFile;
   now: Date;
   wording: RenderWording;
   port: number;
+  token: string;
+  save: SaveNoteText;
 }
 
 /**
- * Answers one request with a page, or a plain-text error. The Host and method checks run before routing,
- * and the sidebar always lists every note of the repo.
+ * Answers a GET with a page, or plain text for errors, after the Host and method checks; the sidebar
+ * lists every note. `/edit/<encoded path>` is the editor (`routeEdit`; 400 or 404 as for a note),
+ * titled `Edit NAME`, without live reload, so a change on disk keeps unsaved text.
  */
 export function routeRequest(request: HostRequest, options: RouteRequestOptions): HostResponse {
   if (!isAllowedHost(request.host, { port: options.port })) {
@@ -39,7 +52,36 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
     if (hasFilter) return noteListResponse({ tag, hook }, { options, tree });
     return folderResponse(path, tree);
   }
+  if (path.startsWith("/edit/")) return editResponse(path, options);
   return noteResponse(path, { options, tree });
+}
+
+function editResponse(path: string, options: RouteRequestOptions): HostResponse {
+  const routed = routeEdit(path, {
+    notes: options.repo.notes,
+    read: options.read,
+    token: options.token,
+  });
+  if (!routed.ok) return plain(400, { text: "Bad Request" });
+  const edited = routed.value;
+  if (edited === undefined) return plain(404, { text: "Not Found" });
+  return editorResponse(edited.note, { body: edited.body, routing: options });
+}
+
+interface EditorResponseOptions {
+  body: string;
+  routing: RouteRequestOptions;
+}
+
+function editorResponse(note: Note, options: EditorResponseOptions): HostResponse {
+  const tree = buildNoteTree(options.routing.repo.notes.map(placedOf));
+  return htmlPage({
+    title: `Edit ${note.name}`,
+    body: options.body,
+    tree,
+    current: { currentHref: notePath(note), currentFolder: undefined },
+    reload: false,
+  });
 }
 
 interface NoteListFilters {
@@ -60,6 +102,7 @@ function noteListResponse(filters: NoteListFilters, context: ResponseContext): H
     body,
     tree,
     current: { currentHref: undefined, currentFolder: undefined },
+    reload: true,
   });
 }
 
@@ -78,6 +121,7 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
     body,
     tree,
     current: { currentHref: undefined, currentFolder: folder.path },
+    reload: true,
   });
 }
 
@@ -97,9 +141,10 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
   });
   return htmlPage({
     title: note.name,
-    body: notePage(view),
+    body: notePage(view, { editHref: editPath(note) }),
     tree,
     current: { currentHref: notePath(note), currentFolder: undefined },
+    reload: true,
   });
 }
 
@@ -142,13 +187,14 @@ interface HtmlPageOptions {
   body: string;
   tree: NoteFolder;
   current: RenderNoteTreeOptions;
+  reload: boolean;
 }
 
 function htmlPage(options: HtmlPageOptions): HostResponse {
   const page = pageShell(options.title, {
     body: options.body,
     sidebar: renderNoteTree(options.tree, options.current),
-    reload: true,
+    reload: options.reload,
   });
   return { status: 200, contentType: "text/html; charset=utf-8", body: page };
 }
@@ -160,3 +206,53 @@ interface PlainOptions {
 function plain(status: number, options: PlainOptions): HostResponse {
   return { status, contentType: "text/plain; charset=utf-8", body: options.text };
 }
+
+/** A POST: the request and its body, read whole. */
+export interface SaveHostRequest extends HostRequest {
+  body: string;
+}
+
+/**
+ * Answers a POST to `/save/<encoded path>`: 303 to the note when saved, the editor again (409 or 422),
+ * or a plain error. Host and method checks come first.
+ */
+export async function routeSaveRequest(
+  request: SaveHostRequest,
+  options: RouteRequestOptions,
+): Promise<HostResponse> {
+  if (!isAllowedHost(request.host, { port: options.port })) {
+    return plain(403, { text: "Forbidden" });
+  }
+  const { path } = splitUrl(request.url);
+  if (request.method !== "POST" || !path.startsWith("/save/")) {
+    return plain(405, { text: "Method Not Allowed" });
+  }
+  const result = await routeSave(
+    { requestPath: path, body: request.body },
+    {
+      notes: options.repo.notes,
+      read: options.read,
+      token: options.token,
+      save: options.save,
+    },
+  );
+  if (result.kind === "saved") {
+    return {
+      status: 303,
+      contentType: "text/plain; charset=utf-8",
+      body: "",
+      location: result.location,
+    };
+  }
+  if (result.kind === "page") {
+    const page = editorResponse(result.note, { body: result.body, routing: options });
+    return { ...page, status: result.status };
+  }
+  return plain(result.status, { text: errorTexts[result.status] });
+}
+
+const errorTexts: Record<400 | 403 | 404, string> = {
+  400: "Bad Request",
+  403: "Forbidden",
+  404: "Not Found",
+};

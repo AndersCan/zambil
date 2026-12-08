@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
 import { type Either, left, right } from "@zambil/core/either";
-import { type RunningHost, startHost } from "./start-host.ts";
+import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { RenderWording } from "@zambil/core/render-wording";
@@ -60,6 +62,8 @@ function reloadFrom(root: string): () => Either<string, ConfigurationRepo> {
 function startWithRoot(root: string, options: StartWithRootOptions = {}): Promise<RunningHost> {
   return startHost(loadOrFail(root), {
     port: 0,
+    token: "test-token",
+    save: () => Promise.resolve(right(undefined)),
     wording: testWording,
     reload: reloadFrom(root),
     now: fixedNow,
@@ -257,6 +261,8 @@ describe("startHost", () => {
     const warnings: string[] = [];
     const host = await startHost(loadOrFail(root), {
       port: 0,
+      token: "test-token",
+      save: () => Promise.resolve(right(undefined)),
       wording: testWording,
       reload: () => left("broken on purpose"),
       now: fixedNow,
@@ -303,6 +309,121 @@ describe("startHost", () => {
     } finally {
       controller.abort();
       await closeOnce();
+    }
+  });
+});
+
+interface PostBytesOptions {
+  baseUrl: string;
+  path: string;
+  body: Buffer;
+}
+
+interface PostAnswer {
+  status: number;
+  location: string | undefined;
+}
+
+function postBytes(options: PostBytesOptions): Promise<PostAnswer> {
+  return new Promise<PostAnswer>((resolve, reject) => {
+    const request = httpRequest(
+      new URL(options.path, options.baseUrl),
+      {
+        method: "POST",
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "content-length": String(options.body.length),
+        },
+      },
+      (response) => {
+        response.resume();
+        resolve({ status: response.statusCode ?? 0, location: response.headers.location });
+      },
+    );
+    request.on("error", reject);
+    request.end(options.body);
+  });
+}
+
+interface PostOptionsFor {
+  root: string;
+  calls: Array<{ path: string; text: string; expectedHash: string }>;
+}
+
+function postOptionsFor(options: PostOptionsFor): StartHostOptions {
+  return {
+    port: 0,
+    token: "test-token",
+    save: (...args) => {
+      const [note, request] = args;
+      options.calls.push({
+        path: note.path,
+        text: request.text,
+        expectedHash: request.expectedHash,
+      });
+      return Promise.resolve(right(undefined));
+    },
+    wording: testWording,
+    reload: reloadFrom(options.root),
+    now: fixedNow,
+    warn: () => {},
+  };
+}
+
+describe("startHost POST bodies (contract)", () => {
+  test("a POST body over 1 MiB gets 413", async () => {
+    const root = await writeTestRepo({ "cache/refresh-today.md": noteText("Refresh today.") });
+    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls: [] }));
+    try {
+      const answer = await postBytes({
+        baseUrl: host.url,
+        path: "/save/cache%2Frefresh-today.md",
+        body: Buffer.alloc(1024 * 1024 + 1, 0x61),
+      });
+      expect(answer.status).toStrictEqual(413);
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("a POST body that is not valid UTF-8 gets 400", async () => {
+    const root = await writeTestRepo({ "cache/refresh-today.md": noteText("Refresh today.") });
+    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls: [] }));
+    try {
+      const answer = await postBytes({
+        baseUrl: host.url,
+        path: "/save/cache%2Frefresh-today.md",
+        body: Buffer.from([0xff, 0xfe, 0xfd]),
+      });
+      expect(answer.status).toStrictEqual(400);
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("a good POST reaches save and gets 303 to the note's location", async () => {
+    const fileText = noteText("Refresh today.");
+    const root = await writeTestRepo({ "cache/refresh-today.md": fileText });
+    const calls: Array<{ path: string; text: string; expectedHash: string }> = [];
+    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls }));
+    try {
+      const form = new URLSearchParams({
+        text: "Refreshed.\n",
+        hash: createHash("sha256").update(fileText, "utf8").digest("hex"),
+        token: "test-token",
+      });
+      const answer = await postBytes({
+        baseUrl: host.url,
+        path: "/save/cache%2Frefresh-today.md",
+        body: Buffer.from(form.toString(), "utf8"),
+      });
+      expect({ status: answer.status, location: answer.location }).toStrictEqual({
+        status: 303,
+        location: "/path/cache%2Frefresh-today.md",
+      });
+      expect(calls).toHaveLength(1);
+    } finally {
+      await host.close();
     }
   });
 });
