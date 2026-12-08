@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join, relative } from "node:path";
-import { left } from "../either.ts";
-import { nodeNoteFilesIo } from "./note-files-io.ts";
 import { parserKey, parserSharedFiles } from "./parser-key.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
+import { left } from "../either.ts";
+import { nodeNoteFilesIo } from "./note-files-io.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
-const importPattern = /\b(?:from|import)\s*\(?\s*"(?<target>\.\.?\/[^"]+)"/g;
+const importPattern =
+  /\b(?:from|import)\s*\(?\s*(?<quote>["'`])(?<target>\.\.?\/[^"'`$]+)\k<quote>/g;
 
 /** The folder listing and file reading the scan uses; tests pass their own. */
 type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
@@ -74,6 +74,28 @@ describe("parserKey", () => {
   test("follows side-effect imports as well as named ones", () => {
     const files: Record<string, string> = {
       "../note/parse-note.ts": 'import "../repo/read-folder.ts";\n',
+    };
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => files[file] ?? "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
+  });
+
+  test("follows single-quoted side-effect imports", () => {
+    const files: Record<string, string> = {
+      "../note/parse-note.ts": "import '../repo/read-folder.ts';\n",
+    };
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => files[file] ?? "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
+  });
+
+  test("follows template-literal dynamic imports without interpolation", () => {
+    const files: Record<string, string> = {
+      "../note/parse-note.ts": "const load = () => import(`../repo/read-folder.ts`);\n",
     };
     const io: ScanIo = {
       list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
