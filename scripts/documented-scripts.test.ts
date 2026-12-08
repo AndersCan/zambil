@@ -30,6 +30,16 @@ test("every pnpm script that AGENTS.md names exists in package.json", () => {
   expect({ documented: documented.length > 0, missing }).toEqual({ documented: true, missing: [] });
 });
 
+test("the README gives the hand edit for a shell pnpm setup cannot infer before the global install", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const handEdit = readme.indexOf("cannot infer your shell");
+  const install = readme.indexOf("`pnpm add -g zambil`");
+  expect({ handEdit: handEdit >= 0, installFirst: install >= 0 && install < handEdit }).toEqual({
+    handEdit: true,
+    installFirst: false,
+  });
+});
+
 test("the README leaves the pnpm PATH lines to pnpm setup", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   expect(readme.split("\n").filter((line) => line.includes("PNPM_HOME"))).toEqual([]);
