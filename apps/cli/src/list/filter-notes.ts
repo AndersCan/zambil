@@ -46,15 +46,21 @@ interface ContainsWordOptions {
   word: string;
 }
 
-const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const unspaced =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+const unspacedClass = "[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]";
+const wordClass = "[\\p{L}\\p{M}\\p{N}]";
 
 /**
  * True when the word occurs in the text with no letter, mark or digit on either side.
- * Japanese and Chinese do not put spaces between words, so a word with those characters matches as a plain substring.
+ * Japanese, Chinese, Thai and similar scripts do not put spaces between words, so a word with those characters matches as a plain substring.
+ * Ideographs and kana next to a word do not count as part of it, so `wifi` is found in `wifi設定`.
  */
 function containsWord(options: ContainsWordOptions): boolean {
   const { text, word } = options;
-  if (cjk.test(word)) return text.includes(word);
+  if (unspaced.test(word)) return text.includes(word);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(text);
+  const before = `(?<!(?!${unspacedClass})${wordClass})`;
+  const after = `(?!(?!${unspacedClass})${wordClass})`;
+  return new RegExp(`${before}${escaped}${after}`, "u").test(text);
 }
