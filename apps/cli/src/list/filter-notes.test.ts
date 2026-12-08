@@ -49,4 +49,19 @@ describe("filterNotes", () => {
     const notes = [note("router", { description: "wifi設定" })];
     expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
   });
+
+  test("finds a Latin word that touches Thai text", () => {
+    const notes = [note("router", { description: "wifiตั้งค่า" })];
+    expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
+  });
+
+  test("finds a Thai word that touches Latin text", () => {
+    const notes = [note("router", { description: "ตั้งค่าwifi" })];
+    expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
+  });
+
+  test("finds a Latin word that touches Japanese text through a prolonged sound mark", () => {
+    const notes = [note("router", { description: "ルーターwifi" })];
+    expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
+  });
 });

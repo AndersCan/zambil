@@ -46,10 +46,15 @@ interface ContainsWordOptions {
   word: string;
 }
 
-const unspaced =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
-const unspacedClass = "[\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]";
+const unspacedScripts = ["Han", "Hiragana", "Katakana", "Thai", "Lao", "Khmer", "Myanmar"];
 const wordClass = "[\\p{L}\\p{M}\\p{N}]";
+
+/** A character class of the scripts that do not put spaces between words. `scx` (script extensions) also takes in shared marks such as the prolonged sound mark `ー`. */
+function unspacedClass(): string {
+  let properties = "";
+  for (const script of unspacedScripts) properties += `\\p{scx=${script}}`;
+  return `[${properties}]`;
+}
 
 /**
  * True when the word occurs in the text with no letter, mark or digit on either side.
@@ -58,9 +63,10 @@ const wordClass = "[\\p{L}\\p{M}\\p{N}]";
  */
 function containsWord(options: ContainsWordOptions): boolean {
   const { text, word } = options;
-  if (unspaced.test(word)) return text.includes(word);
+  const unspaced = unspacedClass();
+  if (new RegExp(unspaced, "u").test(word)) return text.includes(word);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const before = `(?<!(?!${unspacedClass})${wordClass})`;
-  const after = `(?!(?!${unspacedClass})${wordClass})`;
+  const before = `(?<!(?!${unspaced})${wordClass})`;
+  const after = `(?!(?!${unspaced})${wordClass})`;
   return new RegExp(`${before}${escaped}${after}`, "u").test(text);
 }
