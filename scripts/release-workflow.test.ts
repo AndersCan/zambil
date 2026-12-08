@@ -96,6 +96,10 @@ function runReleaseStep(
     ].join("\n"),
   );
   chmodSync(stub, 0o755);
+  // The release step asks npm for the version's gitHead. The stub prints the packument from STUB_PACKUMENT.
+  const curl = join(bin, "curl");
+  writeFileSync(curl, ["#!/bin/sh", 'printf "%s" "$STUB_PACKUMENT"', ""].join("\n"));
+  chmodSync(curl, 0o755);
   const log = join(bin, "gh.log");
   const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
     cwd: repo,
@@ -129,6 +133,39 @@ test("the release step tags the commit that the push ran on when publish succeed
 test("the release step tags the oldest commit that set the version when npm already had it", () => {
   const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "false" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step tags the commit npm got as gitHead when npm already had the version", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0", gitHead: commits[2] });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[2] });
+});
+
+test("the release step tags the oldest commit that set the version when npm has no gitHead", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0" });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step tags the oldest commit that set the version when npm's gitHead is not in the repo", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0", gitHead: "0".repeat(40) });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
   const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
   expect({
     status: result.status,
