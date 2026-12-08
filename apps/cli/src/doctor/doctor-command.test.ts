@@ -504,6 +504,27 @@ describe("zambil doctor", () => {
     });
   });
 
+  test("keeps an earlier plugin backup when the fix moves a foreign plugin aside", async () => {
+    const setup = await openCodeSetup();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    const backup = `${plugin}.mine`;
+    await writeFile(setup.settings, "{}");
+    await writeFile(plugin, "user plugin v2\n");
+    await writeFile(backup, "older user backup\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const hooks = results.find((result) => result.text.includes(setup.settings));
+    expect(hooks).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches OpenCode.`,
+      details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
+      fixes: [
+        `mv ${backup} ${backup}.old   # keep the older backup under another name first`,
+        `mv ${plugin} ${backup}   # keep your plugin under another name`,
+        "zambil install --harness opencode",
+      ],
+    });
+  });
+
   test("checks OpenCode when only its plugin is left", async () => {
     const setup = await openCodeSetup();
     await rm(setup.settings);
