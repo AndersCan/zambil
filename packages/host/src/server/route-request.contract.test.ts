@@ -414,6 +414,20 @@ describe("routeRequest contract", () => {
       expect(mainOf(response.body)).toMatch(/Body text/);
     });
 
+    test("a query string on a note path does not change which note is shown", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(
+        getRequest(`${escapedPath("cache/refresh-today.md")}?tag=other`, { host: validHost }),
+        options,
+      );
+      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+        status: 200,
+        contentType: htmlType,
+      });
+      expect(response.body).toMatch(/<title>refresh-today<\/title>/);
+      expect(mainOf(response.body)).toMatch(/Body text/);
+    });
+
     test("a note path with characters that must be escaped answers 200 for that note", async () => {
       const notePath = 'notes/q"<&.md';
       const root = await writeTestRepo({

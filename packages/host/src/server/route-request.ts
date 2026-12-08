@@ -36,10 +36,10 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
   const tree = buildNoteTree(options.repo.notes.map(placedOf));
   if (isFolderPath(path)) {
     const hasFilter = tag !== "" || hook !== "";
-    if (hasFilter) return noteListResponse({ tag, hook }, options);
+    if (hasFilter) return noteListResponse({ tag, hook }, { options, tree });
     return folderResponse(path, tree);
   }
-  return noteResponse(path, options);
+  return noteResponse(path, { options, tree });
 }
 
 interface NoteListFilters {
@@ -47,9 +47,14 @@ interface NoteListFilters {
   hook: string;
 }
 
-function noteListResponse(filters: NoteListFilters, options: RouteRequestOptions): HostResponse {
+interface ResponseContext {
+  options: RouteRequestOptions;
+  tree: NoteFolder;
+}
+
+function noteListResponse(filters: NoteListFilters, context: ResponseContext): HostResponse {
+  const { options, tree } = context;
   const body = noteListPage(options.repo.notes.map(summaryOf), filters);
-  const tree = buildNoteTree(options.repo.notes.map(placedOf));
   return htmlPage({
     title: "Notes",
     body,
@@ -76,7 +81,8 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
   });
 }
 
-function noteResponse(path: string, options: RouteRequestOptions): HostResponse {
+function noteResponse(path: string, context: ResponseContext): HostResponse {
+  const { options, tree } = context;
   const routed = routeNote(path, { notes: options.repo.notes });
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const note = routed.value;
@@ -89,7 +95,6 @@ function noteResponse(path: string, options: RouteRequestOptions): HostResponse 
     now: options.now,
     wording: options.wording,
   });
-  const tree = buildNoteTree(options.repo.notes.map(placedOf));
   return htmlPage({
     title: note.name,
     body: notePage(view),

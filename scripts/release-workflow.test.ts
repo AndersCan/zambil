@@ -244,12 +244,6 @@ test("the release step fails without creating anything when the npm registry ans
   }).toEqual({ failed: true, created: false });
 });
 
-test("the release step retries the npm lookup", () => {
-  const { dir } = repoWithVersionCommits(["0.2.0"]);
-  const result = runReleaseStep(dir, { PUBLISHED: "false" });
-  expect(result.curlCalls.some((call) => call.includes("--retry 3"))).toBe(true);
-});
-
 test("the release step still creates the release when gh fails to view it", () => {
   const { dir, commits } = repoWithVersionCommits(["0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "true", STUB_VIEW_FAIL: "1" });

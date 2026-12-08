@@ -33,7 +33,7 @@ jobs:
         id: plan
         run: |
           version=$(jq -r .version apps/cli/package.json)
-          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/zambil/$version")
+          status=$(curl -sS -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/zambil/$version")
           case "$status" in
             200) publish=false ;;
             404) publish=true ;;
@@ -135,7 +135,7 @@ jobs:
           else
             # A 404 means npm has no such version, so there is no gitHead to read. Any other failure stops the step.
             packument=$(mktemp)
-            status=$(curl -sS --retry 3 -o "$packument" -w '%{http_code}' "https://registry.npmjs.org/zambil/$VERSION")
+            status=$(curl -sS -o "$packument" -w '%{http_code}' "https://registry.npmjs.org/zambil/$VERSION")
             case "$status" in
               200) commit=$(jq -r '.gitHead // empty' "$packument") ;;
               404) commit= ;;
