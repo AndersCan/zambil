@@ -8,7 +8,7 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
 /** `[text](target)` links, and `![text](target)` embeds. The target is a destination, with an optional title. */
 const markdownLinkPattern =
-  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|(?:[^\s()<>]|\([^\s()<>]*\))+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
+  /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\((?<dest><[^>\n]*>|(?:[^\s()<>]|\((?:[^\s()<>]|\((?:[^\s()<>]|\([^\s()<>]*\))*\))*\))+)(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/g;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
