@@ -58,7 +58,7 @@ interface BlockOptions {
 }
 
 const updateSentence =
-  "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.";
+  "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.";
 
 interface CannotShowOptions {
   reason: string;

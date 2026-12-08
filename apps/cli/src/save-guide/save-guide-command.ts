@@ -4,7 +4,7 @@ import { sharedOptions } from "../parse-command-args.ts";
 
 const guide = `Before you write a zambil note
 
-Write a note only when the user asks for it. zambil never writes a note on its own, and a hook or a background job never writes one. This is also true for an update or a new expires date of an expired note: ask the user first.
+Write a note only when the user asks for it. zambil never writes a note on its own, and a hook or a background job never writes one. This is also true for an update or a new expires date of an expired note: ask the user first, unless its when-expired note says how to update it. That note is the user's standing request, so follow it and save the result.
 
 You write the first version of a note. When the user asks for changes, rewrite it. The user fine-tunes the text by hand in Obsidian, so change only what the user asked you to change.
 

@@ -197,7 +197,7 @@ A note that makes claims goes out of date. For example, a note says how a module
 
 A cache is one use of `expires`. For example, a note holds the date of today and expires tomorrow, so the agent knows the day without work.
 
-zambil never gives a note a new `expires` date on its own, before or after the date. An expiry warning can offer an update. The agent saves it only when the user asks.
+zambil never gives a note a new `expires` date on its own, before or after the date. An expiry warning can offer an update. When the note's `when-expired` note says how to update it, the agent follows it and saves the result, a new `expires` date included, without asking again: the user wrote that note as a standing request. Any other update waits until the user asks.
 
 zambil reads these forms:
 

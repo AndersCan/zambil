@@ -105,7 +105,7 @@ describe("renderNote with Markdown links to notes", () => {
         "Description: The date.",
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
         "You can skip this note. Open today anyway.",
-        "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
+        "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.",
         "</zambil-note>",
         "See [today](today.md).",
         "",

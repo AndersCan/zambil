@@ -138,7 +138,7 @@ describe("renderNote", () => {
       "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
       "To update or verify it, read [[refresh]]: How to refresh the date. Warning: it expired on 2026-11-27 12:00, so it can be out of date. Open refresh anyway.",
       "You can skip this note. Open today anyway.",
-      "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
+      "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.",
       "</zambil-note>",
     ];
     expect([embedded.text, shown.status, shown.text]).toEqual([
@@ -170,7 +170,7 @@ describe("renderNote", () => {
       head: [
         '<zambil-note name="week" kind="note" path="week.md">',
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is shown because you chose to read it anyway.",
-        "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
+        "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.",
         "",
       ],
       embed: '<zambil-note name="today" kind="note" path="today.md">',

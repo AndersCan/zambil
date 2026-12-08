@@ -176,7 +176,7 @@ describe("answerHook", () => {
           "Warning: this note expired on 2026-11-20, so its content can be out of date. It is not shown here.",
           `To update or verify it, read ${checkLink}`,
           `You can skip this note. To read [[today]] anyway, run \`${showToday}\`.`,
-          "You can offer the user an update. Save a change, or a new `expires` date, only when the user asks for it.",
+          "If its when-expired note says how to update it, follow it and save the result. Save any other change, or a new `expires` date, only when the user asks for it.",
           "</zambil-note>",
           "",
           '<zambil-note name="release" kind="skill" reason="z" path="skills/release/SKILL.md">',
