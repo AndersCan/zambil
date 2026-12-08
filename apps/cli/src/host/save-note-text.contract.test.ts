@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
 import { left, right } from "@zambil/core/either";
-import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -12,7 +11,9 @@ import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const notePathText = "cache/refresh-today.md";
 const originalText = "---\ndescription: Refresh today.\n---\nBody text.\n";
-const config: CliConfig = { environment: { home: "/home/ada", workingFolder: "/" } };
+function index() {
+  return Promise.resolve(right("skipped" as const));
+}
 
 function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -48,7 +49,7 @@ describe("saveNoteText (contract)", () => {
     const note = noteAt(loadOrFail(root), { path: notePathText });
     const save = saveNoteText({
       reload: () => left("the repo is broken"),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });
@@ -65,7 +66,7 @@ describe("saveNoteText (contract)", () => {
     const note = noteAt(repo, { path: notePathText });
     const save = saveNoteText({
       reload: () => right(repo),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });
@@ -80,7 +81,7 @@ describe("saveNoteText (contract)", () => {
     const note = noteAt(repo, { path: notePathText });
     const save = saveNoteText({
       reload: () => right(repo),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });
@@ -99,7 +100,7 @@ describe("saveNoteText (contract)", () => {
     const newText = "---\ndescription: Changed.\n---\nChanged body.\n";
     const save = saveNoteText({
       reload: () => right(repo),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });

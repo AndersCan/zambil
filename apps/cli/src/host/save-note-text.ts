@@ -1,6 +1,5 @@
-import { left, right } from "@zambil/core/either";
+import { left, right, wrap } from "@zambil/core/either";
 import type { SaveNoteText, SaveRefused } from "@zambil/host/host-types";
-import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { contentHash } from "@zambil/host/content-hash";
 import type { Either } from "@zambil/core/either";
@@ -8,7 +7,6 @@ import { join } from "node:path";
 import type { Note } from "@zambil/core/note";
 import { readFileSync } from "node:fs";
 import { saveNote } from "@zambil/core/save-note";
-import { updateIndex } from "../save/update-index.ts";
 
 /** The new text of a note, and the `contentHash` of the file it was edited from. */
 interface SaveNoteTextRequest {
@@ -16,10 +14,10 @@ interface SaveNoteTextRequest {
   expectedHash: string;
 }
 
-/** How to load the repo as it is now, the CLI's settings (for the index), the clock, and where to report. */
+/** How to load the repo, index it after a save, read the clock, and where to report. */
 export interface SaveNoteTextOptions {
   reload: () => Either<string, ConfigurationRepo>;
-  config: CliConfig;
+  index: (repo: ConfigurationRepo) => Promise<Either<string, unknown>>;
   now: () => Date;
   warn: (message: string) => void;
 }
@@ -63,10 +61,23 @@ function replaceIfCurrent(options: ReplaceOptions): Either<SaveRefused, void> {
   return right(undefined);
 }
 
+/** Where an index or reload failure is reported: the note whose file was written, and why it failed. */
+interface WarnIndexFailureOptions {
+  note: Note;
+  reason: string;
+}
+
+/** Reports an index or reload failure after the file was written. */
+function warnIndexFailure(setup: SaveNoteTextOptions, options: WarnIndexFailureOptions): void {
+  setup.warn(
+    `${options.note.path}: warning: zambil cannot add the note to the index for similar notes: ${options.reason}`,
+  );
+}
+
 /**
- * The host's save for the browser editor: loads the repo again, then replaces the note only when its file
- * still has the expected hash. A refusal writes nothing. An index failure is reported with `warn` and does
- * not fail the save.
+ * The host's save for the browser editor. Replaces the note when its file still has the expected hash, then
+ * indexes the repo as saved. A refusal writes nothing. A reload or index failure after the write is
+ * reported with `warn` and does not fail the save.
  */
 export function saveNoteText(setup: SaveNoteTextOptions): SaveNoteText {
   return async (note: Note, options: SaveNoteTextRequest) => {
@@ -82,11 +93,17 @@ export function saveNoteText(setup: SaveNoteTextOptions): SaveNoteText {
       readFile: readNoteFile,
     });
     if (!replaced.ok) return replaced;
-    const indexed = await updateIndex(repo, { config: setup.config });
+    const reloaded = setup.reload();
+    if (!reloaded.ok) {
+      warnIndexFailure(setup, { note, reason: reloaded.error });
+      return right(undefined);
+    }
+    const indexed = await wrap(setup.index(reloaded.value));
     if (!indexed.ok) {
-      setup.warn(
-        `${note.path}: warning: zambil cannot add the note to the index for similar notes: ${indexed.error}`,
-      );
+      const reason = indexed.error instanceof Error ? indexed.error.message : String(indexed.error);
+      warnIndexFailure(setup, { note, reason });
+    } else if (!indexed.value.ok) {
+      warnIndexFailure(setup, { note, reason: indexed.value.error });
     }
     return right(undefined);
   };

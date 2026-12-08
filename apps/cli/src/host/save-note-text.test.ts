@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { left, right } from "@zambil/core/either";
 import { readFileSync, rmSync } from "node:fs";
-import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
@@ -12,7 +11,9 @@ import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const notePath = "cache/refresh-today.md";
 const originalText = "---\ndescription: Refresh today.\n---\nBody text.\n";
-const config: CliConfig = { environment: { home: "/home/ada", workingFolder: "/" } };
+function index() {
+  return Promise.resolve(right("skipped" as const));
+}
 
 function sha256Hex(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
@@ -45,7 +46,7 @@ describe("saveNoteText", () => {
     const warnings: string[] = [];
     const save = saveNoteText({
       reload: () => right(repo),
-      config,
+      index,
       now: fixedNow,
       warn: (m) => warnings.push(m),
     });
@@ -64,7 +65,7 @@ describe("saveNoteText", () => {
     const otherText = "---\ndescription: Other.\n---\nOther body.\n";
     const root = await writeTestRepo({ [notePath]: originalText, [other]: otherText });
     const repo = loadOrFail(root);
-    const save = saveNoteText({ reload: () => right(repo), config, now: fixedNow, warn: () => {} });
+    const save = saveNoteText({ reload: () => right(repo), index, now: fixedNow, warn: () => {} });
     await save(noteAt(repo, { path: notePath }), {
       text: "---\ndescription: Changed.\n---\nNew.\n",
       expectedHash: sha256Hex(originalText),
@@ -77,7 +78,7 @@ describe("saveNoteText", () => {
     const repo = loadOrFail(root);
     const note = noteAt(repo, { path: notePath });
     rmSync(join(root, notePath));
-    const save = saveNoteText({ reload: () => right(repo), config, now: fixedNow, warn: () => {} });
+    const save = saveNoteText({ reload: () => right(repo), index, now: fixedNow, warn: () => {} });
     const result = await save(note, { text: "Changed.\n", expectedHash: sha256Hex(originalText) });
     expect(result).toStrictEqual(left({ kind: "stale" }));
   });
@@ -92,7 +93,7 @@ describe("saveNoteText", () => {
     };
     const save = saveNoteText({
       reload: () => right(reloaded),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });
@@ -110,7 +111,7 @@ describe("saveNoteText", () => {
     const warnings: string[] = [];
     const save = saveNoteText({
       reload: () => right(repo),
-      config,
+      index,
       now: fixedNow,
       warn: (m) => warnings.push(m),
     });
@@ -125,7 +126,7 @@ describe("saveNoteText", () => {
   test("an empty text is refused with a message and writes nothing", async () => {
     const root = await writeTestRepo({ [notePath]: originalText });
     const repo = loadOrFail(root);
-    const save = saveNoteText({ reload: () => right(repo), config, now: fixedNow, warn: () => {} });
+    const save = saveNoteText({ reload: () => right(repo), index, now: fixedNow, warn: () => {} });
     const result = await save(noteAt(repo, { path: notePath }), {
       text: "",
       expectedHash: sha256Hex(originalText),
@@ -139,7 +140,7 @@ describe("saveNoteText", () => {
     const note = noteAt(loadOrFail(root), { path: notePath });
     const save = saveNoteText({
       reload: () => left("the repo is broken"),
-      config,
+      index,
       now: fixedNow,
       warn: () => {},
     });
@@ -150,7 +151,7 @@ describe("saveNoteText", () => {
   test("an expired date is refused and writes nothing", async () => {
     const root = await writeTestRepo({ [notePath]: originalText });
     const repo = loadOrFail(root);
-    const save = saveNoteText({ reload: () => right(repo), config, now: fixedNow, warn: () => {} });
+    const save = saveNoteText({ reload: () => right(repo), index, now: fixedNow, warn: () => {} });
     const bad = "---\nexpires: 2020-01-01\n---\nBody.\n";
     const result = await save(noteAt(repo, { path: notePath }), {
       text: bad,
@@ -158,5 +159,98 @@ describe("saveNoteText", () => {
     });
     expect(result.ok).toBe(false);
     expect(readFileSync(join(root, notePath), "utf8")).toStrictEqual(originalText);
+  });
+
+  test("the index gets the repo from the second reload, which holds the new text", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const before = loadOrFail(root);
+    const after = loadOrFail(root);
+    const seen: ConfigurationRepo[] = [];
+    let reloads = 0;
+    const save = saveNoteText({
+      reload: () => {
+        reloads += 1;
+        return right(reloads === 1 ? before : after);
+      },
+      index: (repo) => {
+        seen.push(repo);
+        return Promise.resolve(right("updated" as const));
+      },
+      now: fixedNow,
+      warn: () => {},
+    });
+    await save(noteAt(before, { path: notePath }), {
+      text: "---\ndescription: Changed.\n---\nChanged body.\n",
+      expectedHash: sha256Hex(originalText),
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toBe(after);
+  });
+
+  test("an index that throws still gives right, keeps the written file and records one warning", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const repo = loadOrFail(root);
+    const newText = "---\ndescription: Changed.\n---\nChanged body.\n";
+    const warnings: string[] = [];
+    const save = saveNoteText({
+      reload: () => right(repo),
+      index: () => Promise.reject(new Error("model crashed")),
+      now: fixedNow,
+      warn: (m) => warnings.push(m),
+    });
+    const result = await save(noteAt(repo, { path: notePath }), {
+      text: newText,
+      expectedHash: sha256Hex(originalText),
+    });
+    expect(result).toStrictEqual(right(undefined));
+    expect(readFileSync(join(root, notePath), "utf8")).toStrictEqual(newText);
+    expect(warnings).toStrictEqual([
+      `${notePath}: warning: zambil cannot add the note to the index for similar notes: model crashed`,
+    ]);
+  });
+
+  test("a second reload that fails warns with its message and still gives right", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const repo = loadOrFail(root);
+    const warnings: string[] = [];
+    let reloads = 0;
+    const save = saveNoteText({
+      reload: () => {
+        reloads += 1;
+        return reloads === 1 ? right(repo) : left("the repo broke after the save");
+      },
+      index: () => Promise.resolve(right("updated" as const)),
+      now: fixedNow,
+      warn: (m) => warnings.push(m),
+    });
+    const result = await save(noteAt(repo, { path: notePath }), {
+      text: "---\ndescription: Changed.\n---\nChanged body.\n",
+      expectedHash: sha256Hex(originalText),
+    });
+    expect(result).toStrictEqual(right(undefined));
+    expect(warnings).toStrictEqual([
+      `${notePath}: warning: zambil cannot add the note to the index for similar notes: the repo broke after the save`,
+    ]);
+  });
+
+  test("a stale save does not call index", async () => {
+    const root = await writeTestRepo({ [notePath]: originalText });
+    const repo = loadOrFail(root);
+    let indexCalls = 0;
+    const save = saveNoteText({
+      reload: () => right(repo),
+      index: () => {
+        indexCalls += 1;
+        return Promise.resolve(right("updated" as const));
+      },
+      now: fixedNow,
+      warn: () => {},
+    });
+    const result = await save(noteAt(repo, { path: notePath }), {
+      text: "---\ndescription: Changed.\n---\nChanged body.\n",
+      expectedHash: "0".repeat(64),
+    });
+    expect(result).toStrictEqual(left({ kind: "stale" }));
+    expect(indexCalls).toBe(0);
   });
 });
