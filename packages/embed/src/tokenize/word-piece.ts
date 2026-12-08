@@ -143,13 +143,8 @@ interface FillOptions {
 /** The first tokens of the text, reading only its first characters. */
 function startTokens(text: string, options: FillOptions): number[] {
   const { vocabulary, maxTokens, budget } = options;
-  const ids: number[] = [];
   const readable = text.slice(0, maxTokens * charactersPerToken);
-  for (const word of splitWords(normalize(readable))) {
-    ids.push(...splitWord(word, vocabulary));
-    if (ids.length >= budget) break;
-  }
-  return ids.slice(0, budget);
+  return wordIds(readable, vocabulary).slice(0, budget);
 }
 
 /** The last tokens of the text, reading only its last characters. */
