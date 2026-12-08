@@ -10,26 +10,34 @@ const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
 const importPattern = /from "(?<target>\.\.?\/[^"]+)"/g;
 
+/** The folder listing and file reading the scan uses; tests pass their own. */
+type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
+
+const fsScanIo: ScanIo = {
+  list: (folder) => readdirSync(join(here, folder)),
+  read: (file) => readFileSync(join(here, file), "utf8"),
+};
+
 /** The relative imports of a source file, as paths relative to this folder. */
-function importsOf(file: string): string[] {
-  const source = readFileSync(join(here, file), "utf8");
+function importsOf(file: string, read: ScanIo["read"]): string[] {
+  const source = read(file);
   return [...source.matchAll(importPattern)].map((match) =>
     relative(here, join(here, dirname(file), match.groups?.target ?? "")),
   );
 }
 
 /** Every file outside the parser folders that the parser reaches through its imports. */
-function outsideImports(): string[] {
+function outsideImports(io: ScanIo = fsScanIo): string[] {
   const queue: string[] = [];
   for (const folder of folders) {
-    for (const name of readdirSync(join(here, folder))) {
+    for (const name of io.list(folder)) {
       if (name.endsWith(".ts") && !name.endsWith(".test.ts")) queue.push(`${folder}${name}`);
     }
   }
   const seen = new Set<string>(queue);
   const found = new Set<string>();
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    for (const target of importsOf(file)) {
+    for (const target of importsOf(file, io.read)) {
       if (seen.has(target)) continue;
       seen.add(target);
       queue.push(target);
@@ -61,6 +69,17 @@ describe("parserKey", () => {
       key: { ok: false, error: "no listing" },
       listed: ["../note"],
     });
+  });
+
+  test("follows side-effect imports as well as named ones", () => {
+    const files: Record<string, string> = {
+      "../note/parse-note.ts": 'import "../repo/read-folder.ts";\n',
+    };
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => files[file] ?? "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
   });
 
   test("covers every file outside the parser folders that the parser reaches", () => {
