@@ -44,3 +44,8 @@ test("the README leaves the pnpm PATH lines to pnpm setup", () => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   expect(readme.split("\n").filter((line) => line.includes("PNPM_HOME"))).toEqual([]);
 });
+
+test("the README does not say a pnpm setup that cannot infer the shell changes no file", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  expect(readme.includes("it changes no file")).toBe(false);
+});
