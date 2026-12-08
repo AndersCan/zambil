@@ -193,6 +193,20 @@ describe("zambil install --harness opencode", () => {
     }).toEqual({ code: 0, kept: true, pluginText: "export default {};\n", folderLeft: true });
   });
 
+  test("uninstall with no zambil.json reports no hooks removed and creates no file", async () => {
+    const { config, hooks } = await testMachine();
+    const removed = await run(uninstallCommand, { config, args: ["--harness", "opencode"] });
+    expect({
+      code: removed.code,
+      stdout: removed.stdout,
+      hooksWritten: existsSync(hooks),
+    }).toEqual({
+      code: 0,
+      stdout: `${hooks} has no zambil hooks.\nzambil changed no note.\n`,
+      hooksWritten: false,
+    });
+  });
+
   test("leaves a plugin that zambil did not write, and writes nothing", async () => {
     const { config, repo, plugin, hooks, opencode } = await testMachine();
     await mkdir(join(opencode, "plugins"));
