@@ -24,7 +24,8 @@ interface OptionOfOptions {
 /**
  * Reads the YAML body of a `zambil-questions` block into its questions, or every problem found, each
  * prefixed with its question number. Problems come per question in rule order. A `recommend` or
- * `answer` that is null, omitted or `""` is left out of the question; a caller gets only set values.
+ * `answer` that is null or omitted is left out of the question; an `answer` of `""` is left out too,
+ * since it means the question is open. A `recommend` of `""` is not an option, so it is a problem.
  */
 export function parseQuestions(body: string): Either<string[], Question[]> {
   const loaded = loadBody(body);
