@@ -7,8 +7,9 @@ import { left } from "../either.ts";
 import { nodeNoteFilesIo } from "./note-files-io.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
+// Quoted import targets; a template literal with `${` is left out, since its target is not known.
 const importPattern =
-  /\b(?:from|import)\s*\(?\s*(?<quote>["'`])(?<target>\.\.?\/[^"'`$]+)\k<quote>/g;
+  /\b(?:from|import)\s*\(?\s*(?:"(?<double>\.\.?\/[^"]+)"|'(?<single>\.\.?\/[^']+)'|`(?<template>\.\.?\/(?:[^`$]|\$(?!\{))+)`)/g;
 
 /** The folder listing and file reading the scan uses; tests pass their own. */
 type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
@@ -22,7 +23,14 @@ const fsScanIo: ScanIo = {
 function importsOf(file: string, io: ScanIo): string[] {
   const source = io.read(file);
   return [...source.matchAll(importPattern)].map((match) =>
-    relative(here, join(here, dirname(file), match.groups?.target ?? "")),
+    relative(
+      here,
+      join(
+        here,
+        dirname(file),
+        match.groups?.double ?? match.groups?.single ?? match.groups?.template ?? "",
+      ),
+    ),
   );
 }
 
@@ -91,6 +99,27 @@ describe("parserKey", () => {
       read: (file) => files[file] ?? "",
     };
     expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
+  });
+
+  test.each([
+    ['import "../repo/$cache.ts";\n'],
+    ["import '../repo/$cache.ts';\n"],
+    ["const load = () => import(`../repo/$cache.ts`);\n"],
+  ])("follows an import whose path has a $ (%s)", (source) => {
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => (file === "../note/parse-note.ts" ? source : ""),
+    };
+    expect(outsideImports(io)).toEqual(["../repo/$cache.ts"]);
+  });
+
+  test("leaves out a template-literal import with an interpolation", () => {
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) =>
+        file === "../note/parse-note.ts" ? "const load = (n) => import(`../repo/${n}.ts`);\n" : "",
+    };
+    expect(outsideImports(io)).toEqual([]);
   });
 
   test("follows template-literal dynamic imports without interpolation", () => {
