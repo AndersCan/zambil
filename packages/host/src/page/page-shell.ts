@@ -9,9 +9,11 @@ export interface PageShellOptions {
   reload: boolean;
 }
 
-const reloadScript = 'new EventSource("/events").onmessage = () => location.reload();';
+/** Reloads on a note change. Past the first 5 s (the save's own change) it drops the `saved` notice. */
+const reloadScript =
+  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (performance.now() > 5000) url.searchParams.delete("saved"); location.replace(url); };';
 
-/** A complete HTML page with the escaped title, the stylesheet, the sidebar and body inserted as given, and the reload script when `reload` is true. */
+/** A complete HTML page with the escaped title, the stylesheet, the sidebar and body inserted as given, and the reload script when `reload` is true. The reload drops a `saved` query. */
 export function pageShell(title: string, options: PageShellOptions): string {
   const escapedTitle = escapeHtml(title);
   const layout = `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a>${options.sidebar}</aside><div class="content"><header><h1>${escapedTitle}</h1></header><main>${options.body}</main></div></div>`;

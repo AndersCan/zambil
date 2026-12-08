@@ -318,7 +318,7 @@ describe("saveNote", () => {
       {
         refused: {
           reason: "invalid",
-          message: '"next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
+          message: '`expires`: "next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
         },
       },
       {
@@ -546,7 +546,7 @@ describe("saveNote in replace mode", () => {
     [
       "expires that is not a date",
       "---\nexpires: next week\n---\nText.",
-      '"next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
+      '`expires`: "next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
     ],
     [
       "expires that has passed",
@@ -587,6 +587,21 @@ describe("saveNote in replace mode", () => {
     expect({ summary, text: await read(root, { path: "ops/deploy.md" }) }).toEqual({
       summary: { refused: { reason: "missing", message: 'No note has the name "missing".' } },
       text: deploy,
+    });
+  });
+
+  test("names the expires key in front of a date that is not a date", async () => {
+    const { summary } = await save({
+      mode: "rewrite",
+      name: "deploy",
+      text: "Text.",
+      expiry: { kind: "expires", text: "next week" },
+    });
+    expect(summary).toEqual({
+      refused: {
+        reason: "invalid",
+        message: '`expires`: "next week" is not a date. Write 2026-11-28 or 2026-11-28T09:30.',
+      },
     });
   });
 

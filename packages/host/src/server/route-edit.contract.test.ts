@@ -236,7 +236,7 @@ describe("routeSave contract", () => {
       postSave(note, { text: posted, hash: hashOf(current), token }),
       saveOptionsFor(notes, { files, save }),
     );
-    expect(result).toStrictEqual({ kind: "saved", location: notePath(note) });
+    expect(result).toStrictEqual({ kind: "saved", location: `${notePath(note)}?saved=1` });
     expect(calls).toStrictEqual([
       { note, request: { text: posted, expectedHash: hashOf(current) } },
     ]);
@@ -493,7 +493,7 @@ describe("routeSave contract", () => {
       postSave(note, { text: "Line one\r\nLine three\r\n", hash: hashOf(current), token }),
       saveOptionsFor(notes, { files, save }),
     );
-    expect(result).toStrictEqual({ kind: "saved", location: notePath(note) });
+    expect(result).toStrictEqual({ kind: "saved", location: `${notePath(note)}?saved=1` });
     expect(calls).toStrictEqual([
       { note, request: { text: "Line one\r\nLine three\r\n", expectedHash: hashOf(current) } },
     ]);
@@ -509,7 +509,7 @@ describe("routeSave contract", () => {
       postSave(note, { text: "Line one\r\nLine three\r\n", hash: hashOf(current), token }),
       saveOptionsFor(notes, { files, save }),
     );
-    expect(result).toStrictEqual({ kind: "saved", location: notePath(note) });
+    expect(result).toStrictEqual({ kind: "saved", location: `${notePath(note)}?saved=1` });
     expect(calls).toStrictEqual([
       { note, request: { text: "Line one\nLine three\n", expectedHash: hashOf(current) } },
     ]);

@@ -36,6 +36,24 @@ describe("notePage", () => {
 </div>`);
   });
 
+  it("shows the saved notice above the note only when saved is set", () => {
+    const view = {
+      name: "plain",
+      path: "notes/plain.md",
+      html: "<p>x</p>",
+      agentText: "text",
+      agentStatus: "shown" as const,
+      hooks: [],
+      triggers: [],
+      expiry: "never",
+      problems: [],
+    };
+    const saved = notePage(view, { editHref: "/e", saved: true });
+    const plain = notePage(view, { editHref: "/e" });
+    expect(saved).toStrictEqual(`<p class="notice" role="status">Saved.</p>\n${plain}`);
+    expect(notePage(view, { editHref: "/e", saved: false })).toStrictEqual(plain);
+  });
+
   it("renders non-empty hooks, triggers and problems as items, not none", () => {
     const page = notePage(
       {

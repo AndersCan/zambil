@@ -108,6 +108,14 @@ describe("routeRequest", () => {
     expect(response.body).toMatch(/<p>No notes\.<\/p>/);
   });
 
+  test("a note URL with saved=1 shows the saved notice; without it, none", async () => {
+    const options = await optionsFor(files);
+    const saved = routeRequest(get("/path/cache%2Frefresh.md?saved=1"), options);
+    expect(saved.body).toMatch(/<p class="notice" role="status">Saved\.<\/p>/);
+    const plain = routeRequest(get("/path/cache%2Frefresh.md"), options);
+    expect(plain.body).not.toMatch(/class="notice"/);
+  });
+
   test("an empty tag query is not a filter", async () => {
     const options = await optionsFor(files);
     const response = routeRequest(get("/?tag="), options);
@@ -161,7 +169,7 @@ describe("routeRequest", () => {
   test("every page carries the reload script", async () => {
     const options = await optionsFor(files);
     for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh.md"]) {
-      expect(routeRequest(get(url), options).body).toMatch(/location\.reload\(\)/);
+      expect(routeRequest(get(url), options).body).toMatch(/location\.replace\(url\)/);
     }
   });
 });
@@ -206,7 +214,7 @@ describe("routeSaveRequest", () => {
     );
     expect({ status: answer.status, location: answer.location, calls }).toStrictEqual({
       status: 303,
-      location: "/path/cache%2Frefresh.md",
+      location: "/path/cache%2Frefresh.md?saved=1",
       calls: ["cache/refresh.md"],
     });
   });

@@ -106,7 +106,7 @@ export async function routeSave(
   const usesCrlf = current.includes("\r\n");
   const text = usesCrlf ? form.value.text.replaceAll("\n", "\r\n") : form.value.text;
   const outcome = await options.save(note, { text, expectedHash: form.value.hash });
-  if (outcome.ok) return { kind: "saved", location: notePath(note) };
+  if (outcome.ok) return { kind: "saved", location: `${notePath(note)}?saved=1` };
   const now = options.read(note.path);
   if (now === undefined) return { kind: "error", status: 404 };
   const refusal = outcome.error;
@@ -140,6 +140,7 @@ function editorFor(note: Note, options: EditorOptions): string {
     { name: note.name, path: note.path, text: options.text, hash: options.hash },
     {
       saveHref: savePath(note),
+      editHref: editPath(note),
       noteHref: notePath(note),
       token: options.token,
       message: options.message,
