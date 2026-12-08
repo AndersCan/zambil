@@ -3,9 +3,9 @@ import type { ConfigurationRepo } from "./configuration-repo.ts";
 import type { Either } from "../either.ts";
 import { findNoteFiles } from "./find-note-files.ts";
 import { indexNames } from "./index-names.ts";
+import { nodeNoteFilesIo } from "../note-cache/note-files-io.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNoteFiles } from "../note-cache/parse-note-files.ts";
-import { readTextFile } from "./read-text-file.ts";
 import { resolve } from "node:path";
 
 /** Why the repo root could not be read: nothing is at the path, a file is there, or reading it failed. */
@@ -62,7 +62,7 @@ export function loadRepo(
   const { notes, problems: noteProblems } = parseNoteFiles(found.value.files, {
     root: absoluteRoot,
     cacheFolder,
-    readText: readTextFile,
+    io: nodeNoteFilesIo,
   });
   const problems: NoteProblem[] = [...found.value.problems, ...noteProblems];
 

@@ -2,10 +2,11 @@ import { describe, expect, test } from "vite-plus/test";
 import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
+import { nodeNoteFilesIo } from "./note-files-io.ts";
 import { noteCachePath } from "./note-cache-file.ts";
 import type { NoteFile } from "../note/note-file.ts";
+import type { NoteFilesIo } from "./note-files-io.ts";
 import { parseNoteFiles } from "./parse-note-files.ts";
-import { readTextFile } from "../repo/read-text-file.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { writeTestRepo } from "../repo/write-test-repo.ts";
@@ -132,11 +133,14 @@ describe("parseNoteFiles", () => {
       }
       const cacheFolder = makeScratchFolder("zambil-cache-");
       const reads: string[] = [];
-      function readText(path: string) {
-        reads.push(path);
-        return readTextFile(path);
-      }
-      const options = { root, cacheFolder, readText };
+      const io: NoteFilesIo = {
+        ...nodeNoteFilesIo,
+        readText(path) {
+          if (path.startsWith(root)) reads.push(path);
+          return nodeNoteFilesIo.readText(path);
+        },
+      };
+      const options = { root, cacheFolder, io };
       const first = parseNoteFiles(files, options);
       const firstReads = reads.splice(0);
       const second = parseNoteFiles(files, options);
