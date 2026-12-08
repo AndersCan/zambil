@@ -20,6 +20,11 @@ describe("findMarkdownLinks with parentheses in the destination", () => {
     expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
   });
 
+  test("resolves a destination with nested balanced parentheses", async () => {
+    const links = await linksIn("see [p](Sub/a(b(c)).md)");
+    expect(links.map((link) => link.target.name)).toEqual(["a(b(c))"]);
+  });
+
   test("still resolves an angle-bracketed destination", async () => {
     const links = await linksIn("see [p](<Sub/with (paren).md>)");
     expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
