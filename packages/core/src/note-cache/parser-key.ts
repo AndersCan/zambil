@@ -4,7 +4,6 @@ import type { Either } from "../either.ts";
 import type { NoteFilesIo } from "./note-files-io.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { readFolder } from "../repo/read-folder.ts";
 
 /** The folders with the code that turns a file into a note. */
 const parserFolders = ["../note/", "../properties/", "../expiry/", "../scope/"];
@@ -41,12 +40,12 @@ export function parserKey(io: NoteFilesIo): Either<unknown, string> {
   const { folders, extension, shared } = codeToHash();
   for (const folder of folders) {
     const path = fileURLToPath(new URL(folder, import.meta.url));
-    const entries = readFolder(path);
+    const entries = io.listFolder(path);
     if (!entries.ok) return left(entries.error);
     const names: string[] = [];
-    for (const entry of entries.value) {
-      const isCode = entry.name.endsWith(extension) && !entry.name.endsWith(".test.ts");
-      if (isCode) names.push(entry.name);
+    for (const name of entries.value) {
+      const isCode = name.endsWith(extension) && !name.endsWith(".test.ts");
+      if (isCode) names.push(name);
     }
     for (const name of names.toSorted()) {
       const source = io.readText(join(path, name));
