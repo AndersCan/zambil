@@ -36,7 +36,7 @@ const sampleFiles: Record<string, string> = {
 const plainType = "text/plain; charset=utf-8";
 const htmlType = "text/html; charset=utf-8";
 const reloadScriptLine =
-  /<script>new EventSource\("\/events"\)\.onmessage = \(\) => location\.reload\(\);<\/script>/;
+  /<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(performance\.now\(\) > 5000\) url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>/;
 
 function loadOrFail(root: string): ConfigurationRepo {
   const loaded = loadRepo(root);

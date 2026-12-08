@@ -5,7 +5,7 @@ describe("pageShell reload branch", () => {
   it("writes the reload script as one exact inline script element when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     expect(html).toMatch(
-      /<\/div><\/div>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => location\.reload\(\);<\/script>\n<\/body>/,
+      /<\/div><\/div>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(performance\.now\(\) > 5000\) url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>\n<\/body>/,
     );
   });
 
@@ -55,7 +55,7 @@ describe("reloadPolicy exact value", () => {
   it("is the policy with the reload script hash", () => {
     expect(reloadPolicy()).toStrictEqual(
       "default-src 'none'; script-src 'sha256-" +
-        "TDfn6tjsEyhyonTdngiX28Xm2LrCCykhG6d3IhGsM8s=" +
+        "r6ITIKQarl9X03AFxy4ZdjVCyRPre8ph0X+C+PfnSNU=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
   });

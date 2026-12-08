@@ -169,7 +169,7 @@ describe("routeRequest", () => {
   test("every page carries the reload script", async () => {
     const options = await optionsFor(files);
     for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh.md"]) {
-      expect(routeRequest(get(url), options).body).toMatch(/location\.reload\(\)/);
+      expect(routeRequest(get(url), options).body).toMatch(/location\.replace\(url\)/);
     }
   });
 });
