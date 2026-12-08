@@ -49,3 +49,9 @@ test("the README does not say a pnpm setup that cannot infer the shell changes n
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   expect(readme.includes("it changes no file")).toBe(false);
 });
+
+test("the README bundle note keeps the history of the checked-out commit", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  expect(readme.includes("except the checked-out one, are not in the bundle")).toBe(false);
+  expect(readme.includes("in the history of the checked-out commit")).toBe(true);
+});
