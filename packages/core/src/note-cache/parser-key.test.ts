@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
-const importPattern = /from "(?<target>\.\.?\/[^"]+)"/g;
+const importPattern = /\b(?:from|import) "(?<target>\.\.?\/[^"]+)"/g;
 
 /** The folder listing and file reading the scan uses; tests pass their own. */
 type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
@@ -19,8 +19,8 @@ const fsScanIo: ScanIo = {
 };
 
 /** The relative imports of a source file, as paths relative to this folder. */
-function importsOf(file: string, read: ScanIo["read"]): string[] {
-  const source = read(file);
+function importsOf(file: string, io: ScanIo): string[] {
+  const source = io.read(file);
   return [...source.matchAll(importPattern)].map((match) =>
     relative(here, join(here, dirname(file), match.groups?.target ?? "")),
   );
@@ -37,7 +37,7 @@ function outsideImports(io: ScanIo = fsScanIo): string[] {
   const seen = new Set<string>(queue);
   const found = new Set<string>();
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    for (const target of importsOf(file, io.read)) {
+    for (const target of importsOf(file, io)) {
       if (seen.has(target)) continue;
       seen.add(target);
       queue.push(target);
