@@ -251,16 +251,16 @@ describe("routeSave contract", () => {
       files,
       save: recordingSave(calls, { outcome: savedOutcome }),
     });
-    const bodies = [
-      formBody({ hash: hashOf(current), token }),
-      formBody({ text: "x", token }),
-      formBody({ text: "x", hash: hashOf(current) }),
-      "",
-    ];
+    const bodies = [formBody({ hash: hashOf(current), token }), formBody({ text: "x", token }), ""];
     const results = await Promise.all(
       bodies.map((body) => routeSave({ requestPath: savePath(note), body }, options)),
     );
     expect(results).toStrictEqual(bodies.map(() => ({ kind: "error", status: 400 })));
+    const missingToken = await routeSave(
+      { requestPath: savePath(note), body: formBody({ text: "x", hash: hashOf(current) }) },
+      options,
+    );
+    expect(missingToken).toStrictEqual({ kind: "error", status: 403 });
     expect(calls).toStrictEqual([]);
   });
 

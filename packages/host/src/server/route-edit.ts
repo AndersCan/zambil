@@ -88,7 +88,7 @@ export async function routeSave(
   options: RouteSaveOptions,
 ): Promise<SaveResult> {
   const form = parseSaveForm(request.body);
-  if (!form.ok) return { kind: "error", status: 400 };
+  if (!form.ok) return { kind: "error", status: form.error === "missing token" ? 403 : 400 };
   if (!tokenAccepted({ posted: form.value.token, expected: options.token })) {
     return { kind: "error", status: 403 };
   }
