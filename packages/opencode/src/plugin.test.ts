@@ -296,13 +296,17 @@ describe("the OpenCode plugin at run time", () => {
   test.skipIf(!onPath("setsid"))(
     "a hook whose grandchild leaves the process group and holds stdout is answered at the timeout",
     async () => {
+      const pidFile = tempFile("setsid.pid");
       const hooks = await startPlugin({
-        hooks: { prompt: [zambilRun + "setsid sleep 30 & wait"] },
+        hooks: { prompt: [zambilRun + `setsid sleep 30 & echo $! > '${pidFile}'; wait`] },
       });
       const slow = userMessage({ sessionID: "s10", text: "hi" });
       const started = Date.now();
       await send({ hooks, message: slow });
-      expect(Date.now() - started).toBeLessThan(15000);
+      const elapsed = Date.now() - started;
+      // The sleep left the killed group, so stop it here.
+      process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+      expect(elapsed).toBeLessThan(15000);
       expect(notes(slow)).toEqual([]);
     },
     40000,
