@@ -1,10 +1,16 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { checkNotesFolder } from "./check-notes-folder.ts";
 import type { CliConfig } from "../config.ts";
 import { join } from "node:path";
 import { quoteArgument } from "@zambil/core/quote-argument";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+
+/** Runs one printed fix line with the shell, as a user would paste it. */
+function runShell(command: string | undefined) {
+  return spawnSync("/bin/sh", ["-c", command ?? ""], { encoding: "utf8" });
+}
 
 /** A home folder whose config file names `repo` as the notes folder, and the config that runs against it. */
 async function configWithRepo(repo: string): Promise<CliConfig> {
@@ -29,5 +35,29 @@ describe("checkNotesFolder", () => {
       `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
     ]);
     expect(await readFile(`${repo}.mine`, "utf8")).toBe("older backup\n");
+  });
+
+  test("prints a fix for a notes path given by --repo that is a file, and the printed commands work", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "zambil-notes-flag-"));
+    const repo = join(dir, "notes.md");
+    await writeFile(repo, "hi\n");
+    const config = await configWithRepo(join(dir, "elsewhere"));
+    const { result } = checkNotesFolder(config, { repoFlag: repo });
+    const [move = "", makeFolder = ""] = result.fixes ?? [];
+    expect({ level: result.level, fixes: result.fixes }).toEqual({
+      level: "fail",
+      fixes: [
+        `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine`)}   # move the file out of the way, then create the folder`,
+        `mkdir -p ${quoteArgument(repo)}   # or run zambil doctor --repo <the right folder>`,
+      ],
+    });
+    const moved = runShell(move);
+    const madeFolder = runShell(makeFolder);
+    expect({ moveStatus: moved.status, mkdirStatus: madeFolder.status }).toEqual({
+      moveStatus: 0,
+      mkdirStatus: 0,
+    });
+    expect(await readFile(`${repo}.mine`, "utf8")).toBe("hi\n");
+    expect((await stat(repo)).isDirectory()).toBe(true);
   });
 });
