@@ -76,7 +76,7 @@ function repoWithVersionCommits(versions: string[]): { dir: string; commits: str
 function runReleaseStep(
   repo: string,
   env: Record<string, string>,
-): { status: number; stderr: string; calls: string[] } {
+): { status: number; stderr: string; calls: string[]; curlCalls: string[] } {
   const bin = mkdtempSync(join(tmpdir(), "release-bin-"));
   dirs.push(bin);
   const stub = join(bin, "gh");
@@ -102,6 +102,7 @@ function runReleaseStep(
     curl,
     [
       "#!/bin/sh",
+      'echo "$@" >> "$CURL_LOG"',
       '[ -z "$STUB_CURL_EXIT" ] || exit "$STUB_CURL_EXIT"',
       'out=/dev/null; while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; esac; shift; done',
       'printf "%s" "$STUB_PACKUMENT" > "$out"',
@@ -111,6 +112,7 @@ function runReleaseStep(
   );
   chmodSync(curl, 0o755);
   const log = join(bin, "gh.log");
+  const curlLog = join(bin, "curl.log");
   const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
     cwd: repo,
     encoding: "utf8",
@@ -118,6 +120,7 @@ function runReleaseStep(
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
       GH_LOG: log,
+      CURL_LOG: curlLog,
       GH_TOKEN: "stub",
       GITHUB_REPOSITORY: "AndersCan/zambil",
       GITHUB_SHA: git(repo, "rev-parse", "HEAD"),
@@ -127,7 +130,8 @@ function runReleaseStep(
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
-  return { status: result.status ?? 1, stderr: result.stderr, calls };
+  const curlCalls = existsSync(curlLog) ? readFileSync(curlLog, "utf8").trim().split("\n") : [];
+  return { status: result.status ?? 1, stderr: result.stderr, calls, curlCalls };
 }
 
 test("the release step tags the commit that the push ran on when publish succeeded", () => {
@@ -229,6 +233,21 @@ test("the release step falls back to the first version commit when npm answers 4
     status: result.status,
     target: /--target (\S+)/.exec(create)?.[1],
   }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step fails without creating anything when the npm registry answers 500", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_STATUS: "500" });
+  expect({
+    failed: result.status !== 0,
+    created: result.calls.some((call) => call.startsWith("release create")),
+  }).toEqual({ failed: true, created: false });
+});
+
+test("the release step retries the npm lookup", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false" });
+  expect(result.curlCalls.some((call) => call.includes("--retry 3"))).toBe(true);
 });
 
 test("the release step still creates the release when gh fails to view it", () => {
