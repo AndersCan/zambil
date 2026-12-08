@@ -4,18 +4,17 @@ import type { CachedNote } from "./parse-note-cache.ts";
 import type { Either } from "../either.ts";
 import type { Note } from "../note/note.ts";
 import type { NoteFile } from "../note/note-file.ts";
+import type { NoteFilesIo } from "./note-files-io.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNote } from "../note/parse-note.ts";
 import { parserKey } from "./parser-key.ts";
-import type { Stats } from "node:fs";
-import { statSync } from "node:fs";
 
 /** The absolute repo root, and the zambil cache folder, or `undefined` to parse every file. */
 export interface ParseNoteFilesOptions {
   root: string;
   cacheFolder: string | undefined;
-  /** Reads a note file. Every read of a note file goes through it, so a test can count them. */
-  readText: (path: string) => Either<unknown, string>;
+  /** The file actions. Every read and write of a file goes through it, so a test can see each one. */
+  io: NoteFilesIo;
 }
 
 /** The notes of the files, in the same order, and the problems of each note. */
@@ -35,26 +34,14 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function unsafeStat(path: string): Stats {
-  return statSync(path);
-}
-
-function statFile(path: string): Either<unknown, Stats> {
-  try {
-    return right(unsafeStat(path));
-  } catch (error: unknown) {
-    return left(error);
-  }
-}
-
 interface ParseFileOptions {
   root: string;
-  readText: (path: string) => Either<unknown, string>;
+  io: NoteFilesIo;
 }
 
 function parseFile(file: NoteFile, options: ParseFileOptions): Either<NoteProblem, CachedNote> {
-  const stats = statFile(`${options.root}/${file.path}`);
-  const text = options.readText(`${options.root}/${file.path}`);
+  const stats = options.io.stat(`${options.root}/${file.path}`);
+  const text = options.io.readText(`${options.root}/${file.path}`);
   if (!text.ok) {
     const message = `zambil cannot read this note: ${describeError(text.error)}`;
     return left({ severity: "error", path: file.path, message });
@@ -69,6 +56,7 @@ function parseFile(file: NoteFile, options: ParseFileOptions): Either<NoteProble
 interface ReuseOptions {
   root: string;
   previous: Map<string, CachedNote>;
+  io: NoteFilesIo;
 }
 
 /**
@@ -78,7 +66,7 @@ interface ReuseOptions {
 function reuse(file: NoteFile, options: ReuseOptions): CachedNote | undefined {
   const cached = options.previous.get(file.path);
   if (cached === undefined) return undefined;
-  const stats = statFile(`${options.root}/${file.path}`);
+  const stats = options.io.stat(`${options.root}/${file.path}`);
   if (!stats.ok) return undefined;
   const isSameFile = cached.file.name === file.name && cached.file.kind === file.kind;
   const { size, mtimeMs, ctimeMs } = stats.value;
@@ -99,7 +87,7 @@ interface CacheTarget {
  */
 function cacheTarget(options: ParseNoteFilesOptions): CacheTarget | undefined {
   if (options.cacheFolder === undefined) return undefined;
-  const key = parserKey();
+  const key = parserKey(options.io);
   if (!key.ok) return undefined;
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return { cacheFolder: options.cacheFolder, parserKey: `${key.value} ${timeZone}` };
@@ -111,16 +99,16 @@ function cacheTarget(options: ParseNoteFilesOptions): CacheTarget | undefined {
  */
 export function parseNoteFiles(files: NoteFile[], options: ParseNoteFilesOptions): ParsedNoteFiles {
   const { root } = options;
-  const { readText } = options;
+  const { io } = options;
   const target = cacheTarget(options);
-  const previous = target === undefined ? new Map() : readNoteCache(root, target);
+  const previous = target === undefined ? new Map() : readNoteCache(root, { ...target, io });
   const entries = new Map<string, CachedNote>();
   const parsed: ParsedNoteFiles = { notes: [], problems: [] };
   const settled = Date.now() - settleMs;
   let hasNewEntry = false;
   for (const file of files) {
-    const cached = target === undefined ? undefined : reuse(file, { root, previous });
-    const entry = cached === undefined ? parseFile(file, { root, readText }) : right(cached);
+    const cached = target === undefined ? undefined : reuse(file, { root, previous, io });
+    const entry = cached === undefined ? parseFile(file, { root, io }) : right(cached);
     if (!entry.ok) {
       parsed.problems.push(entry.error);
       continue;
@@ -134,6 +122,8 @@ export function parseNoteFiles(files: NoteFile[], options: ParseNoteFilesOptions
   }
   const isChanged = hasNewEntry || entries.size !== previous.size;
   const shouldWrite = target !== undefined && isChanged;
-  if (shouldWrite) writeNoteCache({ parserKey: target.parserKey, root, entries }, target);
+  if (shouldWrite) {
+    writeNoteCache({ parserKey: target.parserKey, root, entries }, { ...target, io });
+  }
   return parsed;
 }

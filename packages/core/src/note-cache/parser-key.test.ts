@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join, relative } from "node:path";
+import { left } from "../either.ts";
+import { nodeNoteFilesIo } from "./note-files-io.ts";
 import { parserKey, parserSharedFiles } from "./parser-key.ts";
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -39,10 +41,25 @@ function outsideImports(): string[] {
 
 describe("parserKey", () => {
   test("gives the same 16 hex digits on each call", () => {
-    const first = parserKey();
-    expect({ first, second: parserKey() }).toEqual({
+    const first = parserKey(nodeNoteFilesIo);
+    expect({ first, second: parserKey(nodeNoteFilesIo) }).toEqual({
       first: { ok: true, value: expect.stringMatching(/^[0-9a-f]{16}$/) },
       second: first,
+    });
+  });
+
+  test("lists the parser folders through the io it is given", () => {
+    const listed: string[] = [];
+    const io = {
+      ...nodeNoteFilesIo,
+      listFolder: (path: string) => {
+        listed.push(relative(here, path));
+        return left("no listing");
+      },
+    };
+    expect({ key: parserKey(io), listed }).toEqual({
+      key: { ok: false, error: "no listing" },
+      listed: ["../note"],
     });
   });
 

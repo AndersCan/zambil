@@ -1,10 +1,9 @@
 import { left, right } from "../either.ts";
 import { createHash } from "node:crypto";
 import type { Either } from "../either.ts";
+import type { NoteFilesIo } from "./note-files-io.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { readFolder } from "../repo/read-folder.ts";
-import { readTextFile } from "../repo/read-text-file.ts";
 
 /** The folders with the code that turns a file into a note. */
 const parserFolders = ["../note/", "../properties/", "../expiry/", "../scope/"];
@@ -34,28 +33,28 @@ function codeToHash(): { folders: string[]; extension: string; shared: string[] 
 /**
  * A hash of the code that parses a note. The note cache keeps it, so that a new version of zambil
  * that parses notes in another way does not reuse notes that the old code parsed. It reads about 20
- * small files.
+ * small files, through the file actions it is given.
  */
-export function parserKey(): Either<unknown, string> {
+export function parserKey(io: NoteFilesIo): Either<unknown, string> {
   const hash = createHash("sha256");
   const { folders, extension, shared } = codeToHash();
   for (const folder of folders) {
     const path = fileURLToPath(new URL(folder, import.meta.url));
-    const entries = readFolder(path);
+    const entries = io.listFolder(path);
     if (!entries.ok) return left(entries.error);
     const names: string[] = [];
-    for (const entry of entries.value) {
-      const isCode = entry.name.endsWith(extension) && !entry.name.endsWith(".test.ts");
-      if (isCode) names.push(entry.name);
+    for (const name of entries.value) {
+      const isCode = name.endsWith(extension) && !name.endsWith(".test.ts");
+      if (isCode) names.push(name);
     }
     for (const name of names.toSorted()) {
-      const source = readTextFile(join(path, name));
+      const source = io.readText(join(path, name));
       if (!source.ok) return left(source.error);
       hash.update(name).update(source.value);
     }
   }
   for (const file of shared) {
-    const source = readTextFile(fileURLToPath(new URL(file, import.meta.url)));
+    const source = io.readText(fileURLToPath(new URL(file, import.meta.url)));
     if (!source.ok) return left(source.error);
     hash.update(file).update(source.value);
   }
