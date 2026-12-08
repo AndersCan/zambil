@@ -53,7 +53,7 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
     return folderResponse(path, tree);
   }
   if (path.startsWith("/edit/")) return editResponse(path, options);
-  return noteResponse(path, { options, tree });
+  return noteResponse(path, { options, tree, saved: params.get("saved") === "1" });
 }
 
 function editResponse(path: string, options: RouteRequestOptions): HostResponse {
@@ -92,6 +92,7 @@ interface NoteListFilters {
 interface ResponseContext {
   options: RouteRequestOptions;
   tree: NoteFolder;
+  saved?: boolean;
 }
 
 function noteListResponse(filters: NoteListFilters, context: ResponseContext): HostResponse {
@@ -126,7 +127,7 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
 }
 
 function noteResponse(path: string, context: ResponseContext): HostResponse {
-  const { options, tree } = context;
+  const { options, tree, saved } = context;
   const routed = routeNote(path, { notes: options.repo.notes });
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const note = routed.value;
@@ -141,7 +142,7 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
   });
   return htmlPage({
     title: note.name,
-    body: notePage(view, { editHref: editPath(note) }),
+    body: notePage(view, { editHref: editPath(note), saved }),
     tree,
     current: { currentHref: notePath(note), currentFolder: undefined },
     reload: true,

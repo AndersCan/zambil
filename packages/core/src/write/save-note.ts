@@ -101,7 +101,7 @@ function describeError(error: unknown): string {
 function expiresEdit(text: string, options: ChangeOptions): Either<SaveRefusal, PropertyEdit> {
   const expiry = parseExpires(text);
   if (expiry.kind !== "at") {
-    return invalid(`"${text}" is not a date. Write 2026-11-28 or 2026-11-28T09:30.`);
+    return invalid(`\`expires\`: "${text}" is not a date. Write 2026-11-28 or 2026-11-28T09:30.`);
   }
   if (expiry.time.getTime() <= options.now.getTime()) {
     return invalid(`The expires date ${text} is not in the future.`);
@@ -274,7 +274,7 @@ function replaceExpiry(
   const text = expires;
   const expiry = parseExpires(text);
   if (expiry.kind !== "at") {
-    return invalid(`"${text}" is not a date. Write 2026-11-28 or 2026-11-28T09:30.`);
+    return invalid(`\`expires\`: "${text}" is not a date. Write 2026-11-28 or 2026-11-28T09:30.`);
   }
   const savedNote = parseNote(options.target.oldText ?? "", { file: options.target.file }).note;
   const saved = savedNote.expiry;

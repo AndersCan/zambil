@@ -94,7 +94,7 @@ describe("routeSave edges", () => {
       },
       { notes, read: readerOf(files), token, save },
     );
-    expect(result).toStrictEqual({ kind: "saved", location: notePath(note) });
+    expect(result).toStrictEqual({ kind: "saved", location: `${notePath(note)}?saved=1` });
     expect(calls).toStrictEqual([noteFile, "New\n"]);
   });
 
@@ -149,6 +149,39 @@ describe("routeSave edges", () => {
     if (result.kind !== "page") throw new Error(`got ${result.kind}`);
     expect(result.body).toMatch(`<p class="error" role="alert">${staleMessage}</p>`);
     expect(result.body).toMatch(">\nPosted\n</textarea>");
+  });
+
+  test("a stale result links to the edit page to discard the text and reload", async () => {
+    const notes = await loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const files = filesFrom({ [noteFile]: "Old\n" });
+    const save: SaveNoteText = () => Promise.resolve({ ok: false, error: { kind: "stale" } });
+    const result = await routeSave(
+      {
+        requestPath: savePath(note),
+        body: formBody({ text: "Posted\n", hash: hashOf("Old\n"), token }),
+      },
+      { notes, read: readerOf(files), token, save },
+    );
+    if (result.kind !== "page") throw new Error(`got ${result.kind}`);
+    expect(result.body).toMatch(
+      `<a href="${editPath(note)}">Discard my text and reload the note</a></p></section>`,
+    );
+  });
+
+  test("a successful save redirects to the note with saved=1", async () => {
+    const notes = await loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const files = filesFrom({ [noteFile]: "Old\n" });
+    const save: SaveNoteText = () => Promise.resolve({ ok: true, value: undefined });
+    const result = await routeSave(
+      {
+        requestPath: savePath(note),
+        body: formBody({ text: "New\n", hash: hashOf("Old\n"), token }),
+      },
+      { notes, read: readerOf(files), token, save },
+    );
+    expect(result).toStrictEqual({ kind: "saved", location: `${notePath(note)}?saved=1` });
   });
 
   test("gives 400 for a path not under /save/, even with a valid token", async () => {

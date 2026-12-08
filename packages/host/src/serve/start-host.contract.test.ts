@@ -419,7 +419,7 @@ describe("startHost POST bodies (contract)", () => {
       });
       expect({ status: answer.status, location: answer.location }).toStrictEqual({
         status: 303,
-        location: "/path/cache%2Frefresh-today.md",
+        location: "/path/cache%2Frefresh-today.md?saved=1",
       });
       expect(calls).toHaveLength(1);
     } finally {

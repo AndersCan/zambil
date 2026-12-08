@@ -728,7 +728,7 @@ describe("routeSaveRequest (contract)", () => {
     );
     expect({ status: response.status, location: response.location }).toStrictEqual({
       status: 303,
-      location: noteUrl,
+      location: `${noteUrl}?saved=1`,
     });
   });
 

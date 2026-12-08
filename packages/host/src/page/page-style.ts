@@ -60,6 +60,7 @@ button { font: inherit; cursor: pointer; color: #fff; background: var(--accent);
 .editor textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .editor-actions { display: flex; gap: 1rem; align-items: center; margin: 0.75rem 0 0; }
 .error { padding: 0.6rem 0.9rem; border-left: 3px solid #d1242f; background: #d1242f14; border-radius: 6px; }
+.notice { padding: 0.6rem 0.9rem; border-left: 3px solid #1a7f37; background: #1a7f3714; border-radius: 6px; }
 .conflict { margin: 0 0 1rem; }
 .diff { white-space: normal; padding: 0.5rem 0; font-size: 0.85rem; max-height: 40vh; overflow: auto; }
 .diff span { display: block; padding: 0 1rem; white-space: pre-wrap; }
