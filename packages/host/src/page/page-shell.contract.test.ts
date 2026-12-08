@@ -33,40 +33,98 @@ function sha256Source(scriptText: string): string {
 
 describe("pageShell", () => {
   it("escapes the title inside the title element, so no raw markup or ampersand remains", () => {
-    const html = pageShell('Ann <b> "q" & r', { body: "", reload: false });
+    const html = pageShell('Ann <b> "q" & r', { body: "", sidebar: "", reload: false });
     expect(html).toMatch(/<title>(?:[^<&"]|&[#a-zA-Z0-9]+;)*<\/title>/);
   });
 
-  it("puts an h1 linking to / in the page", () => {
-    const html = pageShell("Notes", { body: "", reload: false });
-    expect(html).toMatch(/<h1[^>]*>[\s\S]*?href=["']\/["'][\s\S]*?<\/h1>/);
+  it("puts a brand link to / in the sidebar, before the given sidebar HTML", () => {
+    const html = pageShell("Notes", { body: "", sidebar: "<nav>T</nav>", reload: false });
+    expect(html).toMatch(
+      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><nav>T<\/nav><\/aside>/,
+    );
+  });
+
+  it("puts the escaped title in the h1 inside the header", () => {
+    const html = pageShell("A & B", { body: "", sidebar: "", reload: false });
+    expect(html).toMatch(/<header><h1>A &amp; B<\/h1><\/header>/);
   });
 
   it("places the body HTML verbatim inside main", () => {
-    const html = pageShell("Notes", { body: "<p>Hello note</p>", reload: false });
+    const html = pageShell("Notes", { body: "<p>Hello note</p>", sidebar: "", reload: false });
     expect(html).toMatch(/<main[^>]*>[\s\S]*<p>Hello note<\/p>[\s\S]*<\/main>/);
   });
 
   it("includes pageStyle in the page", () => {
-    const html = pageShell("Notes", { body: "", reload: false });
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: false });
     expect(html.indexOf(pageStyle)).not.toBe(-1);
   });
 
   it("carries reloadPolicy as the page content security policy", () => {
-    const html = pageShell("Notes", { body: "", reload: true });
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     expect(html.indexOf(reloadPolicy())).not.toBe(-1);
   });
 
   it("includes a reload script whose sha256 the policy allows when reload is true", () => {
-    const html = pageShell("Notes", { body: "", reload: true });
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     const scriptText = inlineScriptText(html);
     expect(html).toMatch(/<script[^>]*>[\s\S]*\/events[\s\S]*<\/script>/);
     expect(reloadPolicy()).toMatch(new RegExp(sha256Source(scriptText).replace(/[+/=]/g, "\\$&")));
   });
 
   it("includes no script tag when reload is false", () => {
-    const html = pageShell("Notes", { body: "<p>Static</p>", reload: false });
+    const html = pageShell("Notes", { body: "<p>Static</p>", sidebar: "", reload: false });
     expect(html).not.toMatch(/<script/i);
+  });
+});
+
+const reloadScriptText = 'new EventSource("/events").onmessage = () => location.reload();';
+
+describe("pageShell whole result", () => {
+  it("joins the head, layout and reload script lines when reload is true", () => {
+    const html = pageShell("Notes", {
+      body: "<p>a & <i>b</i></p>",
+      sidebar: "<nav>T & U</nav>",
+      reload: true,
+    });
+    expect(html).toStrictEqual(
+      [
+        "<!DOCTYPE html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        `<meta http-equiv="Content-Security-Policy" content="${reloadPolicy()}">`,
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>Notes</title>",
+        `<style>${pageStyle}</style>`,
+        "</head>",
+        "<body>",
+        '<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><nav>T & U</nav></aside><div class="content"><header><h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>',
+        `<script>${reloadScriptText}</script>`,
+        "</body>",
+        "</html>",
+      ].join("\n"),
+    );
+  });
+
+  it("has no script line and empty main and sidebar when reload is false and the inputs are empty", () => {
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: false });
+    expect(html).toStrictEqual(
+      [
+        "<!DOCTYPE html>",
+        '<html lang="en">',
+        "<head>",
+        '<meta charset="utf-8">',
+        `<meta http-equiv="Content-Security-Policy" content="${reloadPolicy()}">`,
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        "<title>Notes</title>",
+        `<style>${pageStyle}</style>`,
+        "</head>",
+        "<body>",
+        '<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a></aside><div class="content"><header><h1>Notes</h1></header><main></main></div></div>',
+        "</body>",
+        "</html>",
+      ].join("\n"),
+    );
   });
 });
 
@@ -109,9 +167,9 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("sets form-action to none", () => {
+  it("sets form-action to self", () => {
     expect(directiveTokens(reloadPolicy(), { directiveName: "form-action" })).toStrictEqual([
-      "'none'",
+      "'self'",
     ]);
   });
 
@@ -119,5 +177,24 @@ describe("reloadPolicy", () => {
     expect(directiveTokens(reloadPolicy(), { directiveName: "frame-ancestors" })).toStrictEqual([
       "'none'",
     ]);
+  });
+
+  it("is exactly the eight directives the contract names, with the reload script's sha256", () => {
+    const hash = createHash("sha256").update(reloadScriptText).digest("base64");
+    const rawParts = reloadPolicy().split(";");
+    const trimmedParts = rawParts.map((part) => part.trim());
+    const directives = [...trimmedParts].sort();
+    expect(directives).toStrictEqual(
+      [
+        "base-uri 'none'",
+        "connect-src 'self'",
+        "default-src 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+        "img-src 'self' https: data:",
+        `script-src 'sha256-${hash}'`,
+        "style-src 'unsafe-inline'",
+      ].sort(),
+    );
   });
 });
