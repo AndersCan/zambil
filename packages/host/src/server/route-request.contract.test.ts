@@ -57,6 +57,7 @@ function optionsFor(root: string, repo: ConfigurationRepo): RouteRequestOptions 
   return {
     repo,
     read: readFromRoot(root),
+    bodies: new Map(),
     now: new Date("2026-01-01T00:00:00Z"),
     wording: testWording,
     port: testPort,
@@ -204,96 +205,58 @@ describe("routeRequest contract", () => {
     });
   });
 
-  describe("note list for a tag or hook query", () => {
-    test("the root path with a tag query lists the notes that have that tag", async () => {
+  describe("old tag and hook filters", () => {
+    test("the root path with a tag query answers 303 to the search for tag:<tag>", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(getRequest("/?tag=x", { host: validHost }), options);
-      const main = mainOf(response.body);
-      expect(main).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
-      expect(main).toMatch(/href="\/path\/a%2Fb%2Fdeep\.md"/);
-      expect(main).not.toMatch(/href="\/path\/coding%2Ftypescript-style\.md"/);
-      expect(main).not.toMatch(/<nav class="crumbs"/);
+      expect(response).toStrictEqual({
+        status: 303,
+        contentType: plainType,
+        body: "",
+        location: "/search?q=tag%3Ax",
+      });
     });
 
-    test("the root path with a hook query lists the notes that have that hook", async () => {
+    test("the root path with a hook query answers 303 to the search for hook:<hook>", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(
         getRequest("/?hook=session-start", { host: validHost }),
         options,
       );
-      const main = mainOf(response.body);
-      expect(main).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
-      expect(main).not.toMatch(/href="\/path\/a%2Fb%2Fdeep\.md"/);
-      expect(main).not.toMatch(/href="\/path\/coding%2Ftypescript-style\.md"/);
+      expect(response.location).toBe("/search?q=hook%3Asession-start");
     });
 
-    test("a tag and a hook together list only the notes that have both", async () => {
+    test("a tag and a hook together become one search, tag first, joined by a space", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(
-        getRequest("/?tag=x&hook=session-start", { host: validHost }),
+        getRequest("/?hook=session-start&tag=x", { host: validHost }),
         options,
       );
-      const main = mainOf(response.body);
-      expect(main).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
-      expect(main).not.toMatch(/href="\/path\/a%2Fb%2Fdeep\.md"/);
+      expect(response.location).toBe("/search?q=tag%3Ax%20hook%3Asession-start");
     });
 
-    test("the note list is titled Notes, with status 200 and an HTML type", async () => {
-      const { options } = await sampleSetup();
-      const response = routeRequest(getRequest("/?tag=x", { host: validHost }), options);
-      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
-        status: 200,
-        contentType: htmlType,
-      });
-      expect(response.body).toMatch(/<title>Notes<\/title>/);
-    });
-
-    test("a filter that matches no note shows No notes", async () => {
-      const { options } = await sampleSetup();
-      const response = routeRequest(getRequest("/?tag=nothing", { host: validHost }), options);
-      expect(mainOf(response.body)).toMatch(/<p>No notes\.<\/p>/);
-    });
-
-    test("a folder path with a tag query lists notes from every folder, not only that folder", async () => {
+    test("a folder path with a tag query answers the same redirect as the root", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(
         getRequest("/folder/cache?tag=x", { host: validHost }),
         options,
       );
-      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
-        status: 200,
-        contentType: htmlType,
-      });
-      const main = mainOf(response.body);
-      expect(main).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
-      expect(main).toMatch(/href="\/path\/a%2Fb%2Fdeep\.md"/);
-      expect(main).not.toMatch(/<nav class="crumbs"/);
+      expect(response.location).toBe("/search?q=tag%3Ax");
     });
 
-    test("a folder path with a hook query that does not decode still gives the list", async () => {
+    test("a tag with a space is quoted, so the search reads it back as one tag", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/?tag=my+tag", { host: validHost }), options);
+      expect(response.location).toBe("/search?q=tag%3A%22my%20tag%22");
+    });
+
+    test("a folder path that does not decode still redirects a hook query", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(
         getRequest("/folder/%E0%A4%A?hook=session-start", { host: validHost }),
         options,
       );
-      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
-        status: 200,
-        contentType: htmlType,
-      });
-      expect(mainOf(response.body)).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
-    });
-
-    test("a folder path that names no folder with a tag query gives the list, not 404", async () => {
-      const { options } = await sampleSetup();
-      const response = routeRequest(
-        getRequest("/folder/unknown-folder?tag=x", { host: validHost }),
-        options,
-      );
-      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
-        status: 200,
-        contentType: htmlType,
-      });
-      expect(mainOf(response.body)).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
+      expect(response.location).toBe("/search?q=hook%3Asession-start");
     });
 
     test("empty tag and hook values are not filters: the root gives the folder page", async () => {
@@ -312,6 +275,83 @@ describe("routeRequest contract", () => {
         contentType: htmlType,
       });
       expect(mainOf(response.body)).toMatch(/<nav class="crumbs"/);
+    });
+  });
+
+  describe("search", () => {
+    const bodies = new Map([
+      ["cache/refresh-today.md", "Body text."],
+      ["coding/typescript-style.md", "Style body."],
+      ["a/b/deep.md", "Deep body."],
+      ["ab/side.md", "Side body."],
+    ]);
+
+    test("a foreign Host gets 403 on /search, before anything else", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/search?q=body", { host: "evil.example:4567" }), {
+        ...options,
+        bodies,
+      });
+      expect(response).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+    });
+
+    test("a POST to /search gets 405", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(
+        { method: "POST", url: "/search?q=body", host: validHost },
+        { ...options, bodies },
+      );
+      expect(response.status).toBe(405);
+    });
+
+    test("a search answers 200 with the results page, titled Search: <text>", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/search?q=style+body", { host: validHost }), {
+        ...options,
+        bodies,
+      });
+      expect({ status: response.status, contentType: response.contentType }).toStrictEqual({
+        status: 200,
+        contentType: htmlType,
+      });
+      expect(response.body).toMatch(/<title>Search: style body<\/title>/);
+      expect(mainOf(response.body)).toMatch(/href="\/path\/coding%2Ftypescript-style\.md"/);
+      expect(mainOf(response.body)).not.toMatch(/href="\/path\/ab%2Fside\.md"/);
+    });
+
+    test("the search box on the results page carries the searched text, escaped", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/search?q=%3Cb%3E%22", { host: validHost }), {
+        ...options,
+        bodies,
+      });
+      expect(response.body).toMatch(
+        /<input id="search-box" type="search" name="q" value="&lt;b&gt;&quot;"/,
+      );
+    });
+
+    test("a search for the exact name of one note answers 303 to that note", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/search?q=Deep", { host: validHost }), {
+        ...options,
+        bodies,
+      });
+      expect(response).toStrictEqual({
+        status: 303,
+        contentType: plainType,
+        body: "",
+        location: "/path/a%2Fb%2Fdeep.md",
+      });
+    });
+
+    test("/search with no text answers 200, titled Search", async () => {
+      const { options } = await sampleSetup();
+      const response = routeRequest(getRequest("/search", { host: validHost }), {
+        ...options,
+        bodies,
+      });
+      expect(response.status).toBe(200);
+      expect(response.body).toMatch(/<title>Search<\/title>/);
     });
   });
 
@@ -351,10 +391,11 @@ describe("routeRequest contract", () => {
       expect(main).toMatch(/href="\/path\/cache%2Frefresh-today\.md"/);
     });
 
-    test("the folder page has the filter form", async () => {
+    test("the folder page has no filter form: the search box in the header replaces it", async () => {
       const { options } = await sampleSetup();
       const response = routeRequest(getRequest("/folder/cache", { host: validHost }), options);
-      expect(mainOf(response.body)).toMatch(/<form class="filter" method="get" action="\/">/);
+      expect(mainOf(response.body)).not.toMatch(/<form/);
+      expect(response.body).toMatch(/<header><form class="search" role="search"/);
     });
 
     test("a nested folder shows its parent in the breadcrumb and its subfolder as a card", async () => {
@@ -491,15 +532,20 @@ describe("routeRequest contract", () => {
   describe("sidebar and reload on every page", () => {
     test("every page reloads itself on a change", async () => {
       const { options } = await sampleSetup();
-      for (const url of ["/", "/?tag=x", "/folder/cache", "/path/cache%2Frefresh-today.md"]) {
+      for (const url of [
+        "/",
+        "/search?q=body",
+        "/folder/cache",
+        "/path/cache%2Frefresh-today.md",
+      ]) {
         const response = routeRequest(getRequest(url, { host: validHost }), options);
         expect(response.body).toMatch(reloadScriptLine);
       }
     });
 
-    test("the sidebar lists every note of the repo, even on a filtered list", async () => {
+    test("the sidebar lists every note of the repo, even on a search page", async () => {
       const { options } = await sampleSetup();
-      const response = routeRequest(getRequest("/?tag=x", { host: validHost }), options);
+      const response = routeRequest(getRequest("/search?q=x", { host: validHost }), options);
       const sidebar = sidebarOf(response.body);
       expect(sidebar).toMatch(/href="\/path\/coding%2Ftypescript-style\.md"/);
       expect(sidebar).toMatch(/href="\/path\/ab%2Fside\.md"/);
@@ -564,9 +610,9 @@ describe("routeRequest contract", () => {
       expect(sidebar).not.toMatch(/aria-current="page"/);
     });
 
-    test("a note list page opens no folder and marks no note", async () => {
+    test("a search page opens no folder and marks no note", async () => {
       const { options } = await sampleSetup();
-      const response = routeRequest(getRequest("/?tag=x", { host: validHost }), options);
+      const response = routeRequest(getRequest("/search?q=x", { host: validHost }), options);
       const sidebar = sidebarOf(response.body);
       expect(sidebar).not.toMatch(/<details open>/);
       expect(sidebar).not.toMatch(/aria-current="page"/);

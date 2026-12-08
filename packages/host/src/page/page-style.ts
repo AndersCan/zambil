@@ -1,14 +1,16 @@
-/** The CSS of every host page: a sidebar with the folder tree, a readable note column, the agent view, folder cards, and Obsidian's callouts and tags. */
+/** The CSS of every host page: a sidebar with the folder tree, the search box and results, a readable note column, the agent view, folder cards, and Obsidian's callouts and tags. */
 export const pageStyle = `
 :root {
   color-scheme: light dark;
   --bg: #fbfbfa; --panel: #f3f2ef; --text: #24292f; --muted: #6e7781; --line: #d8dee4;
   --accent: #6d4aff; --accent-soft: #6d4aff1a; --code: #eff1f3; --radius: 8px;
+  --field: #7d8590; --mark: #fde68a;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #17181b; --panel: #1e2024; --text: #e6e6e6; --muted: #9aa0a6; --line: #30333a;
     --accent: #a48bff; --accent-soft: #a48bff24; --code: #25282e;
+    --field: #6e7681; --mark: #6b5513;
   }
 }
 * { box-sizing: border-box; }
@@ -34,8 +36,21 @@ main { max-width: 76rem; }
 .tree a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .crumbs { color: var(--muted); font-size: 0.9rem; margin: 0 0 1.25rem; }
 .crumbs [aria-current="page"] { color: var(--text); font-weight: 600; }
-.filter { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin: 0 0 1.25rem; font-size: 0.9rem; color: var(--muted); }
-.filter input { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.25rem 0.5rem; margin-left: 0.35rem; width: 10rem; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.search { display: flex; gap: 0.5rem; max-width: 36rem; margin: 1rem 0 0; }
+.search-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.search input { flex: 1; min-width: 0; font: inherit; font-size: 0.95rem; color: var(--text); background: var(--bg); border: 1px solid var(--field); border-radius: 6px; padding: 0.35rem 2rem 0.35rem 0.65rem; }
+.search input:focus-visible, .search button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.search-key { position: absolute; right: 0.5rem; top: 50%; transform: translateY(-50%); pointer-events: none; font: 0.8rem ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 0.35rem; }
+.search input:focus + .search-key, .search input:not(:placeholder-shown) + .search-key { display: none; }
+.search button { color: var(--text); background: var(--panel); border: 1px solid var(--field); font-size: 0.95rem; }
+.search button:hover { border-color: var(--accent); }
+.search-count { color: var(--muted); margin: 0 0 1rem; }
+.search-help { color: var(--muted); font-size: 0.9rem; max-width: 46rem; }
+.results .path { color: var(--muted); font-size: 0.85rem; margin-left: 0.4rem; }
+.results .snippet { margin: 0.3rem 0 0; font-size: 0.92rem; }
+mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 0 0.1em; }
+a.tag:hover { text-decoration: none; background: var(--accent); color: var(--bg); }
 button { font: inherit; cursor: pointer; color: #fff; background: var(--accent); border: 0; border-radius: 6px; padding: 0.3rem 0.9rem; }
 .cards { list-style: none; padding: 0; margin: 0 0 2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.75rem; }
 .card { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text); }

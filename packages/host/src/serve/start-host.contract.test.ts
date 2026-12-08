@@ -149,6 +149,43 @@ describe("startHost", () => {
     }
   });
 
+  test("GET /search finds a word in a note's text", async () => {
+    const root = await writeTestRepo({
+      "cache/refresh-today.md": noteText("Refresh today."),
+      "ops/deploy.md": "---\ndescription: Ship it.\n---\nRun the release checklist.\n",
+    });
+    const host = await startWithRoot(root);
+    try {
+      const response = await fetch(`${host.url}search?q=checklist`);
+      const body = await response.text();
+      expect(response.status).toBe(200);
+      expect(body).toMatch(/<main>[\s\S]*href="\/path\/ops%2Fdeploy\.md"[\s\S]*<\/main>/);
+      expect(body).not.toMatch(/<main>[\s\S]*refresh-today[\s\S]*<\/main>/);
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("GET /search finds text written to a note after start within three seconds", async () => {
+    const root = await writeTestRepo({
+      "cache/refresh-today.md": noteText("Refresh today."),
+    });
+    const host = await startWithRoot(root);
+    try {
+      await writeFile(
+        join(root, "cache/refresh-today.md"),
+        "---\ndescription: Refresh today.\n---\nNow with a kettle.\n",
+      );
+      const body = await pollBody(`${host.url}search?q=kettle`, {
+        pattern: /<main>[\s\S]*cache%2Frefresh-today\.md[\s\S]*<\/main>/,
+        ms: 3000,
+      });
+      expect(body).toMatch(/<main>[\s\S]*cache%2Frefresh-today\.md[\s\S]*<\/main>/);
+    } finally {
+      await host.close();
+    }
+  });
+
   test("GET /events answers with a text/event-stream", async () => {
     const root = await writeTestRepo({
       "cache/refresh-today.md": noteText("Refresh today."),

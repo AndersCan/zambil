@@ -1,6 +1,5 @@
 import { buildNoteTree, type NoteFolder, type PlacedNote } from "../nav/note-tree.ts";
 import { editPath, routeEdit, routeSave } from "./route-edit.ts";
-import { filterForm, noteListPage } from "../page/note-list-page.ts";
 import { folderPath, notePath, routeFolder, routeNote } from "./route-notes.ts";
 import type {
   HostRequest,
@@ -11,20 +10,24 @@ import type {
 } from "./host-types.ts";
 import { renderNoteTree, type RenderNoteTreeOptions } from "../nav/render-note-tree.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { filterText } from "../search/search-query.ts";
 import { folderPage } from "../nav/folder-page.ts";
 import type { Note } from "@zambil/core/note";
 import { notePage } from "../page/note-page.ts";
 import { noteView } from "./note-view.ts";
 import { pageShell } from "../page/page-shell.ts";
+import { routeSearch } from "../search/route-search.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 
 /**
- * The loaded repo, how to read a note file now, the clock, the agent tool's words, the bound port, this
- * run's token (the editor's form carries it), and how to save a note's new text.
+ * The loaded repo, how to read a note file now, each note's search text by path (`readSearchBodies` in `search/search-body.ts`),
+ * the clock, the agent tool's words, the bound port, this run's token (the editor's form carries it),
+ * and how to save a note's new text.
  */
 export interface RouteRequestOptions {
   repo: ConfigurationRepo;
   read: ReadNoteFile;
+  bodies: ReadonlyMap<string, string>;
   now: Date;
   wording: RenderWording;
   port: number;
@@ -34,8 +37,8 @@ export interface RouteRequestOptions {
 
 /**
  * Answers a GET with a page, or plain text for errors, after the Host and method checks; the sidebar
- * lists every note. `/edit/<encoded path>` is the editor (`routeEdit`; 400 or 404 as for a note),
- * titled `Edit NAME`, without live reload, so a change on disk keeps unsaved text.
+ * lists every note. `/search` goes to `routeSearch`. A folder path with a `tag` or `hook` is the old
+ * filter: 303 to its search. `/edit/<encoded path>` is the editor, without live reload.
  */
 export function routeRequest(request: HostRequest, options: RouteRequestOptions): HostResponse {
   if (!isAllowedHost(request.host, { port: options.port })) {
@@ -44,12 +47,11 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
   if (request.method !== "GET") return plain(405, { text: "Method Not Allowed" });
   const { path, query } = splitUrl(request.url);
   const params = new URLSearchParams(query);
-  const tag = params.get("tag") ?? "";
-  const hook = params.get("hook") ?? "";
   const tree = buildNoteTree(options.repo.notes.map(placedOf));
+  if (path === "/search") return searchResponse(query, { options, tree });
   if (isFolderPath(path)) {
-    const hasFilter = tag !== "" || hook !== "";
-    if (hasFilter) return noteListResponse({ tag, hook }, { options, tree });
+    const filter = filterQuery(params);
+    if (filter !== "") return redirect(`/search?q=${encodeURIComponent(filter)}`);
     return folderResponse(path, tree);
   }
   if (path.startsWith("/edit/")) return editResponse(path, options);
@@ -58,6 +60,36 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
     tree,
     saved: params.get("saved") === "1" || params.get("saved") === "2",
   });
+}
+
+/** The search an old `?tag=&hook=` link meant: the tag filter, then the hook filter, each only when set (a lone `#` is no tag). */
+function filterQuery(params: URLSearchParams): string {
+  const parts: string[] = [];
+  const tag = params.get("tag") ?? "";
+  const hook = params.get("hook") ?? "";
+  const isTagSet = tag !== "" && tag !== "#";
+  if (isTagSet) parts.push(filterText("tag", { value: tag }));
+  if (hook !== "") parts.push(filterText("hook", { value: hook }));
+  return parts.join(" ");
+}
+
+function searchResponse(query: string, context: ResponseContext): HostResponse {
+  const { options, tree } = context;
+  const answer = routeSearch(query, { notes: options.repo.notes, bodies: options.bodies });
+  if (answer.kind === "open") return redirect(answer.location);
+  const text = new URLSearchParams(query).get("q") ?? "";
+  return htmlPage({
+    title: answer.title,
+    body: answer.body,
+    tree,
+    current: { currentHref: undefined, currentFolder: undefined },
+    reload: true,
+    query: text,
+  });
+}
+
+function redirect(location: string): HostResponse {
+  return { status: 303, contentType: "text/plain; charset=utf-8", body: "", location };
 }
 
 function editResponse(path: string, options: RouteRequestOptions): HostResponse {
@@ -88,27 +120,10 @@ function editorResponse(note: Note, options: EditorResponseOptions): HostRespons
   });
 }
 
-interface NoteListFilters {
-  tag: string;
-  hook: string;
-}
-
 interface ResponseContext {
   options: RouteRequestOptions;
   tree: NoteFolder;
   saved?: boolean;
-}
-
-function noteListResponse(filters: NoteListFilters, context: ResponseContext): HostResponse {
-  const { options, tree } = context;
-  const body = noteListPage(options.repo.notes.map(summaryOf), filters);
-  return htmlPage({
-    title: "Notes",
-    body,
-    tree,
-    current: { currentHref: undefined, currentFolder: undefined },
-    reload: true,
-  });
 }
 
 function folderResponse(path: string, tree: NoteFolder): HostResponse {
@@ -116,10 +131,7 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const folder = routed.value;
   if (folder === undefined) return plain(404, { text: "Not Found" });
-  const body = folderPage(folder, {
-    folderHref: folderPath,
-    filterForm: filterForm({ tag: "", hook: "" }),
-  });
+  const body = folderPage(folder, { folderHref: folderPath });
   const title = folder.name === "" ? "Notes" : folder.name;
   return htmlPage({
     title,
@@ -193,6 +205,7 @@ interface HtmlPageOptions {
   tree: NoteFolder;
   current: RenderNoteTreeOptions;
   reload: boolean;
+  query?: string;
 }
 
 function htmlPage(options: HtmlPageOptions): HostResponse {
@@ -200,6 +213,7 @@ function htmlPage(options: HtmlPageOptions): HostResponse {
     body: options.body,
     sidebar: renderNoteTree(options.tree, options.current),
     reload: options.reload,
+    query: options.query ?? "",
   });
   return { status: 200, contentType: "text/html; charset=utf-8", body: page };
 }
@@ -241,14 +255,7 @@ export async function routeSaveRequest(
       save: options.save,
     },
   );
-  if (result.kind === "saved") {
-    return {
-      status: 303,
-      contentType: "text/plain; charset=utf-8",
-      body: "",
-      location: result.location,
-    };
-  }
+  if (result.kind === "saved") return redirect(result.location);
   if (result.kind === "page") {
     const page = editorResponse(result.note, { body: result.body, routing: options });
     return { ...page, status: result.status };

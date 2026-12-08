@@ -33,37 +33,27 @@ function folder(name: string, options: FolderOptions): NoteFolder {
 }
 
 describe("folderPage contract", () => {
-  test("root with one note joins filter form, root crumb and notes with newlines", () => {
+  test("root with one note joins the root crumb and notes with newlines", () => {
     const root = folder("", {
       path: "",
       parts: { notes: [note("a.md", { path: "a.md", extra: { name: "a" } })] },
     });
-    expect(folderPage(root, { folderHref, filterForm: "FORM" })).toEqual(
-      `FORM\n<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>\n<ul class="notes"><li><a href="/n/a.md">a</a></li></ul>`,
-    );
-  });
-
-  test("an empty filter form is still the first part, so the result starts with a newline", () => {
-    const root = folder("", {
-      path: "",
-      parts: { notes: [note("a.md", { path: "a.md", extra: { name: "a" } })] },
-    });
-    expect(folderPage(root, { folderHref, filterForm: "" })).toEqual(
-      `\n<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>\n<ul class="notes"><li><a href="/n/a.md">a</a></li></ul>`,
+    expect(folderPage(root, { folderHref })).toEqual(
+      `<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>\n<ul class="notes"><li><a href="/n/a.md">a</a></li></ul>`,
     );
   });
 
   test("an empty root with no children gives No notes in place of the cards and notes", () => {
     const root = folder("", { path: "" });
-    expect(folderPage(root, { folderHref, filterForm: "FORM" })).toEqual(
-      `FORM\n<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>\n<p>No notes.</p>`,
+    expect(folderPage(root, { folderHref })).toEqual(
+      `<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>\n<p>No notes.</p>`,
     );
   });
 
   test("breadcrumb links each ancestor to folderHref of the path up to it, the folder itself is a span", () => {
     const deep = folder("c", { path: "a/b/c" });
-    expect(folderPage(deep, { folderHref, filterForm: "FORM" })).toEqual(
-      `FORM\n<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <a href="/n/a">a</a> / <a href="/n/a/b">b</a> / <span aria-current="page">c</span></nav>\n<p>No notes.</p>`,
+    expect(folderPage(deep, { folderHref })).toEqual(
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <a href="/n/a">a</a> / <a href="/n/a/b">b</a> / <span aria-current="page">c</span></nav>\n<p>No notes.</p>`,
     );
   });
 
@@ -72,8 +62,8 @@ describe("folderPage contract", () => {
       path: "ops",
       parts: { notes: [note("x.md", { path: "ops/x.md", extra: { name: "x" } })] },
     });
-    expect(folderPage(ops, { folderHref, filterForm: "" })).toEqual(
-      `\n<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <span aria-current="page">ops</span></nav>\n<ul class="notes"><li><a href="/n/ops/x.md">x</a></li></ul>`,
+    expect(folderPage(ops, { folderHref })).toEqual(
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <span aria-current="page">ops</span></nav>\n<ul class="notes"><li><a href="/n/ops/x.md">x</a></li></ul>`,
     );
   });
 
@@ -81,10 +71,9 @@ describe("folderPage contract", () => {
     const odd = folder("x<y", { path: "x<y" });
     const options = {
       folderHref: (path: string): string => `/n/${path}?a=1&b=2`,
-      filterForm: "",
     };
     expect(folderPage(odd, options)).toEqual(
-      `\n<nav class="crumbs" aria-label="Folder"><a href="/n/?a=1&amp;b=2">Notes</a> / <span aria-current="page">x&lt;y</span></nav>\n<p>No notes.</p>`,
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/?a=1&amp;b=2">Notes</a> / <span aria-current="page">x&lt;y</span></nav>\n<p>No notes.</p>`,
     );
   });
 
@@ -112,9 +101,9 @@ describe("folderPage contract", () => {
         ],
       },
     });
-    const html = folderPage(root, { folderHref, filterForm: "" });
+    const html = folderPage(root, { folderHref });
     expect(html).toMatch(
-      /^\n<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes<\/span><\/nav>\n<ul class="cards">\s*<li><a class="card" href="\/n\/docs"><span class="card-name">docs<\/span><span class="card-count">2 notes<\/span><\/a><\/li>\s*<li><a class="card" href="\/n\/ops"><span class="card-name">ops<\/span><span class="card-count">1 note<\/span><\/a><\/li>\s*<\/ul>$/,
+      /^<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes<\/span><\/nav>\n<ul class="cards">\s*<li><a class="card" href="\/n\/docs"><span class="card-name">docs<\/span><span class="card-count">2 notes<\/span><\/a><\/li>\s*<li><a class="card" href="\/n\/ops"><span class="card-name">ops<\/span><span class="card-count">1 note<\/span><\/a><\/li>\s*<\/ul>$/,
     );
     expect(html).not.toMatch(/No notes/);
   });
@@ -132,8 +121,8 @@ describe("folderPage contract", () => {
         notes: [note("readme.md", { path: "readme.md", extra: { name: "readme" } })],
       },
     });
-    expect(folderPage(root, { folderHref, filterForm: "" })).toMatch(
-      /^\n<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes<\/span><\/nav>\n<ul class="cards">\s*<li>.*<\/li>\s*<\/ul>\n<ul class="notes"><li><a href="\/n\/readme\.md">readme<\/a><\/li><\/ul>$/s,
+    expect(folderPage(root, { folderHref })).toMatch(
+      /^<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes<\/span><\/nav>\n<ul class="cards">\s*<li>.*<\/li>\s*<\/ul>\n<ul class="notes"><li><a href="\/n\/readme\.md">readme<\/a><\/li><\/ul>$/s,
     );
   });
 
@@ -151,7 +140,6 @@ describe("folderPage contract", () => {
     });
     const options = {
       folderHref: (path: string): string => `/n/${path}?x=1&y=2`,
-      filterForm: "",
     };
     expect(folderPage(root, options)).toMatch(
       /<a class="card" href="\/n\/ops\?x=1&amp;y=2"><span class="card-name">&lt;b&gt;<\/span><span class="card-count">1 note<\/span><\/a>/,

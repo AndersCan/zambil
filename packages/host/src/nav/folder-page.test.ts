@@ -35,27 +35,25 @@ function folder(name: string, options: FolderOptions): NoteFolder {
 const ROOT_CRUMB = `<nav class="crumbs" aria-label="Folder"><span aria-current="page">Notes</span></nav>`;
 
 describe("folderPage", () => {
-  test("a root with a note gives the form, the root crumb and the notes", () => {
+  test("a root with a note gives the root crumb and the notes", () => {
     const root = folder("", {
       path: "",
       parts: { notes: [note("a", { path: "a.md" })] },
     });
-    expect(folderPage(root, { folderHref, filterForm: "FORM" })).toBe(
-      `FORM\n${ROOT_CRUMB}\n<ul class="notes"><li><a href="/n/a.md">a</a></li></ul>`,
+    expect(folderPage(root, { folderHref })).toBe(
+      `${ROOT_CRUMB}\n<ul class="notes"><li><a href="/n/a.md">a</a></li></ul>`,
     );
   });
 
-  test("an empty filter form still leads the result", () => {
+  test("an empty root gives the root crumb and No notes", () => {
     const root = folder("", { path: "" });
-    expect(folderPage(root, { folderHref, filterForm: "" })).toBe(
-      `\n${ROOT_CRUMB}\n<p>No notes.</p>`,
-    );
+    expect(folderPage(root, { folderHref })).toBe(`${ROOT_CRUMB}\n<p>No notes.</p>`);
   });
 
   test("a deep folder links each ancestor and leaves itself as a span", () => {
     const deep = folder("c", { path: "a/b/c" });
-    expect(folderPage(deep, { folderHref, filterForm: "F" })).toBe(
-      `F\n<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <a href="/n/a">a</a> / <a href="/n/a/b">b</a> / <span aria-current="page">c</span></nav>\n<p>No notes.</p>`,
+    expect(folderPage(deep, { folderHref })).toBe(
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <a href="/n/a">a</a> / <a href="/n/a/b">b</a> / <span aria-current="page">c</span></nav>\n<p>No notes.</p>`,
     );
   });
 
@@ -64,8 +62,8 @@ describe("folderPage", () => {
       path: "ops",
       parts: { notes: [note("x", { path: "ops/x.md" })] },
     });
-    expect(folderPage(ops, { folderHref, filterForm: "" })).toBe(
-      `\n<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <span aria-current="page">ops</span></nav>\n<ul class="notes"><li><a href="/n/ops/x.md">x</a></li></ul>`,
+    expect(folderPage(ops, { folderHref })).toBe(
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/">Notes</a> / <span aria-current="page">ops</span></nav>\n<ul class="notes"><li><a href="/n/ops/x.md">x</a></li></ul>`,
     );
   });
 
@@ -73,10 +71,9 @@ describe("folderPage", () => {
     const odd = folder("x<y", { path: "x<y" });
     const options = {
       folderHref: (path: string): string => `/n/${path}?a=1&b=2`,
-      filterForm: "",
     };
     expect(folderPage(odd, options)).toBe(
-      `\n<nav class="crumbs" aria-label="Folder"><a href="/n/?a=1&amp;b=2">Notes</a> / <span aria-current="page">x&lt;y</span></nav>\n<p>No notes.</p>`,
+      `<nav class="crumbs" aria-label="Folder"><a href="/n/?a=1&amp;b=2">Notes</a> / <span aria-current="page">x&lt;y</span></nav>\n<p>No notes.</p>`,
     );
   });
 
@@ -104,8 +101,8 @@ describe("folderPage", () => {
         ],
       },
     });
-    expect(folderPage(root, { folderHref, filterForm: "" })).toBe(
-      `\n${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/docs"><span class="card-name">docs</span><span class="card-count">2 notes</span></a></li><li><a class="card" href="/n/ops"><span class="card-name">ops</span><span class="card-count">1 note</span></a></li></ul>`,
+    expect(folderPage(root, { folderHref })).toBe(
+      `${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/docs"><span class="card-name">docs</span><span class="card-count">2 notes</span></a></li><li><a class="card" href="/n/ops"><span class="card-name">ops</span><span class="card-count">1 note</span></a></li></ul>`,
     );
   });
 
@@ -122,8 +119,8 @@ describe("folderPage", () => {
         notes: [note("readme", { path: "readme.md" })],
       },
     });
-    expect(folderPage(root, { folderHref, filterForm: "" })).toBe(
-      `\n${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/ops"><span class="card-name">ops</span><span class="card-count">1 note</span></a></li></ul>\n<ul class="notes"><li><a href="/n/readme.md">readme</a></li></ul>`,
+    expect(folderPage(root, { folderHref })).toBe(
+      `${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/ops"><span class="card-name">ops</span><span class="card-count">1 note</span></a></li></ul>\n<ul class="notes"><li><a href="/n/readme.md">readme</a></li></ul>`,
     );
   });
 
@@ -141,10 +138,9 @@ describe("folderPage", () => {
     });
     const options = {
       folderHref: (path: string): string => `/n/${path}?x=1&y=2`,
-      filterForm: "",
     };
     expect(folderPage(root, options)).toBe(
-      `\n${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/ops?x=1&amp;y=2"><span class="card-name">&lt;b&gt;</span><span class="card-count">1 note</span></a></li></ul>`,
+      `${ROOT_CRUMB}\n<ul class="cards"><li><a class="card" href="/n/ops?x=1&amp;y=2"><span class="card-name">&lt;b&gt;</span><span class="card-count">1 note</span></a></li></ul>`,
     );
   });
 });
