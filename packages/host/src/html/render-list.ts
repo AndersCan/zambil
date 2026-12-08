@@ -24,15 +24,16 @@ interface CloseLevelsOptions {
 /**
  * HTML for a list's items, nested by `depth`. Items must come as `readList` gives them: the first at
  * depth 0, each at most one deeper than the one before. The outer list is `<ol>` when
- * `options.ordered`; each nested list is `<ol>` or `<ul>` by its first item's `ordered`, and closes with
- * the tag it opened with. An empty list gives `""`.
+ * `options.ordered`; each nested list is `<ol>` or `<ul>` by its first item's `ordered`. A nested item
+ * of the other kind closes that list and opens a new one of its own kind beside it. The outer list
+ * keeps its tag. An empty list gives `""`.
  */
 export function renderList(items: readonly ListItem[], options: RenderListOptions): string {
   const outer: ListTag = options.ordered ? "ol" : "ul";
   const firstStart = options.ordered && options.start !== 1 ? options.start : undefined;
   const [first, ...rest] = items;
   if (first === undefined) return "";
-  // open[depth] is the tag of the list open at that depth; a nested list keeps the tag it opened with.
+  // open[depth] is the tag of the list open at that depth; a nested item of the other kind replaces it.
   const open: ListTag[] = [outer];
   let html = openList({ tag: outer, start: firstStart }) + openItem(first, options);
   let previousDepth = first.depth;
