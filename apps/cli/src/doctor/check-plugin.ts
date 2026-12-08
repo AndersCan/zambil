@@ -1,5 +1,7 @@
 import { isZambilPlugin, opencodePlugin, pluginPath, settingsPath } from "../harness.ts";
 import type { CliConfig } from "../config.ts";
+import { existsSync } from "node:fs";
+import { freeBackupName } from "./free-backup-name.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
 import { readOptionalText } from "../install/text-file.ts";
 
@@ -25,9 +27,11 @@ export async function pluginProblems(config: CliConfig): Promise<PluginCheck> {
   }
   if (!isZambilPlugin(text.value)) {
     const quoted = quoteArgument(path);
+    const backup = quoteArgument(freeBackupName(path, { exists: existsSync }));
+    const keep = `mv ${quoted} ${backup}   # keep your plugin under another name`;
     return {
       problems: [`${path} is not a plugin that zambil wrote, so zambil does not run it.`],
-      fixes: [`mv ${quoted} ${quoted}.mine   # keep your plugin under another name`],
+      fixes: [keep],
     };
   }
   const expected = opencodePlugin({ settingsPath: settingsPath(config, "opencode") });

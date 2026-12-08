@@ -1,6 +1,8 @@
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { existsSync } from "node:fs";
+import { freeBackupName } from "./free-backup-name.ts";
 import { isNever } from "@zambil/core/is-never";
 import { locateRepo } from "@zambil/core/locate-repo";
 import { openRepo } from "../open-repo.ts";
@@ -18,14 +20,28 @@ export interface NotesFolderCheck {
   repo: ConfigurationRepo | undefined;
 }
 
-function sourceFixes(location: RepoLocation): string[] {
+interface SourceFixesOptions {
+  notAFolder: boolean;
+  exists: (candidate: string) => boolean;
+}
+
+function sourceFixes(location: RepoLocation, options: SourceFixesOptions): string[] {
   const { source } = location;
   switch (source) {
-    case "user-config":
+    case "user-config": {
+      if (options.notAFolder) {
+        const quoted = quoteArgument(location.root);
+        const backup = quoteArgument(freeBackupName(location.root, { exists: options.exists }));
+        return [
+          "zambil init <new folder>   # if you moved the folder",
+          `mv ${quoted} ${backup}   # move the file out of the way, then run zambil init to start over`,
+        ];
+      }
       return [
         "zambil init <new folder>   # if you moved the folder",
         "zambil init   # to start over with a new, empty folder there",
       ];
+    }
     case "environment":
       return ["unset ZAMBIL_REPO   # then zambil reads the user config file, or run zambil init"];
     case "flag": {
@@ -61,6 +77,7 @@ export function checkNotesFolder(
     };
   }
   const [text = "", ...details] = opened.error.split("\n");
-  const fixes = sourceFixes(located.value);
+  const notAFolder = text === `The configuration repo ${located.value.root} is not a folder.`;
+  const fixes = sourceFixes(located.value, { notAFolder, exists: existsSync });
   return { result: { level: "fail", text, details, fixes }, repo: undefined };
 }

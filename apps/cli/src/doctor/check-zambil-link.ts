@@ -4,6 +4,7 @@ import { readFile, realpath } from "node:fs/promises";
 import type { CheckResult } from "./check-result.ts";
 import { harness } from "../harness.ts";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
+import { quoteArgument } from "@zambil/core/quote-argument";
 import { wrap } from "@zambil/core/either";
 /** The line that ends a launcher script of pnpm, with the file that it runs. */
 const shimTarget = /^# cmd-shim-target=(?<target>.+)$/m;
@@ -23,6 +24,8 @@ async function runFile(program: string): Promise<string> {
 export interface CheckZambilLinkOptions {
   searchPath: string[];
   home: string;
+  /** The zambil that runs now. Defaults to this program's own main file. */
+  thisZambil?: string;
 }
 
 /** Whether `zambil` is on the `PATH`, and whether it runs the zambil that runs now. */
@@ -39,13 +42,16 @@ export async function checkZambilLink(
       fixes: [npmInstallCommand],
     };
   }
-  const [target, here] = await Promise.all([runFile(zambilPath), runFile(mainPath())]);
+  const [target, here] = await Promise.all([
+    runFile(zambilPath),
+    runFile(options.thisZambil ?? mainPath()),
+  ]);
   if (target === here) {
     return { level: "ok", text: `zambil on your PATH is ${zambilPath}, which runs ${target}.` };
   }
   const text = `zambil on your PATH is ${zambilPath}, which runs ${target}, not this zambil ${here}.`;
   const details = ["The hooks run the zambil on your PATH."];
-  const link = `mkdir -p ~/.local/bin && ln -sf ${here} ~/.local/bin/zambil`;
+  const link = `mkdir -p ~/.local/bin && ln -sf ${quoteArgument(here)} ~/.local/bin/zambil`;
   const linkDir = join(options.home, ".local", "bin");
   const linkIndex = searchPath.indexOf(linkDir);
   const otherIndex = searchPath.indexOf(dirname(zambilPath));

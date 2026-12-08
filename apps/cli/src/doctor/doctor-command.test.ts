@@ -19,6 +19,7 @@ import { harness } from "../harness.ts";
 import { installCommand } from "../install/install-command.ts";
 import { join } from "node:path";
 import { npmInstallCommand } from "../install/hook-line/npm-install-command.ts";
+import { quoteArgument } from "@zambil/core/quote-argument";
 import { promisify } from "node:util";
 import { runChecks } from "./doctor-command.ts";
 import { uninstallCommand } from "../install/uninstall-command.ts";
@@ -156,6 +157,45 @@ describe("zambil doctor", () => {
       },
       { level: "skip", text: "Similar notes: needs the notes folder." },
     ]);
+  });
+
+  test("does not offer zambil init as a start-over when the configured notes path is a file", async () => {
+    const setup = await installedSetup();
+    await rm(setup.repo, { recursive: true });
+    await writeFile(setup.repo, "not a folder\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const notes = results.find((result) => result.text.includes("is not a folder"));
+    const configPath = join(setup.home, ".config", "zambil", "config.json");
+    const quoted = quoteArgument(setup.repo);
+    expect(notes).toEqual({
+      level: "fail",
+      text: `The configuration repo ${setup.repo} is not a folder.`,
+      details: [
+        `The path comes from "repo": ${JSON.stringify(setup.repo)} in ${configPath}.`,
+        "Fix the path in that file, or run `zambil init` to set up zambil.",
+      ],
+      fixes: [
+        "zambil init <new folder>   # if you moved the folder",
+        `mv ${quoted} ${quoteArgument(`${setup.repo}.mine`)}   # move the file out of the way, then run zambil init to start over`,
+      ],
+    });
+  });
+
+  test("moves a file that is not a folder to a free name, without overwriting an earlier backup", async () => {
+    const setup = await installedSetup();
+    await rm(setup.repo, { recursive: true });
+    await writeFile(setup.repo, "not a folder\n");
+    await writeFile(`${setup.repo}.mine`, "older backup\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const notes = results.find((result) => result.text.includes("is not a folder"));
+    const quoted = quoteArgument(setup.repo);
+    expect(notes).toMatchObject({
+      fixes: [
+        "zambil init <new folder>   # if you moved the folder",
+        `mv ${quoted} ${quoteArgument(`${setup.repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
+      ],
+    });
+    expect(await readFile(`${setup.repo}.mine`, "utf8")).toBe("older backup\n");
   });
 
   test("reports a note that names a new hook and a missing model, and exits with 1", async () => {
@@ -476,6 +516,26 @@ describe("zambil doctor", () => {
       details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
       fixes: [
         `mv ${plugin} ${plugin}.mine   # keep your plugin under another name`,
+        "zambil install --harness opencode",
+      ],
+    });
+  });
+
+  test("keeps an earlier plugin backup when the fix moves a foreign plugin aside, under a free name", async () => {
+    const setup = await openCodeSetup();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    const backup = `${plugin}.mine`;
+    await writeFile(setup.settings, "{}");
+    await writeFile(plugin, "user plugin v2\n");
+    await writeFile(backup, "older user backup\n");
+    const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
+    const hooks = results.find((result) => result.text.includes(setup.settings));
+    expect(hooks).toEqual({
+      level: "fail",
+      text: `${setup.settings} has no zambil hook, so no note reaches OpenCode.`,
+      details: [`${plugin} is not a plugin that zambil wrote, so zambil does not run it.`],
+      fixes: [
+        `mv ${plugin} ${backup}.1   # keep your plugin under another name`,
         "zambil install --harness opencode",
       ],
     });
