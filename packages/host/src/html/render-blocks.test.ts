@@ -190,6 +190,18 @@ describe("notes from real use", () => {
     );
   });
 
+  test("a numbered item beside a bullet at the same nested depth starts its own list", () => {
+    expect(renderNote("- a\n  - b\n  1. c")).toStrictEqual(
+      "<ul><li>a<ul><li>b</li></ul><ol><li>c</li></ol></li></ul>",
+    );
+  });
+
+  test("a numbered item beside a bullet at a deeper indent starts its own list", () => {
+    expect(renderNote("- a\n    - b\n  1. c")).toStrictEqual(
+      "<ul><li>a<ul><li>b</li></ul><ol><li>c</li></ol></li></ul>",
+    );
+  });
+
   test("a tag on the second line of a paragraph is a tag", () => {
     expect(renderNote("first line\n#todo")).toStrictEqual(
       '<p>first line<br>\n<span class="tag">#todo</span></p>',
