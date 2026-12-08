@@ -39,6 +39,8 @@ interface LoadedModel {
 
 interface BatchOptions {
   texts: string[];
+  prefix: string;
+  keep: "start" | "end";
 }
 
 interface TensorOptions {
@@ -72,7 +74,14 @@ async function embedBatch(
   const { model, session, vocabulary } = loaded;
   const ids: number[][] = [];
   for (const text of options.texts) {
-    ids.push(tokenize(text, { vocabulary, maxTokens: model.maxTokens }));
+    ids.push(
+      tokenize(text, {
+        vocabulary,
+        maxTokens: model.maxTokens,
+        prefix: options.prefix,
+        keep: options.keep,
+      }),
+    );
   }
   const width = Math.max(...ids.map((row) => row.length));
   const mask = ids.map((row) => row.map(() => 1));
@@ -105,7 +114,7 @@ async function embedAll(
   const vectors: Float32Array[] = [];
   for (let start = 0; start < options.texts.length; start += batchSize) {
     const texts = options.texts.slice(start, start + batchSize);
-    const batch = await embedBatch(loaded, { texts });
+    const batch = await embedBatch(loaded, { texts, prefix: options.prefix, keep: options.keep });
     if (!batch.ok) return batch;
     vectors.push(...batch.value);
   }
@@ -134,8 +143,11 @@ export async function openEmbedder(
   return right({
     modelKey: modelKeyOf(model),
     embed: (texts, embedOptions) => {
-      const prefix = embedOptions.role === "query" ? model.queryPrefix : model.documentPrefix;
-      return embedAll(loaded, { texts: texts.map((text) => `${prefix}${text}`) });
+      const isQuery = embedOptions.role === "query";
+      const prefix = isQuery ? model.queryPrefix : model.documentPrefix;
+      // A query keeps its end, so the question at the end of a long paste is embedded. A document keeps its start.
+      const keep = isQuery ? "end" : "start";
+      return embedAll(loaded, { texts, prefix, keep });
     },
   });
 }

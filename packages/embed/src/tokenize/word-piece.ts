@@ -91,10 +91,17 @@ function splitWord(word: string, vocabulary: WordPieceVocabulary): number[] {
   return pieces;
 }
 
-/** The vocabulary, and the most tokens the model reads, with the start and end tokens. */
+/**
+ * The vocabulary, and the most tokens the model reads, with the start and end tokens. A `prefix` is
+ * tokenized first and always kept, such as a query instruction. The text fills the tokens left after
+ * the prefix: `keep: "start"` keeps its first tokens, and `keep: "end"` keeps its last tokens, so a
+ * question at the end of a long paste is not cut. Only the start or the end of the text is read.
+ */
 export interface TokenizeOptions {
   vocabulary: WordPieceVocabulary;
   maxTokens: number;
+  prefix?: string;
+  keep?: "start" | "end";
 }
 
 /**
@@ -104,18 +111,51 @@ export interface TokenizeOptions {
  */
 const charactersPerToken = 100;
 
+function wordIds(text: string, vocabulary: WordPieceVocabulary): number[] {
+  const ids: number[] = [];
+  for (const word of splitWords(normalize(text))) ids.push(...splitWord(word, vocabulary));
+  return ids;
+}
+
 /**
  * Turns a text into token ids the way a lowercase BERT tokenizer does: it lowercases, strips accents,
  * splits on spaces and punctuation, splits each word into the longest known pieces, and adds the start
- * and end tokens. A text that is too long is cut at the end.
+ * and end tokens. A `prefix` comes first and is always kept. The text fills the rest of `maxTokens`:
+ * from its start by default, or from its end with `keep: "end"`.
  */
 export function tokenize(text: string, options: TokenizeOptions): number[] {
-  const { vocabulary, maxTokens } = options;
+  const { vocabulary, maxTokens, prefix = "", keep = "start" } = options;
+  const room = Math.max(0, maxTokens - 2);
+  const prefixIds = wordIds(prefix, vocabulary).slice(0, room);
+  const budget = room - prefixIds.length;
+  const fill: FillOptions = { vocabulary, maxTokens, budget };
+  const ids = keep === "end" ? endTokens(text, fill) : startTokens(text, fill);
+  return [vocabulary.start, ...prefixIds, ...ids, vocabulary.end];
+}
+
+/** What fills the tokens after the prefix: the vocabulary, the model's limit and how many tokens fit. */
+interface FillOptions {
+  vocabulary: WordPieceVocabulary;
+  maxTokens: number;
+  budget: number;
+}
+
+/** The first tokens of the text, reading only its first characters. */
+function startTokens(text: string, options: FillOptions): number[] {
+  const { vocabulary, maxTokens, budget } = options;
   const ids: number[] = [];
   const readable = text.slice(0, maxTokens * charactersPerToken);
   for (const word of splitWords(normalize(readable))) {
     ids.push(...splitWord(word, vocabulary));
-    if (ids.length >= maxTokens - 2) break;
+    if (ids.length >= budget) break;
   }
-  return [vocabulary.start, ...ids.slice(0, maxTokens - 2), vocabulary.end];
+  return ids.slice(0, budget);
+}
+
+/** The last tokens of the text, reading only its last characters. */
+function endTokens(text: string, options: FillOptions): number[] {
+  const { vocabulary, maxTokens, budget } = options;
+  const readable = text.slice(-maxTokens * charactersPerToken);
+  const ids = wordIds(readable, vocabulary);
+  return ids.slice(Math.max(0, ids.length - budget));
 }

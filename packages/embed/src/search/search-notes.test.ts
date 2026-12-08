@@ -25,7 +25,7 @@ async function openSearchModel() {
 
 describe("searchNotes", () => {
   test(
-    'finds 65 of the 107 expected notes on 55 notes, "iterating" included, with 28 known false matches',
+    'finds 66 of the 107 expected notes on 55 notes, "iterating" included, with 28 known false matches',
     { timeout: 120_000 },
     async () => {
       const repo = loadRepo(proseRepo);
@@ -61,7 +61,7 @@ describe("searchNotes", () => {
         // two notes of one prompt score 0.0005 apart, and their order differs between machines
         falseMatches: falseMatches.toSorted(),
       }).toEqual({
-        found: 65,
+        found: 66,
         findsIterating: true,
         falseMatches: [
           "my branch is behind main -> branches",
@@ -124,6 +124,34 @@ describe("searchNotes", () => {
         result.ok ? result.value.matches.map((match) => match.note.name) : result.error,
       );
       expect(found).toEqual([["counter"], ["counter"], [], []]);
+    },
+  );
+
+  test(
+    "finds a note for a question at the end of a long pasted log",
+    { timeout: 120_000 },
+    async () => {
+      const root = await writeTestRepo({
+        "blog.md": "---\ndescription: How to deploy the blog.\n---\n",
+      });
+      const repo = loadRepo(root);
+      if (!repo.ok) throw new Error(repo.error.message);
+      const embedder = await openSearchModel();
+      const indexFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const log = Array.from({ length: 40 }, (_, line) => {
+        const second = String(line).padStart(2, "0");
+        return `2026-12-08T10:00:${second} ERROR worker-${line} timeout after 30s`;
+      }).join("\n");
+      const text = `${log}\nhow do I deploy the blog?`;
+      const result = await searchNotes(repo.value, {
+        embedder,
+        now: new Date(),
+        cacheFolder: indexFolder,
+        text,
+      });
+      expect(
+        result.ok ? result.value.matches.map((match) => match.note.name) : result.error,
+      ).toEqual(["blog"]);
     },
   );
 
