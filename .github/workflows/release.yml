@@ -77,7 +77,10 @@ jobs:
 
       # pnpm replaces `catalog:` and `workspace:*` with versions. npm does not.
       - name: Pack
-        run: pnpm --filter zambil pack --pack-destination "$RUNNER_TEMP/package"
+        run: |
+          # The tag job reads this commit back from npm, as gitHead, to tag the commit that was published.
+          jq --arg sha "$GITHUB_SHA" '.gitHead = $sha' apps/cli/package.json > "$RUNNER_TEMP/package.json" && mv "$RUNNER_TEMP/package.json" apps/cli/package.json
+          pnpm --filter zambil pack --pack-destination "$RUNNER_TEMP/package"
 
       - name: Upload the package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -126,11 +129,21 @@ jobs:
       - name: Create the tag and the GitHub release
         run: |
           gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && exit 0
-          # publish ran: tag the commit npm received. Otherwise npm already had the version: tag the commit that first set it.
+          # publish ran: tag the commit npm received. Otherwise npm already had the version: tag the commit npm got, as its gitHead, if this repo has it. If not, tag the commit that first set the version.
           if [ "$PUBLISHED" = true ]; then
             commit=$GITHUB_SHA
           else
-            commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
+            # A 404 means npm has no such version, so there is no gitHead to read. Any other failure stops the step.
+            packument=$(mktemp)
+            status=$(curl -sS --retry 3 -o "$packument" -w '%{http_code}' "https://registry.npmjs.org/zambil/$VERSION")
+            case "$status" in
+              200) commit=$(jq -r '.gitHead // empty' "$packument") ;;
+              404) commit= ;;
+              *) echo "The npm registry answered $status for zambil@$VERSION" >&2; exit 1 ;;
+            esac
+            if [ -z "$commit" ] || ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
+              commit=$(git log --format=%H -S"\"version\": \"$VERSION\"" -- apps/cli/package.json | tail -1)
+            fi
             test -n "$commit" || { echo "No commit sets zambil $VERSION in apps/cli/package.json" >&2; exit 1; }
           fi
           gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$commit" \

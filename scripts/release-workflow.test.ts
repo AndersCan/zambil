@@ -76,7 +76,7 @@ function repoWithVersionCommits(versions: string[]): { dir: string; commits: str
 function runReleaseStep(
   repo: string,
   env: Record<string, string>,
-): { status: number; stderr: string; calls: string[] } {
+): { status: number; stderr: string; calls: string[]; curlCalls: string[] } {
   const bin = mkdtempSync(join(tmpdir(), "release-bin-"));
   dirs.push(bin);
   const stub = join(bin, "gh");
@@ -96,7 +96,23 @@ function runReleaseStep(
     ].join("\n"),
   );
   chmodSync(stub, 0o755);
+  // The release step asks npm for the version's gitHead. The stub writes STUB_PACKUMENT to the -o file, prints STUB_STATUS (default 200) for -w, and exits with STUB_CURL_EXIT if set.
+  const curl = join(bin, "curl");
+  writeFileSync(
+    curl,
+    [
+      "#!/bin/sh",
+      'echo "$@" >> "$CURL_LOG"',
+      '[ -z "$STUB_CURL_EXIT" ] || exit "$STUB_CURL_EXIT"',
+      'out=/dev/null; while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; esac; shift; done',
+      'printf "%s" "$STUB_PACKUMENT" > "$out"',
+      'printf "%s" "${STUB_STATUS:-200}"',
+      "",
+    ].join("\n"),
+  );
+  chmodSync(curl, 0o755);
   const log = join(bin, "gh.log");
+  const curlLog = join(bin, "curl.log");
   const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], {
     cwd: repo,
     encoding: "utf8",
@@ -104,6 +120,7 @@ function runReleaseStep(
       ...process.env,
       PATH: `${bin}:${process.env.PATH}`,
       GH_LOG: log,
+      CURL_LOG: curlLog,
       GH_TOKEN: "stub",
       GITHUB_REPOSITORY: "AndersCan/zambil",
       GITHUB_SHA: git(repo, "rev-parse", "HEAD"),
@@ -113,7 +130,8 @@ function runReleaseStep(
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
-  return { status: result.status ?? 1, stderr: result.stderr, calls };
+  const curlCalls = existsSync(curlLog) ? readFileSync(curlLog, "utf8").trim().split("\n") : [];
+  return { status: result.status ?? 1, stderr: result.stderr, calls, curlCalls };
 }
 
 test("the release step tags the commit that the push ran on when publish succeeded", () => {
@@ -129,6 +147,39 @@ test("the release step tags the commit that the push ran on when publish succeed
 test("the release step tags the oldest commit that set the version when npm already had it", () => {
   const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
   const result = runReleaseStep(dir, { PUBLISHED: "false" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step tags the commit npm got as gitHead when npm already had the version", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0", gitHead: commits[2] });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[2] });
+});
+
+test("the release step tags the oldest commit that set the version when npm has no gitHead", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0" });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step tags the oldest commit that set the version when npm's gitHead is not in the repo", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const packument = JSON.stringify({ version: "0.2.0", gitHead: "0".repeat(40) });
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_PACKUMENT: packument });
   const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
   expect({
     status: result.status,
@@ -163,6 +214,40 @@ test("the release step fails after one create call when gh cannot create the rel
     failed: result.status !== 0,
     creates: result.calls.filter((call) => call.startsWith("release create")).length,
   }).toEqual({ failed: true, creates: 1 });
+});
+
+test("the release step fails without creating anything when the npm lookup fails", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_CURL_EXIT: "22" });
+  expect({
+    failed: result.status !== 0,
+    created: result.calls.some((call) => call.startsWith("release create")),
+  }).toEqual({ failed: true, created: false });
+});
+
+test("the release step falls back to the first version commit when npm answers 404", () => {
+  const { dir, commits } = repoWithVersionCommits(["0.2.0", "0.3.0", "0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_STATUS: "404" });
+  const create = result.calls.find((call) => call.startsWith("release create v0.2.0")) ?? "";
+  expect({
+    status: result.status,
+    target: /--target (\S+)/.exec(create)?.[1],
+  }).toEqual({ status: 0, target: commits[0] });
+});
+
+test("the release step fails without creating anything when the npm registry answers 500", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false", STUB_STATUS: "500" });
+  expect({
+    failed: result.status !== 0,
+    created: result.calls.some((call) => call.startsWith("release create")),
+  }).toEqual({ failed: true, created: false });
+});
+
+test("the release step retries the npm lookup", () => {
+  const { dir } = repoWithVersionCommits(["0.2.0"]);
+  const result = runReleaseStep(dir, { PUBLISHED: "false" });
+  expect(result.curlCalls.some((call) => call.includes("--retry 3"))).toBe(true);
 });
 
 test("the release step still creates the release when gh fails to view it", () => {
