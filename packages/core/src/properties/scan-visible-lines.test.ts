@@ -73,6 +73,80 @@ describe("scanVisibleLines", () => {
     ]);
   });
 
+  test("an indented line after a closing fence in a list item is text, so its comment still hides the rest", () => {
+    expect(scanVisibleLines("- item\n  ```\n  code\n  ```\n    %% x\nsecret line")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "code", text: "  ```", fence: "open" },
+      { kind: "code", text: "  code", fence: "inside" },
+      { kind: "code", text: "  ```", fence: "close" },
+      { kind: "text", text: "    " },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("an indented line four spaces past the content column of a list item is code", () => {
+    expect(scanVisibleLines("- item\n  ```\n  code\n  ```\n\n      %% x\nsecret")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "code", text: "  ```", fence: "open" },
+      { kind: "code", text: "  code", fence: "inside" },
+      { kind: "code", text: "  ```", fence: "close" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "      %% x" },
+      { kind: "text", text: "secret" },
+    ]);
+  });
+
+  test("a list item with a gap of three spaces has its content at the fourth column", () => {
+    expect(scanVisibleLines("-   item\n\n      %% x\nsecret")).toEqual([
+      { kind: "text", text: "-   item" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "      " },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("a list item with a gap of four spaces has its content at the fifth column", () => {
+    expect(scanVisibleLines("-    item\n\n      %% x\nsecret")).toEqual([
+      { kind: "text", text: "-    item" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "      " },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("a list item with a gap of five spaces has its content one column after the marker", () => {
+    expect(scanVisibleLines("-     item\n\n      %% x\nsecret")).toEqual([
+      { kind: "text", text: "-     item" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "      %% x" },
+      { kind: "text", text: "secret" },
+    ]);
+  });
+
+  test("a heading inside a list item keeps the list, so an indented line after it is still text", () => {
+    expect(scanVisibleLines("- item\n  ```\n  code\n  ```\n  # h\n    %% x\nsecret")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "code", text: "  ```", fence: "open" },
+      { kind: "code", text: "  code", fence: "inside" },
+      { kind: "code", text: "  ```", fence: "close" },
+      { kind: "text", text: "  # h" },
+      { kind: "text", text: "    " },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("a thematic break is not a list item", () => {
+    expect(scanVisibleLines("- item\n  ```\n  code\n  ```\n* * *\n    %% x\nsecret")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "code", text: "  ```", fence: "open" },
+      { kind: "code", text: "  code", fence: "inside" },
+      { kind: "code", text: "  ```", fence: "close" },
+      { kind: "text", text: "* * *" },
+      { kind: "text", text: "    %% x" },
+      { kind: "text", text: "secret" },
+    ]);
+  });
+
   test("an indented code block goes on over its next indented line", () => {
     expect(scanVisibleLines("    code\n    %% still code\n\nVisible")).toEqual([
       { kind: "text", text: "    code" },

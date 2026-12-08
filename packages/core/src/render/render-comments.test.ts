@@ -63,7 +63,7 @@ describe("renderNote with Obsidian comments", () => {
   });
 
   test("keeps a comment mark in an indented code block, also under a list item", async () => {
-    const files = { "host.md": "- item\n\n        %% code\n\n    %% more\n\nAfter.\n" };
+    const files = { "host.md": "- item\n\n        %% code\n\n      %% more\n\nAfter.\n" };
     const text = await render(files, "host");
     expect(text).toContain("%% code");
     expect(text).toContain("After.");
