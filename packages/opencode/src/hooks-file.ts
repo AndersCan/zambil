@@ -83,6 +83,7 @@ export function connectHooks(settings: HarnessSettings, options: ConnectOptions)
 
 /** The settings without the command lines that run `zambil hook`. Every other setting stays. */
 export function disconnectHooks(settings: HarnessSettings): Either<string, HarnessSettings> {
+  if (settings.hooks === undefined) return right(settings);
   const found = reportHooks(settings);
   if (!found.ok) return found;
   const kept: ConnectedHooks = {};
