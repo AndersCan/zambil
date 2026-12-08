@@ -46,6 +46,13 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
       return ["unset ZAMBIL_REPO   # then zambil reads the user config file, or run zambil init"];
     case "flag": {
       const folder = quoteArgument(location.root);
+      if (options.notAFolder) {
+        const backup = quoteArgument(freeBackupName(location.root, { exists: options.exists }));
+        return [
+          `mv ${folder} ${backup}   # move the file out of the way, then create the folder`,
+          `mkdir -p ${folder}   # or run zambil doctor --repo <the right folder>`,
+        ];
+      }
       return [`mkdir -p ${folder}   # or run zambil doctor --repo <the right folder>`];
     }
     default:
