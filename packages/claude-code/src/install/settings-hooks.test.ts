@@ -177,4 +177,14 @@ describe("a user's command that only mentions zambil hook", () => {
       value: { hooks: { Stop: [{ hooks: [userHook] }, { hooks: [zambil] }] } },
     });
   });
+
+  test("uninstallHooks keeps a user's hook with a quoted ; before zambil hook", () => {
+    const userHook = { type: "command", command: 'echo "done; zambil hook later"' };
+    const mine = { type: "command", command: "echo mine" };
+    const settingsWithUserHooks = { hooks: { Stop: [{ hooks: [userHook, mine] }] } };
+    expect(uninstallHooks(settingsWithUserHooks)).toEqual({
+      ok: true,
+      value: { hooks: { Stop: [{ hooks: [userHook, mine] }] } },
+    });
+  });
 });
