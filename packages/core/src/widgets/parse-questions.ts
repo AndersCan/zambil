@@ -16,6 +16,12 @@ interface PickProblemsOptions {
   choices: string[];
 }
 
+interface PickProblemOptions {
+  name: string;
+  value: unknown;
+  choices: string[];
+}
+
 interface OptionOfOptions {
   value: unknown;
   choices: string[];
@@ -24,7 +30,8 @@ interface OptionOfOptions {
 /**
  * Reads the YAML body of a `zambil-questions` block into its questions, or every problem found, each
  * prefixed with its question number. Problems come per question in rule order. A `recommend` or
- * `answer` that is null, omitted or `""` is left out of the question; a caller gets only set values.
+ * `answer` that is null or omitted is left out of the question; an `answer` of `""` is left out too,
+ * since it means the question is open. A `recommend` of `""` is not an option, so it is a problem.
  */
 export function parseQuestions(body: string): Either<string[], Question[]> {
   const loaded = loadBody(body);
@@ -98,13 +105,22 @@ function pickProblems(options: PickProblemsOptions): string[] {
   const problems: string[] = [];
   const recommendGiven = !isAbsent(item.recommend);
   if (recommendGiven && optionOf({ value: item.recommend, choices }) === undefined) {
-    problems.push("recommend must be one of the options");
+    problems.push(pickProblem({ name: "recommend", value: item.recommend, choices }));
   }
   const answerGiven = !isAbsent(item.answer) && item.answer !== "";
   if (answerGiven && optionOf({ value: item.answer, choices }) === undefined) {
-    problems.push("answer must be one of the options");
+    problems.push(pickProblem({ name: "answer", value: item.answer, choices }));
   }
   return problems;
+}
+
+function pickProblem(options: PickProblemOptions): string {
+  const { name, value, choices } = options;
+  const scalar = typeof value === "number" || typeof value === "boolean";
+  if (scalar && choices.includes(String(value))) {
+    return `${name} must be quoted text, as in "${String(value)}"`;
+  }
+  return `${name} must be one of the options`;
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {
