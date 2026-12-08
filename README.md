@@ -144,7 +144,7 @@ With pnpm, run `pnpm add -g zambil@latest`. If the new version writes other hook
 
 ### Switch from the install script
 
-An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script. If you made commits in the clone yourself, first save them to a bundle file, because removing the clone deletes them. `--all` saves every branch and tag, and the commit that is checked out even when no branch holds it. Commits that no branch or tag holds, except the checked-out one, are not in the bundle. Create a branch for each one you want to keep first. Uncommitted changes are not saved, so commit or copy them first:
+An earlier way to install zambil used `install.sh`. To switch to the npm package, remove the old command and its clone, install zambil, and connect the hooks again. These are the default paths of the script. If you made commits in the clone yourself, first save them to a bundle file, because removing the clone deletes them. `--all` saves every branch and tag, and the commit that is checked out even when no branch holds it. Commits that no branch or tag holds are not in the bundle, unless they are in the history of the checked-out commit. Create a branch for each one you want to keep first. Uncommitted changes are not saved, so commit or copy them first:
 
 ```sh
 if [ -d ~/.local/share/zambil ]; then
