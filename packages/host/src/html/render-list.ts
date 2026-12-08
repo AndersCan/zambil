@@ -37,12 +37,18 @@ export function renderList(items: readonly ListItem[], options: RenderListOption
   let html = openList({ tag: outer, start: firstStart }) + openItem(first, options);
   let previousDepth = first.depth;
   for (const listItem of rest) {
+    const tag: ListTag = listItem.ordered ? "ol" : "ul";
     if (listItem.depth > previousDepth) {
-      const tag: ListTag = listItem.ordered ? "ol" : "ul";
       open.push(tag);
       html += openList({ tag, start: undefined });
     } else {
       html += "</li>" + closeLevels({ open, from: previousDepth, to: listItem.depth });
+      if (listItem.depth > 0 && open[listItem.depth] !== tag) {
+        // A nested item of the other kind starts a new list beside the one it closes.
+        html += `</${open[listItem.depth]}>`;
+        open[listItem.depth] = tag;
+        html += openList({ tag, start: undefined });
+      }
     }
     html += openItem(listItem, options);
     previousDepth = listItem.depth;
