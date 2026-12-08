@@ -46,15 +46,27 @@ interface ContainsWordOptions {
   word: string;
 }
 
-const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const unspacedScripts = ["Han", "Hiragana", "Katakana", "Thai", "Lao", "Khmer", "Myanmar"];
+const wordClass = "[\\p{L}\\p{M}\\p{N}]";
+
+/** A character class of the scripts that do not put spaces between words. `scx` (script extensions) also takes in shared marks such as the prolonged sound mark `ー`. */
+function unspacedClass(): string {
+  let properties = "";
+  for (const script of unspacedScripts) properties += `\\p{scx=${script}}`;
+  return `[${properties}]`;
+}
 
 /**
  * True when the word occurs in the text with no letter, mark or digit on either side.
- * Japanese and Chinese do not put spaces between words, so a word with those characters matches as a plain substring.
+ * Japanese, Chinese, Thai and similar scripts do not put spaces between words, so a word with those characters matches as a plain substring.
+ * Ideographs and kana next to a word do not count as part of it, so `wifi` is found in `wifi設定`.
  */
 function containsWord(options: ContainsWordOptions): boolean {
   const { text, word } = options;
-  if (cjk.test(word)) return text.includes(word);
+  const unspaced = unspacedClass();
+  if (new RegExp(unspaced, "u").test(word)) return text.includes(word);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${escaped}(?![\\p{L}\\p{M}\\p{N}])`, "u").test(text);
+  const before = `(?<!(?!${unspaced})${wordClass})`;
+  const after = `(?!(?!${unspaced})${wordClass})`;
+  return new RegExp(`${before}${escaped}${after}`, "u").test(text);
 }
