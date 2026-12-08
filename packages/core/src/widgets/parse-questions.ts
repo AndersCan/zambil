@@ -16,6 +16,12 @@ interface PickProblemsOptions {
   choices: string[];
 }
 
+interface PickProblemOptions {
+  name: string;
+  value: unknown;
+  choices: string[];
+}
+
 interface OptionOfOptions {
   value: unknown;
   choices: string[];
@@ -99,13 +105,21 @@ function pickProblems(options: PickProblemsOptions): string[] {
   const problems: string[] = [];
   const recommendGiven = !isAbsent(item.recommend);
   if (recommendGiven && optionOf({ value: item.recommend, choices }) === undefined) {
-    problems.push("recommend must be one of the options");
+    problems.push(pickProblem({ name: "recommend", value: item.recommend, choices }));
   }
   const answerGiven = !isAbsent(item.answer) && item.answer !== "";
   if (answerGiven && optionOf({ value: item.answer, choices }) === undefined) {
-    problems.push("answer must be one of the options");
+    problems.push(pickProblem({ name: "answer", value: item.answer, choices }));
   }
   return problems;
+}
+
+function pickProblem(options: PickProblemOptions): string {
+  const { name, value, choices } = options;
+  if (typeof value !== "string" && choices.includes(String(value))) {
+    return `${name} must be quoted text, as in "${String(value)}"`;
+  }
+  return `${name} must be one of the options`;
 }
 
 function isMapping(value: unknown): value is Record<string, unknown> {
