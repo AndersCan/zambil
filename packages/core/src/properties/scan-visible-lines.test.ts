@@ -61,6 +61,18 @@ describe("scanVisibleLines", () => {
     ]);
   });
 
+  test("an indented code line after a closing fence does not open a comment", () => {
+    expect(scanVisibleLines("Intro line\n```\ncode\n```\n    %% hidden?\nsecret line\n")).toEqual([
+      { kind: "text", text: "Intro line" },
+      { kind: "code", text: "```", fence: "open" },
+      { kind: "code", text: "code", fence: "inside" },
+      { kind: "code", text: "```", fence: "close" },
+      { kind: "text", text: "    %% hidden?" },
+      { kind: "text", text: "secret line" },
+      { kind: "text", text: "" },
+    ]);
+  });
+
   test("an indented code block goes on over its next indented line", () => {
     expect(scanVisibleLines("    code\n    %% still code\n\nVisible")).toEqual([
       { kind: "text", text: "    code" },
