@@ -87,7 +87,7 @@ interface CacheTarget {
  */
 function cacheTarget(options: ParseNoteFilesOptions): CacheTarget | undefined {
   if (options.cacheFolder === undefined) return undefined;
-  const key = parserKey();
+  const key = parserKey(options.io);
   if (!key.ok) return undefined;
   const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
   return { cacheFolder: options.cacheFolder, parserKey: `${key.value} ${timeZone}` };
