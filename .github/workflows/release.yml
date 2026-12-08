@@ -69,6 +69,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install OpenCode for the end-to-end proof
+        run: npm install -g opencode-ai@1.19.6
+
       - name: Format, lint, typecheck and test
         run: pnpm run ready
 
