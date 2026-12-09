@@ -40,7 +40,7 @@ describe("createNoteText (contract)", () => {
   test("when the repo fails to load, the result is that message and nothing is written", async () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "Refresh today.", body },
+      { folder: "cache", name: "refresh-today", description: "Refresh today.", body, hooks: [] },
       {
         reload: () => left("the repo is broken"),
         index: indexOk,
@@ -62,6 +62,7 @@ describe("createNoteText (contract)", () => {
         name: "refresh-today",
         description: "Refresh today.",
         body: bodyWithFrontmatter,
+        hooks: [],
       },
       {
         reload: () => reloadFrom(root),
@@ -80,7 +81,13 @@ describe("createNoteText (contract)", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "   ", body: bodyWithFrontmatter },
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: "   ",
+        body: bodyWithFrontmatter,
+        hooks: [],
+      },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -109,7 +116,7 @@ describe("createNoteText (contract)", () => {
       throw new Error("saveNote accepted a name that is already taken");
     }
     const result = await createNoteText(
-      { folder: "cache", name: "deploy", description: "", body },
+      { folder: "cache", name: "deploy", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -132,7 +139,7 @@ describe("createNoteText (contract)", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "Refresh today.", body },
+      { folder: "cache", name: "refresh-today", description: "Refresh today.", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -154,7 +161,13 @@ describe("createNoteText (contract)", () => {
   test("a description that is spaces around the text is trimmed before it is quoted", async () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "  Refresh today.  ", body },
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: "  Refresh today.  ",
+        body,
+        hooks: [],
+      },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -179,6 +192,7 @@ describe("createNoteText (contract)", () => {
         name: "refresh-today",
         description: 'Use "quotes" and a colon: yes',
         body,
+        hooks: [],
       },
       {
         reload: () => reloadFrom(root),
@@ -199,7 +213,7 @@ describe("createNoteText (contract)", () => {
   test("an empty description saves the body as the whole text, with no frontmatter added", async () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body },
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -219,7 +233,7 @@ describe("createNoteText (contract)", () => {
   test("an empty folder saves the note at the repo root", async () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const result = await createNoteText(
-      { folder: "", name: "refresh-today", description: "", body },
+      { folder: "", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -240,7 +254,7 @@ describe("createNoteText (contract)", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     let clockReads = 0;
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body },
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: indexOk,
@@ -262,7 +276,7 @@ describe("createNoteText (contract)", () => {
     let reloads = 0;
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body },
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => {
           reloads += 1;
@@ -290,7 +304,7 @@ describe("createNoteText (contract)", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body },
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(left("the embedding model is not loaded")),
@@ -315,7 +329,7 @@ describe("createNoteText (contract)", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body },
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: () => Promise.reject("the index file is locked"),
@@ -333,6 +347,104 @@ describe("createNoteText (contract)", () => {
       warnings: [
         "cache/refresh-today.md: warning: zambil cannot add the note to the index for similar notes: the index file is locked",
       ],
+    });
+  });
+
+  test("a description and hooks save the note with both in its frontmatter, description first, and give its path", async () => {
+    const root = await writeTestRepo({ [deployPath]: deployText });
+    const warnings: string[] = [];
+    const result = await createNoteText(
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: "Refresh today.",
+        body,
+        hooks: ["session-start", "subagent-start"],
+      },
+      {
+        reload: () => reloadFrom(root),
+        index: indexOk,
+        now: fixedNow,
+        warn: (message) => warnings.push(message),
+      },
+    );
+    expect({
+      result,
+      text: readFileSync(join(root, newNotePath), "utf8"),
+      warnings,
+    }).toStrictEqual({
+      result: right(newNotePath),
+      text: '---\ndescription: "Refresh today."\nhooks: ["session-start", "subagent-start"]\n---\n\nBody text.\n',
+      warnings: [],
+    });
+  });
+
+  test("hooks with no description save the note with only the hooks in its frontmatter", async () => {
+    const root = await writeTestRepo({ [deployPath]: deployText });
+    const warnings: string[] = [];
+    const result = await createNoteText(
+      { folder: "cache", name: "refresh-today", description: "", body, hooks: ["session-start"] },
+      {
+        reload: () => reloadFrom(root),
+        index: indexOk,
+        now: fixedNow,
+        warn: (message) => warnings.push(message),
+      },
+    );
+    expect({
+      result,
+      text: readFileSync(join(root, newNotePath), "utf8"),
+      warnings,
+    }).toStrictEqual({
+      result: right(newNotePath),
+      text: '---\nhooks: ["session-start"]\n---\n\nBody text.\n',
+      warnings: [],
+    });
+  });
+
+  test("hooks with a body that has its own frontmatter are refused with the hooks message and nothing is written", async () => {
+    const root = await writeTestRepo({ [deployPath]: deployText });
+    const result = await createNoteText(
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: "",
+        body: bodyWithFrontmatter,
+        hooks: ["session-start"],
+      },
+      {
+        reload: () => reloadFrom(root),
+        index: indexOk,
+        now: fixedNow,
+        warn: () => {},
+      },
+    );
+    expect({ result, written: existsSync(join(root, newNotePath)) }).toStrictEqual({
+      result: left("Give the hooks in the form or in the frontmatter of the text, not both."),
+      written: false,
+    });
+  });
+
+  test("a failed reload is reported before the hooks refusal, and nothing is written", async () => {
+    const root = await writeTestRepo({ [deployPath]: deployText });
+    const result = await createNoteText(
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: "",
+        body: bodyWithFrontmatter,
+        hooks: ["session-start"],
+      },
+      {
+        reload: () => left("the repo is broken"),
+        index: indexOk,
+        now: fixedNow,
+        warn: () => {},
+      },
+    );
+    expect({ result, written: existsSync(join(root, newNotePath)) }).toStrictEqual({
+      result: left("the repo is broken"),
+      written: false,
     });
   });
 });

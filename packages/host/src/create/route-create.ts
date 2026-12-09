@@ -20,7 +20,7 @@ export interface NewPageResult {
 }
 
 /**
- * The empty new-note page for the folder named after `/new/`, decoded whole. `undefined` for other paths and
+ * The empty new-note page for the folder named after `/new/`, decoded whole, with no hook ticked. `undefined` for other paths and
  * for folders that do not exist; an escape that does not decode is an error naming the request path.
  */
 export function routeNewPage(
@@ -33,7 +33,7 @@ export function routeNewPage(
   const folder = findFolder(options.tree, { path: decoded.value });
   if (folder === undefined) return right(undefined);
   const body = formPageFor(folder, {
-    fields: { name: "", description: "", body: "" },
+    fields: { name: "", description: "", body: "", hooks: [] },
     message: undefined,
     token: options.token,
   });
@@ -63,7 +63,7 @@ export type CreateResult =
 /**
  * Creates a note from a posted new-note form and says what to answer: a redirect, the form again with the
  * refusal (422), or a plain status. Checks run in order (form, token, path, folder); a rejected `create`
- * rejects this too.
+ * rejects this too. An unknown hook is a 400. `create` gets the form's hooks, and a refusal keeps them ticked.
  */
 export async function routeCreate(
   request: CreateRequestBody,
@@ -83,6 +83,7 @@ export async function routeCreate(
     name: form.value.name,
     description: form.value.description,
     body: form.value.body,
+    hooks: form.value.hooks,
   };
   const outcome = await options.create({ folder: folder.path, ...fields });
   if (outcome.ok) {

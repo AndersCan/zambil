@@ -445,7 +445,7 @@ describe("routeFormPost", () => {
         body: "",
         location: "/path/cache%2Ftrip-plan.md",
       },
-      creates: [{ folder: "cache", ...createFields }],
+      creates: [{ folder: "cache", ...createFields, hooks: [] }],
     });
   });
 

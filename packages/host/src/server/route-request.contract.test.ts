@@ -1376,7 +1376,13 @@ describe("routeFormPost (contract)", () => {
     const fakes = formFakes({ create: right("cache/new-note.md") });
     await routeFormPost(saveRequestFor(newFolderUrl, tripWithToken), { ...options, ...fakes });
     expect(fakes.creates).toStrictEqual([
-      { folder: "cache", name: "Trip plan", description: "Packing and dates", body: "Pack light" },
+      {
+        folder: "cache",
+        name: "Trip plan",
+        description: "Packing and dates",
+        body: "Pack light",
+        hooks: [],
+      },
     ]);
   });
 

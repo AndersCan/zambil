@@ -25,7 +25,7 @@ describe("createNoteText", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const seen: string[] = [];
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body: "Body text.\n" },
+      { folder: "cache", name: "refresh-today", description: "", body: "Body text.\n", hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: (repo) => {
@@ -46,7 +46,7 @@ describe("createNoteText", () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const warnings: string[] = [];
     await createNoteText(
-      { folder: "cache", name: "refresh-today", description: "", body: "Body text.\n" },
+      { folder: "cache", name: "refresh-today", description: "", body: "Body text.\n", hooks: [] },
       {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
@@ -60,7 +60,13 @@ describe("createNoteText", () => {
   test("a description of only spaces and a body without frontmatter saves the body as it is", async () => {
     const root = await writeTestRepo({ [deployPath]: deployText });
     const result = await createNoteText(
-      { folder: "cache", name: "refresh-today", description: " \t ", body: "Body text.\n" },
+      {
+        folder: "cache",
+        name: "refresh-today",
+        description: " \t ",
+        body: "Body text.\n",
+        hooks: [],
+      },
       {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
@@ -86,6 +92,7 @@ describe("createNoteText", () => {
         name: "refresh-today",
         description: "Refresh today.",
         body: "---\ndescription: Other.\n---\nBody text.\n",
+        hooks: [],
       },
       {
         reload: () => reloadFrom(root),
@@ -108,7 +115,7 @@ describe("createNoteText", () => {
     let reloads = 0;
     const warnings: string[] = [];
     const result = await createNoteText(
-      { folder: "", name: "refresh-today", description: "", body: "Body text.\n" },
+      { folder: "", name: "refresh-today", description: "", body: "Body text.\n", hooks: [] },
       {
         reload: () => {
           reloads += 1;

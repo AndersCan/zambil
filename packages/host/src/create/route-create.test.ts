@@ -43,7 +43,7 @@ describe("routeNewPage", () => {
       value: {
         folder: findFolder(tree, { path: "ops" }),
         body: newNotePage(
-          { name: "", description: "", body: "" },
+          { name: "", description: "", body: "", hooks: [] },
           {
             action: newNotePath("ops"),
             cancelHref: folderPath("ops"),
@@ -62,7 +62,7 @@ describe("routeNewPage", () => {
       value: {
         folder: findFolder(tree, { path: "ops/inner" }),
         body: newNotePage(
-          { name: "", description: "", body: "" },
+          { name: "", description: "", body: "", hooks: [] },
           {
             action: newNotePath("ops/inner"),
             cancelHref: folderPath("ops/inner"),
@@ -94,7 +94,7 @@ describe("routeCreate", () => {
       status: 422,
       folder: findFolder(tree, { path: "ops" }),
       body: newNotePage(
-        { name: "Plan", description: "About it.", body: "Text\n" },
+        { name: "Plan", description: "About it.", body: "Text\n", hooks: [] },
         {
           action: newNotePath("ops"),
           cancelHref: folderPath("ops"),
@@ -113,7 +113,7 @@ describe("routeCreate", () => {
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/ops%2Finner%2Fy.md" });
     expect(fakes.creates).toStrictEqual([
-      { folder: "ops/inner", name: "Plan", description: "About it.", body: "Text\n" },
+      { folder: "ops/inner", name: "Plan", description: "About it.", body: "Text\n", hooks: [] },
     ]);
   });
 
@@ -125,7 +125,7 @@ describe("routeCreate", () => {
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/top2.md" });
     expect(fakes.creates).toStrictEqual([
-      { folder: "", name: "Plan", description: "About it.", body: "a\nb\n" },
+      { folder: "", name: "Plan", description: "About it.", body: "a\nb\n", hooks: [] },
     ]);
   });
 });
