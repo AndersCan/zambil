@@ -1,0 +1,77 @@
+import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
+import { checkSearchFiles } from "@zambil/embed/check-search-files";
+import { indexHint } from "../index/index-hint.ts";
+import { join } from "node:path";
+import { openRepo } from "../open-repo.ts";
+import { readFileSync } from "node:fs";
+import { renameNote } from "./rename-note.ts";
+import { repoFiles } from "@zambil/core/repo-files";
+
+function unsafeReadText(absolutePath: string): string | undefined {
+  try {
+    return readFileSync(absolutePath, "utf8");
+  } catch {
+    return undefined;
+  }
+}
+
+async function runRename(options: CommandRunOptions): Promise<ExitCode> {
+  const { output } = options;
+  const parsed = parseCommandArgs({
+    args: options.args,
+    options: sharedOptions,
+    allowPositionals: true,
+  });
+  if (!parsed.ok) {
+    output.error(`${parsed.error}\n${renameCommand.usage}\n`);
+    return 2;
+  }
+  const [name, newName] = parsed.value.positionals;
+  const takesTwoNames = parsed.value.positionals.length === 2 && name !== undefined;
+  if (!takesTwoNames || newName === undefined) {
+    output.error(`zambil rename needs a note name and a new name.\n${renameCommand.usage}\n`);
+    return 2;
+  }
+  const flag = parsed.value.values.repo;
+  const repo = openRepo({ flag, config: options.config });
+  if (!repo.ok) {
+    output.error(`${repo.error}\n`);
+    return 2;
+  }
+  const root = repo.value.root;
+  const renamed = renameNote(repo.value, {
+    name,
+    newName,
+    read: (path) => unsafeReadText(join(root, path)),
+    files: repoFiles(root),
+  });
+  if (!renamed.ok) {
+    output.error(`${renamed.error}\n`);
+    return 1;
+  }
+  const count = renamed.value.updatedNotes;
+  const noteWord = count === 1 ? "note" : "notes";
+  output.write(`Renamed ${name} to ${newName}. Updated links in ${count} ${noteWord}.\n`);
+
+  const reloaded = openRepo({ flag, config: options.config });
+  if (reloaded.ok) {
+    const files = await checkSearchFiles(reloaded.value, {
+      environment: options.config.environment,
+    });
+    if (files.unindexed > 0) {
+      output.write(`Run \`${indexHint(flag)}\` to update the search index.\n`);
+    }
+  }
+  return 0;
+}
+
+/** `zambil rename <name> <new-name>`: renames a note and rewrites the links to it in every note. */
+export const renameCommand: Command = {
+  summary: "Rename a note and update the links to it in every note.",
+  details:
+    "It renames the note file, then rewrites each [[link]] and ![[embed]] to the note. A name that is already used, or that is not a valid name, is refused, and nothing is changed.",
+  usage: "Usage: zambil rename [--repo <path>] <name> <new-name>",
+  options: [repoOptionHelp],
+  run: runRename,
+};

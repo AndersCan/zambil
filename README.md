@@ -87,6 +87,10 @@ After you add or change notes in your editor, run `zambil index`. It keeps the s
 
 `zambil list` lists your notes, `zambil list --tag <tag>` lists those with a tag, and `zambil load <name>` prints the content of a note. [`docs/notes.md`](docs/notes.md) describes every property, expiry, skills, scripts, agents, links and embeds.
 
+## Rename a note
+
+To rename a note, run `zambil rename <name> <new-name>`, for example `zambil rename draft-plan plan`. It renames the file, and it rewrites each `[[link]]` and `![[embed]]` to the note in every other note. If the new name is already used, or is not a valid name, nothing changes and zambil says why.
+
 ## Use an Obsidian vault that you have
 
 zambil reads the same properties, tags, links and embeds as Obsidian. It skips `.obsidian` and the other folders that start with `.`. You can connect a vault in two ways.
