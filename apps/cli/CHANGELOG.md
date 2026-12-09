@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+<sub>2026-12-09</sub>
+
+- _(minor)_
+  The Edit page of `zambil host` can load a source editor script from `/assets/editor.js` and adds it to the page when one is supplied. No editor ships in this release; the page stays a plain textarea.
+- _(patch)_ [user]: The Edit page in zambil host now loads the CodeMirror editor from the installed package.
+
 ## 0.4.0
 
 <sub>2026-12-08</sub>
