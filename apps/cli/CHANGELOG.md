@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.4.0
+
+<sub>2026-12-08</sub>
+
+- _(minor)_ `zambil check` reports a `zambil-questions` block that does not parse, and a `zambil-` widget that zambil does not have.
+- _(minor)_ `zambil host` serves a local, read-only page that shows each note as Obsidian does beside the text the agent reads.
+- _(minor)_
+  An expired note's `when-expired` note is now a standing request: when it says how to update the note, the agent follows it and saves the result, a new `expires` date included, without asking again. The expiry warning and `zambil save-guide` say so.
+- _(minor)_
+  `zambil host` shows notes as folders: a sidebar tree, a page per folder with cards and breadcrumbs, and a restyled note page that fits phones and dark mode.
+- _(minor)_
+  The hosted notes gain an Edit page: change a note in the browser, see a diff when the file changed on disk, and get the reason when a save is refused.
+- _(minor)_
+  `zambil host` gains a search box at the top of every page. It finds notes by name, alias, description, tag and text, ranks them and shows the matching line. `tag:`, `hook:`, `kind:` and `path:` narrow a search and replace the old tag and hook filter. A search for a note's exact name opens it, and `/` jumps to the box.
+- _(patch)_
+  A Markdown link to a note whose name has parentheses, such as `[text](Sub/with%20(paren).md)`, now resolves to that note instead of being dropped.
+- _(patch)_
+  The OpenCode plugin now stops a hook that runs too long along with every process it started, so a message is answered at the 10 second limit instead of waiting for a leftover background command.
+- _(patch)_
+  A request with a malformed address now gets a 400 reply and the host keeps running, and a Markdown link written with a tab inside a leading double slash is no longer emitted as a link to another site.
+- _(patch)_
+  Installing for OpenCode now keeps your own commands at every hook in zambil.json, and only replaces the zambil commands.
+  Installing for OpenCode no longer writes the zambil plugin when zambil.json cannot be read or changed, so the error is accurate.
+- _(patch)_
+  A `%%` in an indented code line right after a heading no longer hides the rest of the note.
+  A zambil tag split across two lines of a note is now escaped, so it can no longer close the note's block early.
+- _(patch)_
+  The note cache key now also covers the helpers outside the parser folders that the note parser imports, so a change to one of them parses every note again.
+- _(patch)_
+  A question's options must be text. An option that is a number, such as `options: [1, 2, 3]`, now gives an error that says to quote it, as in `"1"`.
+  A note with an empty `tools:` line now gets the same warning as one that lists tools.
+- _(patch)_
+  `zambil list` finds a note only when each word of the text is a whole word in its name, alias or description, so `net` no longer finds `internet-setup`. A `--verified` save no longer loads the search model, so a broken model cannot fail it. The message for a missing `zambil` program now also tells you to run `zambil install` after you reinstall it.
+- _(patch)_
+  Doctor now reports a foreign OpenCode plugin even when the OpenCode settings hold no zambil hook, and names the harness in its hooks failure line.
+  The OpenCode session-start hook no longer sends a system message about a missing notes folder, since OpenCode does not show it.
+- _(patch)_
+  When another zambil comes first on the PATH, doctor gives the PATH line too when `~/.local/bin` is not on the PATH, or says to remove the other zambil when it comes first. The fix line for a missing notes folder says that a bare `zambil init` starts over with a new, empty folder.
+- _(patch)_ The note cache reads and writes files only through handlers it is given, so its tests see every read.
+- _(patch)_ A numbered item nested beside a bullet at the same depth now starts its own list.
+- _(patch)_ An unquoted number in a question's answer or recommend now says to quote it, when the quoted option matches.
+- _(patch)_
+  List search now finds Thai, Lao, Khmer and Myanmar words inside unspaced text, and finds Latin words that touch Japanese or Chinese text.
+- _(patch)_ `zambil doctor` prints a link command that works when the zambil folder path has a space in it.
+- _(patch)_
+  `zambil doctor` no longer suggests `zambil init` to start over when the configured notes path is a file, and offers a `mv` that moves the file out of the way first.
+- _(patch)_
+  `zambil doctor` no longer offers a move that overwrites an earlier backup: the plugin and notes folder moves now go to the first free `.mine`, `.mine.1`, `.mine.2`, ... name, and the printed path is quoted as a whole.
+- _(patch)_
+  A Markdown link whose destination has nested balanced parentheses, such as `[text](Sub/a(b(c)).md)`, now resolves to its note instead of being dropped.
+- _(patch)_ An indented `%%` line right after a closing code fence no longer hides the rest of the note.
+- _(patch)_ A command that only mentions `zambil hook` inside another command is kept when zambil connects or disconnects hooks.
+- _(patch)_ Keep a Claude Code hook of the user's that only mentions `zambil hook`, as the OpenCode install already does.
+- _(patch)_ The OpenCode plugin stops waiting for a hook at the timeout, even when a child of the hook started its own session.
+- _(patch)_
+  The OpenCode plugin runs the zambil hook command from `zambil.json` for each message, even when the user has their own prompt hook first.
+- _(patch)_ `zambil uninstall --harness opencode` leaves a zambil.json with no zambil hooks as it was.
+- _(patch)_
+  Uninstalling for OpenCode with no `zambil.json` reports that there were no hooks to remove, and no longer writes the file.
+- _(patch)_ saveNote gains a replace mode that writes the whole text of an existing note as given.
+- _(patch)_
+  The Edit page of a hosted note now offers to discard your text and reload the note when the file changed on disk, and says "Saved." after a save.
+- _(patch)_ A long unbroken note or folder name wraps on a phone instead of making the hosted page scroll sideways.
+- _(patch)_
+  Similarity search reads the end of a prompt, so a question after a long pasted log still counts. Note descriptions still read from their start.
+- _(patch)_
+  The note editor answers 403 to a save whose form has every field except the token, as it does for a wrong token. "Saved." stays through the save's own reload, and the next change clears it.
+- _(patch)_
+  Connect and disconnect no longer treat a user's hook as zambil's when `zambil hook` appears after a `;` or other operator inside quotes.
+- _(patch)_
+  Doctor's printed fix for a notes path given by --repo that is a file now moves the file aside first, so the fix works when pasted.
+- _(patch)_
+  A shell-escaped quote outside quotes is now read as a literal, so a zambil hook after a `;` in such a command is still recognized. A backslash-escaped quote inside double quotes no longer ends the quoted text.
+
 ## 0.3.0
 
 <sub>2026-12-06</sub>
