@@ -124,4 +124,28 @@ describe("notePage", () => {
     );
     expect(page).toMatch(/<p>agent status: expired<\/p>/);
   });
+
+  it("puts an escaped Rename link after Edit and the backlinks HTML as is under the note", () => {
+    const view = {
+      name: "plain",
+      path: "notes/plain.md",
+      html: "<p>x</p>",
+      agentText: "text",
+      agentStatus: "shown" as const,
+      hooks: [],
+      triggers: [],
+      expiry: "never",
+      problems: [],
+    };
+    const page = notePage(view, {
+      editHref: "/e",
+      renameHref: '/r?a="b"',
+      backlinks: "<section>in</section>",
+    });
+    const plain = notePage(view, { editHref: "/e" });
+    const expected = plain
+      .replace("Edit</a></p>", 'Edit</a> <a href="/r?a=&quot;b&quot;">Rename</a></p>')
+      .replace("<article><p>x</p></article>", "<article><p>x</p><section>in</section></article>");
+    expect(page).toStrictEqual(expected);
+  });
 });

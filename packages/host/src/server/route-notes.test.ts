@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import { folderPath, notePath, routeFolder, routeNote } from "./route-notes.ts";
+import {
+  folderPath,
+  newNotePath,
+  notePath,
+  renamePath,
+  routeFolder,
+  routeNote,
+} from "./route-notes.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import type { NoteFolder } from "../nav/note-tree.ts";
@@ -119,5 +126,24 @@ describe("routeNote branches", () => {
       ok: false,
       error: "cannot decode /path/%E0%A4%A",
     });
+  });
+});
+
+describe("newNotePath", () => {
+  test("gives /new/ for the root", () => {
+    expect(newNotePath("")).toStrictEqual("/new/");
+  });
+
+  test("encodes a nested folder as one component", () => {
+    expect(newNotePath("my notes/a")).toStrictEqual("/new/my%20notes%2Fa");
+  });
+});
+
+describe("renamePath", () => {
+  test("encodes the note's path as one component after /rename/", async () => {
+    const notes = await sampleNotes();
+    const spaced = notes.find((note) => note.path === "notes/a b.md");
+    if (spaced === undefined) throw new Error("the sample has notes/a b.md");
+    expect(renamePath(spaced)).toStrictEqual("/rename/notes%2Fa%20b.md");
   });
 });

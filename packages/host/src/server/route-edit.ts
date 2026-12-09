@@ -186,12 +186,14 @@ function decodeAfterPrefix(
   }
 }
 
-interface TokenAcceptedOptions {
+/** The token a form posted, and this run's token. */
+export interface TokenAcceptedOptions {
   posted: string;
   expected: string;
 }
 
-function tokenAccepted(options: TokenAcceptedOptions): boolean {
+/** Whether a posted token is this run's token, compared in constant time. An empty run token accepts nothing. */
+export function tokenAccepted(options: TokenAcceptedOptions): boolean {
   if (options.expected === "") return false;
   const posted = digestOf(options.posted);
   const expected = digestOf(options.expected);

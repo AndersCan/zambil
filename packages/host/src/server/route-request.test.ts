@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import { left, right } from "@zambil/core/either";
 import {
+  routeFormPage,
+  routeFormPost,
   routeRequest,
   type RouteRequestOptions,
   routeSaveRequest,
@@ -8,8 +10,10 @@ import {
 } from "./route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createHash } from "node:crypto";
+import { formFakes } from "./form-fakes.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
+import { renameStaleMessage } from "../rename/route-rename.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -42,6 +46,7 @@ async function optionsFor(sourceFiles: Record<string, string>): Promise<RouteReq
     port,
     token: "test-token",
     save: () => Promise.resolve(right(undefined)),
+    ...formFakes(),
   };
 }
 
@@ -61,6 +66,42 @@ interface StatusOfOptions {
 function statusOf(body: string, options: StatusOfOptions) {
   return { status: options.status, contentType: options.contentType, body };
 }
+
+describe("the form links on note and folder pages", () => {
+  const withSkill = {
+    ...files,
+    "skills/build/SKILL.md": "---\ndescription: Build.\n---\nBuild body.\n",
+  };
+
+  test("a note page links to its rename form, and a skill page does not", async () => {
+    const options = await optionsFor(withSkill);
+    const note = routeRequest(get("/path/ops%2Fdeploy.md"), options).body;
+    const skill = routeRequest(get("/path/skills%2Fbuild%2FSKILL.md"), options).body;
+    const renameLinks = {
+      note: note.includes('<a href="/rename/ops%2Fdeploy.md">Rename</a>'),
+      skill: skill.includes(">Rename</a>"),
+    };
+    expect(renameLinks).toStrictEqual({ note: true, skill: false });
+  });
+
+  test("a note page lists the notes that link to it under the note", async () => {
+    const options = await optionsFor({
+      ...files,
+      "notes/plan.md": "---\ndescription: Plan.\n---\nSee [[deploy#Steps|the steps]].\n",
+    });
+    const body = routeRequest(get("/path/ops%2Fdeploy.md"), options).body;
+    const section =
+      '<section class="backlinks" aria-label="Linked from"><h2>Linked from</h2><ul class="notes">' +
+      '<li><a href="/path/notes%2Fplan.md">plan</a><p class="description">Plan.</p></li></ul></section></article>';
+    expect(body.includes(section)).toBe(true);
+  });
+
+  test("a folder page links to the new-note form of that folder", async () => {
+    const options = await optionsFor(files);
+    const body = routeRequest(get("/folder/ops"), options).body;
+    expect(body.includes('<a href="/new/ops">New note</a>')).toBe(true);
+  });
+});
 
 describe("routeRequest", () => {
   test("a missing or wrong Host gets 403 whatever the path", async () => {
@@ -294,5 +335,267 @@ describe("routeSaveRequest", () => {
       options,
     );
     expect(answer).toStrictEqual({ status: 404, contentType: plainType, body: "Not Found" });
+  });
+});
+
+function titleOf(body: string): string | undefined {
+  return /<title>([^<]*)<\/title>/.exec(body)?.[1];
+}
+
+function errorTextOf(body: string): string | undefined {
+  return /<p class="error" role="alert">([\s\S]*?)<\/p>/.exec(body)?.[1];
+}
+
+describe("routeFormPage", () => {
+  test("a new-note path gives 200 html titled with its folder, and the root titled New note", async () => {
+    const options = await optionsFor(files);
+    const folder = routeFormPage("/new/cache", options);
+    const root = routeFormPage("/new/", options);
+    expect({
+      folder: {
+        status: folder.status,
+        contentType: folder.contentType,
+        title: titleOf(folder.body),
+      },
+      root: { status: root.status, title: titleOf(root.body) },
+    }).toStrictEqual({
+      folder: { status: 200, contentType: htmlType, title: "New note in cache" },
+      root: { status: 200, title: "New note" },
+    });
+  });
+
+  test("a new-note path with an unknown folder gets 404, and one that does not decode gets 400", async () => {
+    const options = await optionsFor(files);
+    expect({
+      unknown: routeFormPage("/new/nope", options).status,
+      undecodable: routeFormPage("/new/%E0%A4%A", options).status,
+    }).toStrictEqual({ unknown: 404, undecodable: 400 });
+  });
+
+  test("a rename path gives 200 html titled with the note's name", async () => {
+    const options = await optionsFor(files);
+    const response = routeFormPage("/rename/cache%2Frefresh.md", options);
+    expect({
+      status: response.status,
+      contentType: response.contentType,
+      title: titleOf(response.body),
+    }).toStrictEqual({ status: 200, contentType: htmlType, title: "Rename refresh" });
+  });
+
+  test("a rename path whose file cannot be read, or whose note is unknown, gets 404", async () => {
+    const options = await optionsFor(files);
+    const unreadable = routeFormPage("/rename/cache%2Frefresh.md", {
+      ...options,
+      read: () => undefined,
+    });
+    const unknown = routeFormPage("/rename/nope.md", options);
+    expect({ unreadable: unreadable.status, unknown: unknown.status }).toStrictEqual({
+      unreadable: 404,
+      unknown: 404,
+    });
+  });
+
+  test("a path that is neither form path gets 404 plain text", async () => {
+    const options = await optionsFor(files);
+    expect(routeFormPage("/other", options)).toStrictEqual({
+      status: 404,
+      contentType: plainType,
+      body: "Not Found",
+    });
+  });
+});
+
+describe("routeFormPost", () => {
+  const createFields = { name: "Trip plan", description: "Packing", body: "Pack light" };
+  const renameFields = { name: "fresh", hash: hashOf(files["cache/refresh.md"] ?? "") };
+
+  test("a foreign Host gets 403 before the method is checked", async () => {
+    const options = await optionsFor(files);
+    const answer = await routeFormPost(
+      { method: "GET", url: "/new/cache", host: "evil.example", body: "" },
+      options,
+    );
+    expect(answer).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a GET, or a POST to a path that is not a form, gets 405", async () => {
+    const options = await optionsFor(files);
+    const getAnswer = await routeFormPost(
+      { method: "GET", url: "/new/cache", host: validHost, body: "" },
+      options,
+    );
+    const save = await routeFormPost(
+      postOf("/save/cache%2Frefresh.md", { fields: { token: "test-token" } }),
+      options,
+    );
+    expect({ get: getAnswer.status, save: save.status }).toStrictEqual({ get: 405, save: 405 });
+  });
+
+  test("a create redirects to the new note and passes the folder and fields to create", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ create: right("cache/trip-plan.md") });
+    const answer = await routeFormPost(
+      postOf("/new/cache?x=1", { fields: { ...createFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({ answer, creates: fakes.creates }).toStrictEqual({
+      answer: {
+        status: 303,
+        contentType: plainType,
+        body: "",
+        location: "/path/cache%2Ftrip-plan.md",
+      },
+      creates: [{ folder: "cache", ...createFields }],
+    });
+  });
+
+  test("a create refused by create gives 422 with the form and the message, in html", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ create: left("Name already used") });
+    const answer = await routeFormPost(
+      postOf("/new/cache", { fields: { ...createFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({
+      status: answer.status,
+      contentType: answer.contentType,
+      title: titleOf(answer.body),
+      error: errorTextOf(answer.body),
+    }).toStrictEqual({
+      status: 422,
+      contentType: htmlType,
+      title: "New note in cache",
+      error: "Name already used",
+    });
+  });
+
+  test("a create without a name gets 400 and creates nothing", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ create: right("cache/x.md") });
+    const answer = await routeFormPost(
+      postOf("/new/cache", { fields: { description: "d", body: "b", token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({ answer, creates: fakes.creates }).toStrictEqual({
+      answer: { status: 400, contentType: plainType, body: "Bad Request" },
+      creates: [],
+    });
+  });
+
+  test("a create with a wrong token gets 403, and a create in an unknown folder gets 404", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ create: right("cache/x.md") });
+    const wrongToken = await routeFormPost(
+      postOf("/new/cache", { fields: { ...createFields, token: "nope" } }),
+      { ...options, ...fakes },
+    );
+    const unknownFolder = await routeFormPost(
+      postOf("/new/nope", { fields: { ...createFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({
+      wrongToken: wrongToken.status,
+      unknownFolder: unknownFolder.status,
+      creates: fakes.creates,
+    }).toStrictEqual({ wrongToken: 403, unknownFolder: 404, creates: [] });
+  });
+
+  test("a rename redirects to the note with saved=1 and passes the new name and hash to rename", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ rename: right("cache/fresh.md") });
+    const answer = await routeFormPost(
+      postOf("/rename/cache%2Frefresh.md", { fields: { ...renameFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({
+      location: answer.location,
+      status: answer.status,
+      calls: fakes.renames.map((call) => ({ path: call.note.path, options: call.options })),
+    }).toStrictEqual({
+      location: "/path/cache%2Ffresh.md?saved=1",
+      status: 303,
+      calls: [
+        {
+          path: "cache/refresh.md",
+          options: { newName: "fresh", expectedHash: renameFields.hash },
+        },
+      ],
+    });
+  });
+
+  test("a rename with a stale hash gets 409 with the stale message and renames nothing", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ rename: right("cache/fresh.md") });
+    const answer = await routeFormPost(
+      postOf("/rename/cache%2Frefresh.md", {
+        fields: { name: "fresh", hash: "0".repeat(64), token: "test-token" },
+      }),
+      { ...options, ...fakes },
+    );
+    expect({
+      status: answer.status,
+      error: errorTextOf(answer.body),
+      renames: fakes.renames,
+    }).toStrictEqual({ status: 409, error: renameStaleMessage, renames: [] });
+  });
+
+  test("a rename refused by rename gives 422 with the refusal's message", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ rename: left({ kind: "refused", message: "Link clash" }) });
+    const answer = await routeFormPost(
+      postOf("/rename/cache%2Frefresh.md", { fields: { ...renameFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({
+      status: answer.status,
+      contentType: answer.contentType,
+      error: errorTextOf(answer.body),
+    }).toStrictEqual({ status: 422, contentType: htmlType, error: "Link clash" });
+  });
+
+  test("a rename of an unknown note gets 404 and renames nothing", async () => {
+    const options = await optionsFor(files);
+    const fakes = formFakes({ rename: right("nope.md") });
+    const answer = await routeFormPost(
+      postOf("/rename/nope.md", { fields: { ...renameFields, token: "test-token" } }),
+      { ...options, ...fakes },
+    );
+    expect({ answer, renames: fakes.renames }).toStrictEqual({
+      answer: { status: 404, contentType: plainType, body: "Not Found" },
+      renames: [],
+    });
+  });
+});
+
+describe("the form paths reach their routes", () => {
+  test("a GET of a new-note or rename path answers its form page", async () => {
+    const options = await optionsFor(files);
+    const statuses = {
+      created: routeRequest(get("/new/ops"), options).status,
+      renamed: routeRequest(get("/rename/ops%2Fdeploy.md"), options).status,
+    };
+    expect(statuses).toStrictEqual({ created: 200, renamed: 200 });
+  });
+
+  test("a POST to a new-note or rename path goes to the form routes", async () => {
+    const fakes = formFakes({ create: right("ops/new.md"), rename: right("ops/shipped.md") });
+    const options = { ...(await optionsFor(files)), ...fakes };
+    const deployText = files["ops/deploy.md"] ?? "";
+    const created = await routeSaveRequest(
+      postOf("/new/ops", {
+        fields: { name: "new", description: "", body: "Text.\n", token: "test-token" },
+      }),
+      options,
+    );
+    const renamed = await routeSaveRequest(
+      postOf("/rename/ops%2Fdeploy.md", {
+        fields: { name: "shipped", hash: hashOf(deployText), token: "test-token" },
+      }),
+      options,
+    );
+    expect({ created: created.location, renamed: renamed.location }).toStrictEqual({
+      created: "/path/ops%2Fnew.md",
+      renamed: "/path/ops%2Fshipped.md?saved=1",
+    });
   });
 });

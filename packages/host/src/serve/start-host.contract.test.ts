@@ -4,6 +4,7 @@ import { type RunningHost, startHost, type StartHostOptions } from "./start-host
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
+import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
@@ -64,6 +65,7 @@ function startWithRoot(root: string, options: StartWithRootOptions = {}): Promis
     port: 0,
     token: "test-token",
     save: () => Promise.resolve(right(undefined)),
+    ...formFakes(),
     wording: testWording,
     reload: reloadFrom(root),
     now: fixedNow,
@@ -300,6 +302,7 @@ describe("startHost", () => {
       port: 0,
       token: "test-token",
       save: () => Promise.resolve(right(undefined)),
+      ...formFakes(),
       wording: testWording,
       reload: () => left("broken on purpose"),
       now: fixedNow,
@@ -391,6 +394,7 @@ function postOptionsFor(options: PostOptionsFor): StartHostOptions {
   return {
     port: 0,
     token: "test-token",
+    ...formFakes(),
     save: (...args) => {
       const [note, request] = args;
       options.calls.push({

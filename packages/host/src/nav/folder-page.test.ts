@@ -45,6 +45,13 @@ describe("folderPage", () => {
     );
   });
 
+  test("a new-note href puts an escaped New note link right after the crumbs", () => {
+    const root = folder("", { path: "" });
+    expect(folderPage(root, { folderHref, newNoteHref: '/new/"x"' })).toBe(
+      `${ROOT_CRUMB}\n<p class="note-actions"><a href="/new/&quot;x&quot;">New note</a></p>\n<p>No notes.</p>`,
+    );
+  });
+
   test("an empty root gives the root crumb and No notes", () => {
     const root = folder("", { path: "" });
     expect(folderPage(root, { folderHref })).toBe(`${ROOT_CRUMB}\n<p>No notes.</p>`);

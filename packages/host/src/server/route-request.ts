@@ -1,28 +1,41 @@
 import { buildNoteTree, type NoteFolder, type PlacedNote } from "../nav/note-tree.ts";
-import { editPath, routeEdit, routeSave } from "./route-edit.ts";
-import { folderPath, notePath, routeFolder, routeNote } from "./route-notes.ts";
 import type {
+  CreateNoteText,
   HostRequest,
   HostResponse,
   NoteSummary,
   ReadNoteFile,
+  RenameNoteText,
   SaveNoteText,
 } from "./host-types.ts";
+import { editPath, routeEdit, routeSave } from "./route-edit.ts";
+import {
+  folderPath,
+  newNotePath,
+  notePath,
+  renamePath,
+  routeFolder,
+  routeNote,
+} from "./route-notes.ts";
 import { renderNoteTree, type RenderNoteTreeOptions } from "../nav/render-note-tree.ts";
+import { routeCreate, routeNewPage } from "../create/route-create.ts";
+import { routeRename, routeRenamePage } from "../rename/route-rename.ts";
+import { backlinksSection } from "../page/backlinks-section.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { filterText } from "../search/search-query.ts";
+import { findBacklinks } from "../links/find-backlinks.ts";
 import { folderPage } from "../nav/folder-page.ts";
 import type { Note } from "@zambil/core/note";
 import { notePage } from "../page/note-page.ts";
 import { noteView } from "./note-view.ts";
 import { pageShell } from "../page/page-shell.ts";
-import { routeSearch } from "../search/route-search.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
+import { routeSearch } from "../search/route-search.ts";
 
 /**
  * The loaded repo, how to read a note file now, each note's search text by path (`readSearchBodies` in `search/search-body.ts`),
  * the clock, the agent tool's words, the bound port, this run's token (the editor's form carries it),
- * and how to save a note's new text.
+ * how to save a note's new text, how to create a note, and how to rename one.
  */
 export interface RouteRequestOptions {
   repo: ConfigurationRepo;
@@ -33,6 +46,8 @@ export interface RouteRequestOptions {
   port: number;
   token: string;
   save: SaveNoteText;
+  create: CreateNoteText;
+  rename: RenameNoteText;
   /** The editor bundle served at `/assets/editor.js`; undefined means no bundle: that path is 404 and the editor is a plain textarea. */
   editorScript?: string | undefined;
 }
@@ -40,7 +55,8 @@ export interface RouteRequestOptions {
 /**
  * Answers a GET with a page, or plain text for errors, after the Host and method checks; the sidebar
  * lists every note. `/search` goes to `routeSearch`. A folder path with a `tag` or `hook` is the old
- * filter: 303 to its search. `/edit/<encoded path>` is the editor, without live reload.
+ * filter: 303 to its search. `/edit/<encoded path>` is the editor, without live reload. `/new/` and
+ * `/rename/` paths go to `routeFormPage`. A note page lists the notes that link to it (`findBacklinks`).
  */
 export function routeRequest(request: HostRequest, options: RouteRequestOptions): HostResponse {
   if (!isAllowedHost(request.host, { port: options.port })) {
@@ -58,6 +74,7 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
   }
   if (path === editorAssetPath) return editorAssetResponse(options);
   if (path.startsWith("/edit/")) return editResponse(path, options);
+  if (isFormPath(path)) return routeFormPage(path, options);
   return noteResponse(path, {
     options,
     tree,
@@ -143,7 +160,10 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const folder = routed.value;
   if (folder === undefined) return plain(404, { text: "Not Found" });
-  const body = folderPage(folder, { folderHref: folderPath });
+  const body = folderPage(folder, {
+    folderHref: folderPath,
+    newNoteHref: newNotePath(folder.path),
+  });
   const title = folder.name === "" ? "Notes" : folder.name;
   return htmlPage({
     title,
@@ -170,7 +190,12 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
   });
   return htmlPage({
     title: note.name,
-    body: notePage(view, { editHref: editPath(note), saved }),
+    body: notePage(view, {
+      editHref: editPath(note),
+      saved,
+      renameHref: renameHrefOf(note),
+      backlinks: backlinksOf(note, options),
+    }),
     tree,
     current: { currentHref: notePath(note), currentFolder: undefined },
     reload: true,
@@ -185,6 +210,22 @@ function isAllowedHost(host: string | undefined, options: IsAllowedHostOptions):
   if (host === undefined) return false;
   const lower = host.toLowerCase();
   return lower === `127.0.0.1:${options.port}` || lower === `localhost:${options.port}`;
+}
+
+/** The "Linked from" section of a note: the notes whose links or embeds point to it. */
+function backlinksOf(note: Note, options: RouteRequestOptions): string {
+  const linking = findBacklinks(note, { repo: options.repo, read: options.read });
+  return backlinksSection(linking.map(summaryOf));
+}
+
+/** A skill takes its folder's name, so it has no rename form. */
+function renameHrefOf(note: Note): string | undefined {
+  return note.kind === "skill" ? undefined : renamePath(note);
+}
+
+/** The paths of the new-note and rename forms, which `routeFormPage` and `routeFormPost` answer. */
+function isFormPath(path: string): boolean {
+  return path.startsWith("/new/") || path.startsWith("/rename/");
 }
 
 function isFolderPath(path: string): boolean {
@@ -245,7 +286,8 @@ export interface SaveHostRequest extends HostRequest {
 
 /**
  * Answers a POST to `/save/<encoded path>`: 303 to the note when saved, the editor again (409 or 422),
- * or a plain error. Host and method checks come first.
+ * or a plain error. Host and method checks come first. A POST to a `/new/` or `/rename/` path goes to
+ * `routeFormPost`.
  */
 export async function routeSaveRequest(
   request: SaveHostRequest,
@@ -255,6 +297,8 @@ export async function routeSaveRequest(
     return plain(403, { text: "Forbidden" });
   }
   const { path } = splitUrl(request.url);
+  const isFormPost = request.method === "POST" && isFormPath(path);
+  if (isFormPost) return routeFormPost(request, options);
   if (request.method !== "POST" || !path.startsWith("/save/")) {
     return plain(405, { text: "Method Not Allowed" });
   }
@@ -280,3 +324,105 @@ const errorTexts: Record<400 | 403 | 404, string> = {
   403: "Forbidden",
   404: "Not Found",
 };
+
+/**
+ * Answers a GET of a form page (`/new/...` or `/rename/...`) as 200 HTML in the page shell, with no live reload.
+ * A bad path encoding is 400, and an unknown folder or note, or any other path, is 404; the errors are plain text.
+ */
+export function routeFormPage(path: string, options: RouteRequestOptions): HostResponse {
+  const tree = buildNoteTree(options.repo.notes.map(placedOf));
+  if (path.startsWith("/new/")) {
+    const routed = routeNewPage(path, { tree, token: options.token });
+    if (!routed.ok) return plain(400, { text: "Bad Request" });
+    const page = routed.value;
+    if (page === undefined) return plain(404, { text: "Not Found" });
+    return htmlPage({
+      title: newNoteTitleOf(page.folder),
+      body: page.body,
+      tree,
+      current: { currentHref: undefined, currentFolder: page.folder.path },
+      reload: false,
+    });
+  }
+  if (path.startsWith("/rename/")) {
+    const routed = routeRenamePage(path, {
+      notes: options.repo.notes,
+      read: options.read,
+      token: options.token,
+    });
+    if (!routed.ok) return plain(400, { text: "Bad Request" });
+    const page = routed.value;
+    if (page === undefined) return plain(404, { text: "Not Found" });
+    return htmlPage({
+      title: `Rename ${page.note.name}`,
+      body: page.body,
+      tree,
+      current: { currentHref: notePath(page.note), currentFolder: undefined },
+      reload: false,
+    });
+  }
+  return plain(404, { text: "Not Found" });
+}
+
+/**
+ * Answers a POST of a form (`/new/...` creates a note, `/rename/...` renames one): a redirect on success, the
+ * form again with its status on a refusal, or a plain error. A foreign Host is 403 and any other method 405.
+ */
+export async function routeFormPost(
+  request: SaveHostRequest,
+  options: RouteRequestOptions,
+): Promise<HostResponse> {
+  if (!isAllowedHost(request.host, { port: options.port })) {
+    return plain(403, { text: "Forbidden" });
+  }
+  if (request.method !== "POST") return plain(405, { text: "Method Not Allowed" });
+  const { path } = splitUrl(request.url);
+  const tree = buildNoteTree(options.repo.notes.map(placedOf));
+  if (path.startsWith("/new/")) {
+    const result = await routeCreate(
+      { requestPath: path, body: request.body },
+      { tree, token: options.token, create: options.create },
+    );
+    if (result.kind === "created") return redirect(result.location);
+    if (result.kind === "error") return plain(result.status, { text: errorTexts[result.status] });
+    return {
+      ...htmlPage({
+        title: newNoteTitleOf(result.folder),
+        body: result.body,
+        tree,
+        current: { currentHref: undefined, currentFolder: result.folder.path },
+        reload: false,
+      }),
+      status: result.status,
+    };
+  }
+  if (path.startsWith("/rename/")) {
+    const result = await routeRename(
+      { requestPath: path, body: request.body },
+      {
+        notes: options.repo.notes,
+        read: options.read,
+        token: options.token,
+        rename: options.rename,
+      },
+    );
+    if (result.kind === "renamed") return redirect(result.location);
+    if (result.kind === "error") return plain(result.status, { text: errorTexts[result.status] });
+    return {
+      ...htmlPage({
+        title: `Rename ${result.note.name}`,
+        body: result.body,
+        tree,
+        current: { currentHref: notePath(result.note), currentFolder: undefined },
+        reload: false,
+      }),
+      status: result.status,
+    };
+  }
+  return plain(405, { text: "Method Not Allowed" });
+}
+
+/** The title of a folder's new-note page: `New note` for the root, else `New note in <folder path>`. */
+function newNoteTitleOf(folder: NoteFolder): string {
+  return folder.path === "" ? "New note" : `New note in ${folder.path}`;
+}

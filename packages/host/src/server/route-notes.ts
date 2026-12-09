@@ -68,3 +68,13 @@ export function routeFolder(
   }
   return right(findFolder(options.tree, { path: decodedPath }));
 }
+
+/** The address of the new-note form of a folder: `/new/` and the folder's path through `encodeURIComponent` (`/new/` for the root). Its form posts there too. */
+export function newNotePath(folder: string): string {
+  return `/new/${encodeURIComponent(folder)}`;
+}
+
+/** The address of a note's rename form: `/rename/` and its repo-relative path through `encodeURIComponent`. Its form posts there too. */
+export function renamePath(note: Note): string {
+  return `/rename/${encodeURIComponent(note.path)}`;
+}

@@ -1,0 +1,166 @@
+import { describe, expect, test } from "vite-plus/test";
+import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
+import { loadRepo } from "../repo/load-repo.ts";
+import type { Note } from "../note/note.ts";
+import { parseNote } from "../note/parse-note.ts";
+import { planRename } from "./plan-rename.ts";
+import { writeTestRepo } from "../repo/write-test-repo.ts";
+
+async function loadNamed(files: Record<string, string>): Promise<ConfigurationRepo> {
+  const loaded = loadRepo(await writeTestRepo(files));
+  if (!loaded.ok) throw new Error(loaded.error.message);
+  return loaded.value;
+}
+
+interface NoteAtOptions {
+  path: string;
+}
+
+function noteAt(repo: ConfigurationRepo, options: NoteAtOptions): Note {
+  const note = repo.notes.find((candidate) => candidate.path === options.path);
+  if (note === undefined) throw new Error(`no note at ${options.path}`);
+  return note;
+}
+
+interface PlanAtOptions {
+  path: string;
+  newName: string;
+  unreadable?: string[];
+}
+
+async function planAt(files: Record<string, string>, options: PlanAtOptions) {
+  const repo = await loadNamed(files);
+  const unreadable = options.unreadable ?? [];
+  return planRename(noteAt(repo, { path: options.path }), {
+    repo,
+    newName: options.newName,
+    read: (filePath) => (unreadable.includes(filePath) ? undefined : files[filePath]),
+  });
+}
+
+describe("planRename unit", () => {
+  test("a skill is refused with the skill message", async () => {
+    const files = { "tools/SKILL.md": "---\ndescription: Tool.\n---\nUse it.\n" };
+    const result = await planAt(files, { path: "tools/SKILL.md", newName: "other" });
+    expect(result).toStrictEqual({
+      ok: false,
+      error:
+        "tools/SKILL.md is a skill, and a skill takes the name of its folder. Rename the folder instead.",
+    });
+  });
+
+  test("the renamed note's own text is read, and an unreadable one is refused by its path", async () => {
+    const result = await planAt(
+      { "old.md": "Old.\n" },
+      { path: "old.md", newName: "new", unreadable: ["old.md"] },
+    );
+    expect(result).toStrictEqual({ ok: false, error: "zambil cannot read old.md." });
+  });
+
+  test("a note already invalid before the rename does not block a rewrite of its links", async () => {
+    const broken = "---\nname: [\n---\nSee [[old]].\n";
+    const files = { "old.md": "Old.\n", "broken.md": broken };
+    const result = await planAt(files, { path: "old.md", newName: "new" });
+    expect(result).toStrictEqual({
+      ok: true,
+      value: {
+        from: "old.md",
+        to: "new.md",
+        text: "Old.\n",
+        rewrites: [
+          { path: "broken.md", before: broken, after: "---\nname: [\n---\nSee [[new]].\n" },
+        ],
+      },
+    });
+  });
+
+  test("a rename in one folder rewrites a link in another folder by name, keeping the folder", async () => {
+    const files = {
+      "ops/old.md": "Old steps.\n",
+      "team/guide.md": "Read [[ops/old|the steps]].\n",
+    };
+    const result = await planAt(files, { path: "ops/old.md", newName: "new" });
+    expect(result).toStrictEqual({
+      ok: true,
+      value: {
+        from: "ops/old.md",
+        to: "ops/new.md",
+        text: "Old steps.\n",
+        rewrites: [
+          {
+            path: "team/guide.md",
+            before: "Read [[ops/old|the steps]].\n",
+            after: "Read [[ops/new|the steps]].\n",
+          },
+        ],
+      },
+    });
+  });
+
+  test("a plain when-expired name is refused by its key, so a case change still counts", async () => {
+    const files = {
+      "old.md": "Old steps.\n",
+      "keep.md": "---\nexpires: 2026-11-28\nwhen-expired: OLD\n---\nKeep.\n",
+    };
+    const result = await planAt(files, { path: "old.md", newName: "fresh" });
+    expect(result).toStrictEqual({
+      ok: false,
+      error: 'keep.md names "old" in when-expired without [[ ]]. Write it as "[[old]]" first.',
+    });
+  });
+
+  test("a rewrite that breaks the name of another skill is refused as a skill error", async () => {
+    const files = {
+      "tools/SKILL.md": "---\ndescription: Tool.\nname: '[[old]]'\n---\nUse it.\n",
+      "old.md": "Old.\n",
+    };
+    const result = await planAt(files, { path: "old.md", newName: "new" });
+    expect(result).toStrictEqual({
+      ok: false,
+      error:
+        'The rename would make tools/SKILL.md invalid: `name` is "[[new]]", but a skill takes its folder name: "tools".',
+    });
+  });
+
+  test("a renamed note whose own when-expired is a plain old name is refused under its new path", async () => {
+    const files = {
+      "old.md": "---\nexpires: 2026-11-28\nwhen-expired: old\n---\nOld.\n",
+    };
+    const result = await planAt(files, { path: "old.md", newName: "fresh" });
+    expect(result).toStrictEqual({
+      ok: false,
+      error: 'fresh.md names "old" in when-expired without [[ ]]. Write it as "[[old]]" first.',
+    });
+  });
+
+  test("a rename that leaves an agent's `name` naming the old file is refused, not planned", async () => {
+    const files: Record<string, string> = {
+      "agents/reviewer.md":
+        "---\nname: reviewer\nagent: true\ndescription: Reviews a change.\n---\nReview it.\n",
+    };
+    const loaded = loadRepo(await writeTestRepo(files));
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const repo = loaded.value;
+    const note = repo.notes.find((candidate) => candidate.path === "agents/reviewer.md");
+    if (note === undefined) throw new Error("no note");
+    // Valid before the rename.
+    const beforeErrors = parseNote(files["agents/reviewer.md"] ?? "", {
+      file: { path: "agents/reviewer.md", name: "reviewer", kind: "note" },
+    }).problems.filter((problem) => problem.severity === "error");
+    expect(beforeErrors).toStrictEqual([]);
+
+    const planned = planRename(note, {
+      repo,
+      newName: "critic",
+      read: (path) => files[path],
+    });
+    // What the rename would write is an invalid note, when it is planned at all.
+    const afterErrors = planned.ok
+      ? parseNote(planned.value.text, {
+          file: { path: planned.value.to, name: "critic", kind: "note" },
+        }).problems.filter((problem) => problem.severity === "error")
+      : [];
+    expect(afterErrors).toStrictEqual([]);
+    expect(planned.ok).toBe(false);
+  });
+});

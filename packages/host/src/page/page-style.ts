@@ -74,6 +74,12 @@ button { font: inherit; cursor: pointer; color: #fff; background: var(--accent);
 .editor textarea { box-sizing: border-box; width: 100%; min-height: 65vh; padding: 0.75rem 1rem; font: 0.92rem/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); resize: vertical; tab-size: 2; }
 .editor textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .editor-actions { display: flex; gap: 1rem; align-items: center; margin: 0.75rem 0 0; }
+.new-note label, .rename label { display: block; margin: 0 0 0.75rem; }
+.new-note input, .rename input { box-sizing: border-box; display: block; width: 100%; margin-top: 0.25rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--field); border-radius: 6px; padding: 0.35rem 0.65rem; }
+.new-note input:focus-visible, .rename input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.new-note textarea { min-height: 40vh; }
+.backlinks { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.backlinks h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0.5rem 0; }
 .error { padding: 0.6rem 0.9rem; border-left: 3px solid #d1242f; background: #d1242f14; border-radius: 6px; }
 .notice { padding: 0.6rem 0.9rem; border-left: 3px solid #1a7f37; background: #1a7f3714; border-radius: 6px; }
 .conflict { margin: 0 0 1rem; }
