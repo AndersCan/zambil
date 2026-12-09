@@ -379,12 +379,18 @@ interface HookRowOptions {
   checked: boolean;
 }
 
+const hookWhen: Record<string, string> = {
+  "session-start": "new, cleared, compacted or resumed session",
+  prompt: "every prompt",
+  "subagent-start": "every subagent",
+};
+
 function hookRow(name: string, options: HookRowOptions): string {
   const tick = options.checked ? " checked" : "";
-  return `<label><input type="checkbox" name="hooks" value="${name}"${tick}> ${name}</label>`;
+  return `<label><input type="checkbox" name="hooks" value="${name}"${tick}> ${name} <span class="hook-when">(${hookWhen[name]})</span></label>`;
 }
 
-const hookLegend = `<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend>`;
+const hookLegend = `<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend>`;
 
 const newNoteOpsFormStart = `<form class="editor new-note" method="post" action="/new/ops"><input type="hidden" name="token" value="test-token">`;
 

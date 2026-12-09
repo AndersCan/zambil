@@ -25,3 +25,21 @@ describe("pageStyle", () => {
     );
   });
 });
+
+function rule(selector: string): string | undefined {
+  return pageStyle.split("\n").find((line) => line.startsWith(`${selector} {`));
+}
+
+describe("pageStyle hook choices", () => {
+  test("the hook fieldset is boxed with a border, padding and bottom margin", () => {
+    expect(rule(".new-note .hook-choices")).toBe(
+      ".new-note .hook-choices { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); }",
+    );
+  });
+
+  test("each hook label is an inline flex row with a gap and right margin", () => {
+    expect(rule(".new-note .hook-choices label")).toBe(
+      ".new-note .hook-choices label { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0 1.25rem 0 0; }",
+    );
+  });
+});

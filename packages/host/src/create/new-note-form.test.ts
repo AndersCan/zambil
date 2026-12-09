@@ -20,7 +20,7 @@ describe("newNotePage extra cases", () => {
         '<input type="hidden" name="token" value="T1">' +
         '<p><label>Name <input name="name" value="a" required></label></p>' +
         '<p><label>Description <input name="description" value="b"></label></p>' +
-        '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend><label><input type="checkbox" name="hooks" value="session-start"> session-start</label><label><input type="checkbox" name="hooks" value="prompt"> prompt</label><label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label></fieldset>' +
+        '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend><label><input type="checkbox" name="hooks" value="session-start"> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label><label><input type="checkbox" name="hooks" value="prompt"> prompt <span class="hook-when">(every prompt)</span></label><label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start <span class="hook-when">(every subagent)</span></label></fieldset>' +
         '<textarea name="body" aria-label="Text of the new note" spellcheck="false">\nc</textarea>' +
         '<p class="editor-actions"><button type="submit">Create</button> <a href="/projects/">Cancel</a></p></form>',
     );
@@ -51,7 +51,7 @@ describe("newNotePage hook choices", () => {
         '<input type="hidden" name="token" value="T1">' +
         '<p><label>Name <input name="name" value="a" required></label></p>' +
         '<p><label>Description <input name="description" value="b"></label></p>' +
-        '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend><label><input type="checkbox" name="hooks" value="session-start"> session-start</label><label><input type="checkbox" name="hooks" value="prompt"> prompt</label><label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label></fieldset>' +
+        '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend><label><input type="checkbox" name="hooks" value="session-start"> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label><label><input type="checkbox" name="hooks" value="prompt"> prompt <span class="hook-when">(every prompt)</span></label><label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start <span class="hook-when">(every subagent)</span></label></fieldset>' +
         '<textarea name="body" aria-label="Text of the new note" spellcheck="false">\nc</textarea>' +
         '<p class="editor-actions"><button type="submit">Create</button> <a href="/projects/">Cancel</a></p></form>',
     );

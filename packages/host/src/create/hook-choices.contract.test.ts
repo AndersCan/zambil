@@ -2,16 +2,16 @@ import { describe, expect, test } from "vite-plus/test";
 import { readHookChoices, renderHookChoices } from "./hook-choices.ts";
 
 const head =
-  '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend>';
+  '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend>';
 const tail = "</fieldset>";
 
 describe("renderHookChoices", () => {
   test("with nothing checked, every name is an unticked checkbox in hookNames order", () => {
     expect(renderHookChoices([])).toStrictEqual(
       head +
-        '<label><input type="checkbox" name="hooks" value="session-start"> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt"> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label>' +
+        '<label><input type="checkbox" name="hooks" value="session-start"> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="prompt"> prompt <span class="hook-when">(every prompt)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start <span class="hook-when">(every subagent)</span></label>' +
         tail,
     );
   });
@@ -19,9 +19,9 @@ describe("renderHookChoices", () => {
   test("a name in checked is ticked, with ' checked' right before the input's '>'", () => {
     expect(renderHookChoices(["prompt"])).toStrictEqual(
       head +
-        '<label><input type="checkbox" name="hooks" value="session-start"> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label>' +
+        '<label><input type="checkbox" name="hooks" value="session-start"> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt <span class="hook-when">(every prompt)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start <span class="hook-when">(every subagent)</span></label>' +
         tail,
     );
   });
@@ -29,9 +29,9 @@ describe("renderHookChoices", () => {
   test("with every name checked, all three boxes are ticked", () => {
     expect(renderHookChoices(["session-start", "prompt", "subagent-start"])).toStrictEqual(
       head +
-        '<label><input type="checkbox" name="hooks" value="session-start" checked> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start" checked> subagent-start</label>' +
+        '<label><input type="checkbox" name="hooks" value="session-start" checked> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt <span class="hook-when">(every prompt)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="subagent-start" checked> subagent-start <span class="hook-when">(every subagent)</span></label>' +
         tail,
     );
   });
@@ -39,9 +39,9 @@ describe("renderHookChoices", () => {
   test("the order of checked does not change the order of the labels", () => {
     expect(renderHookChoices(["subagent-start", "session-start"])).toStrictEqual(
       head +
-        '<label><input type="checkbox" name="hooks" value="session-start" checked> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt"> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start" checked> subagent-start</label>' +
+        '<label><input type="checkbox" name="hooks" value="session-start" checked> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="prompt"> prompt <span class="hook-when">(every prompt)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="subagent-start" checked> subagent-start <span class="hook-when">(every subagent)</span></label>' +
         tail,
     );
   });
@@ -49,9 +49,9 @@ describe("renderHookChoices", () => {
   test("a name listed twice in checked is ticked once", () => {
     expect(renderHookChoices(["prompt", "prompt"])).toStrictEqual(
       head +
-        '<label><input type="checkbox" name="hooks" value="session-start"> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label>' +
+        '<label><input type="checkbox" name="hooks" value="session-start"> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="prompt" checked> prompt <span class="hook-when">(every prompt)</span></label>' +
+        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start <span class="hook-when">(every subagent)</span></label>' +
         tail,
     );
   });

@@ -1,14 +1,26 @@
 import { describe, expect, test } from "vite-plus/test";
 import { readHookChoices, renderHookChoices } from "./hook-choices.ts";
 
+const head =
+  '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend>';
+const tail = "</fieldset>";
+
+function sessionStartLabel(tick: string): string {
+  return `<label><input type="checkbox" name="hooks" value="session-start"${tick}> session-start <span class="hook-when">(new, cleared, compacted or resumed session)</span></label>`;
+}
+
+function promptLabel(tick: string): string {
+  return `<label><input type="checkbox" name="hooks" value="prompt"${tick}> prompt <span class="hook-when">(every prompt)</span></label>`;
+}
+
+function subagentStartLabel(tick: string): string {
+  return `<label><input type="checkbox" name="hooks" value="subagent-start"${tick}> subagent-start <span class="hook-when">(every subagent)</span></label>`;
+}
+
 describe("renderHookChoices", () => {
   test("ticking the last name leaves the other two unticked", () => {
     expect(renderHookChoices(["subagent-start"])).toStrictEqual(
-      '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend>' +
-        '<label><input type="checkbox" name="hooks" value="session-start"> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt"> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start" checked> subagent-start</label>' +
-        "</fieldset>",
+      head + sessionStartLabel("") + promptLabel("") + subagentStartLabel(" checked") + tail,
     );
   });
 
@@ -20,11 +32,25 @@ describe("renderHookChoices", () => {
 
   test("an empty checked list renders no ticks at all", () => {
     expect(renderHookChoices([])).toStrictEqual(
-      '<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s text at each</legend>' +
-        '<label><input type="checkbox" name="hooks" value="session-start"> session-start</label>' +
-        '<label><input type="checkbox" name="hooks" value="prompt"> prompt</label>' +
-        '<label><input type="checkbox" name="hooks" value="subagent-start"> subagent-start</label>' +
-        "</fieldset>",
+      head + sessionStartLabel("") + promptLabel("") + subagentStartLabel("") + tail,
+    );
+  });
+
+  test("the session-start when-text is new, cleared, compacted or resumed session", () => {
+    expect(renderHookChoices(["session-start"])).toStrictEqual(
+      head + sessionStartLabel(" checked") + promptLabel("") + subagentStartLabel("") + tail,
+    );
+  });
+
+  test("the prompt when-text is every prompt", () => {
+    expect(renderHookChoices(["prompt"])).toStrictEqual(
+      head + sessionStartLabel("") + promptLabel(" checked") + subagentStartLabel("") + tail,
+    );
+  });
+
+  test("the subagent-start when-text is every subagent", () => {
+    expect(renderHookChoices(["subagent-start"])).toStrictEqual(
+      head + sessionStartLabel("") + promptLabel("") + subagentStartLabel(" checked") + tail,
     );
   });
 });
