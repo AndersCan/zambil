@@ -29,7 +29,6 @@ export function mountEditor(form: HTMLFormElement): MountedEditor | undefined {
   let submitted = false;
   const saveBinding = {
     key: "Mod-s",
-    preventDefault: true,
     run: (view: EditorView) => {
       textarea.value = view.state.doc.toString();
       if (!submitted) form.requestSubmit();
