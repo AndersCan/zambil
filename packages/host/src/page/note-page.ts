@@ -1,24 +1,27 @@
 import { escapeHtml } from "../inline/escape-html.ts";
 import type { NoteView } from "../server/host-types.ts";
 
-/** Where the note's editor is, and whether to show the saved notice (after a save redirect). */
+/** Where the note's editor and rename form are, whether to show the saved notice, and the "Linked from" HTML (put in as is). */
 export interface NotePageOptions {
   editHref: string;
   saved?: boolean | undefined;
+  renameHref?: string | undefined;
+  backlinks?: string | undefined;
 }
 
 /**
- * Body HTML of one note: the optional `<p class="notice">Saved.</p>`, then `<p class="note-actions"><a href="EDITHREF">Edit</a></p>`, then `view.html` in
- * an `<article>`, beside an `<aside>` with the agent status and text (in a `<pre>`), the path, hooks,
- * triggers and expiry, and each problem as `severity: message`. An empty list shows `none`. Every value
- * but `view.html` is escaped.
+ * Body HTML of one note: the optional `<p class="notice">Saved.</p>`, the `note-actions` paragraph (Edit, then
+ * Rename when set), `view.html` and `backlinks` in an `<article>`, beside an `<aside>` with the agent status
+ * and text, path, hooks, triggers, expiry and problems (`none` when empty). All but those two HTML values is escaped.
  */
 export function notePage(view: NoteView, options: NotePageOptions): string {
   const problemLines = view.problems.map((problem) => `${problem.severity}: ${problem.message}`);
   const notice = options.saved === true ? `<p class="notice" role="status">Saved.</p>\n` : "";
-  return `${notice}<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a></p>
+  const rename = renameLink(options.renameHref);
+  const backlinks = options.backlinks ?? "";
+  return `${notice}<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a>${rename}</p>
 <div class="note">
-<article>${view.html}</article>
+<article>${view.html}${backlinks}</article>
 <aside>
 <p>path: ${escapeHtml(view.path)}</p>
 <p>agent status: ${escapeHtml(view.agentStatus)}</p>
@@ -41,4 +44,9 @@ function renderList(listedItems: string[]): string {
   const listItems = listedItems.map((listedItem) => `<li>${escapeHtml(listedItem)}</li>`);
   const joinedItems = listItems.join("");
   return `<ul>${joinedItems}</ul>`;
+}
+
+function renameLink(href: string | undefined): string {
+  if (href === undefined) return "";
+  return ` <a href="${escapeHtml(href)}">Rename</a>`;
 }

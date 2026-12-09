@@ -65,3 +65,33 @@ export type SaveNoteText = (
   note: Note,
   options: SaveNoteOptions,
 ) => Promise<Either<SaveRefused, void>>;
+
+/** The new-note form: the folder relative to the repo root (`""` is the root), the name, the description (`""` for none) and the text. */
+export interface NewNoteRequest {
+  folder: string;
+  name: string;
+  description: string;
+  body: string;
+}
+
+/**
+ * Creates a note on purpose, as `zambil save` would (checked, written, then indexed). Gives the new note's
+ * repo-relative path, or the message that says why nothing was written.
+ */
+export type CreateNoteText = (request: NewNoteRequest) => Promise<Either<string, string>>;
+
+/** The note's new name, and the `contentHash` of its file when the rename page was loaded. */
+export interface RenameNoteOptions {
+  newName: string;
+  expectedHash: string;
+}
+
+/**
+ * Renames a note on purpose and rewrites the links to it in every note, all or nothing. Gives the note's new
+ * repo-relative path; `stale` when its file's hash is not `expectedHash`. Nothing is left changed on a
+ * refusal.
+ */
+export type RenameNoteText = (
+  note: Note,
+  options: RenameNoteOptions,
+) => Promise<Either<SaveRefused, string>>;

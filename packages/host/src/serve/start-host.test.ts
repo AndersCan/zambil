@@ -2,6 +2,7 @@ import { expect, test } from "vite-plus/test";
 import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
 import { connect } from "node:net";
 import { createHash } from "node:crypto";
+import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
@@ -53,6 +54,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
     port: 0,
     token: "test-token",
     save: options.save ?? (() => Promise.resolve(right(undefined))),
+    ...formFakes(),
     wording: testWording,
     reload: () => {
       const reloaded = loadRepo(root);

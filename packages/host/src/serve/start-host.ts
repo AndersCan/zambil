@@ -1,5 +1,10 @@
+import type {
+  CreateNoteText,
+  HostResponse,
+  RenameNoteText,
+  SaveNoteText,
+} from "../server/host-types.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import type { HostResponse, SaveNoteText } from "../server/host-types.ts";
 import {
   routeRequest,
   type RouteRequestOptions,
@@ -21,12 +26,14 @@ const maxBodyBytes = 1_048_576;
 
 /**
  * The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, where to
- * report, this run's token, and how to save a note's new text.
+ * report, this run's token, how to save a note's new text, how to create a note, and how to rename one.
  */
 export interface StartHostOptions {
   port: number;
   token: string;
   save: SaveNoteText;
+  create: CreateNoteText;
+  rename: RenameNoteText;
   wording: RenderWording;
   reload: () => Either<string, ConfigurationRepo>;
   now: () => Date;
@@ -43,8 +50,9 @@ export interface RunningHost {
 
 /**
  * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
- * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), and
- * is not drained first. Others go to `routeRequest`, the repo and search texts reloaded per change.
+ * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), not
+ * drained first; a 303 reloads the repo before it is sent. Others go to `routeRequest`, the repo and search
+ * texts reloaded per change.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -76,6 +84,8 @@ export function startHost(
         port: boundPort,
         token: options.token,
         save: options.save,
+        create: options.create,
+        rename: options.rename,
         editorScript: options.editorScript,
       };
     }
@@ -100,7 +110,9 @@ export function startHost(
       }
       const host = request.headers.host;
       const saveRequest = { method: "POST", url: request.url ?? "/", host, body: body.value };
-      return routeSaveRequest(saveRequest, routeOptions());
+      const answer = await routeSaveRequest(saveRequest, routeOptions());
+      if (answer.status === 303) refreshRepo();
+      return answer;
     }
 
     /** Asks routeRequest about the root page: any answer but 403 means the Host is one this host serves. */
@@ -184,7 +196,7 @@ export function startHost(
       sendHostResponse(response, answerPlain(request));
     }
 
-    function onNoteChange(): void {
+    function refreshRepo(): void {
       const reloaded = options.reload();
       if (reloaded.ok) {
         latestRepo = reloaded.value;
@@ -192,6 +204,10 @@ export function startHost(
         options.warn(reloaded.error);
       }
       latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
+    }
+
+    function onNoteChange(): void {
+      refreshRepo();
       for (const stream of eventStreams) {
         stream.write("data: change\n\n");
       }

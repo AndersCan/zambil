@@ -1,11 +1,16 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import { join as joinPath, resolve as resolvePath } from "node:path";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { type RunningHost, startHost } from "@zambil/host/start-host";
+import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { createNoteText } from "./create-note-text.ts";
 import { loadWording } from "../load/load-wording.ts";
 import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { resolve as resolvePath } from "node:path";
+import { readFileSync } from "node:fs";
+import { renameNoteText } from "./rename-note-text.ts";
+import { repoFiles } from "@zambil/core/repo-files";
 import { saveNoteText } from "./save-note-text.ts";
 import { updateIndex } from "../save/update-index.ts";
 import { wrap } from "@zambil/core/either";
@@ -73,16 +78,25 @@ export async function runHost(
     return 2;
   }
   const wording = loadWording({ repo: values.repo === undefined ? undefined : repo.value.root });
+  const writes = {
+    reload: () => openRepo({ flag: values.repo, config: options.config }),
+    index: (loaded: ConfigurationRepo) => updateIndex(loaded, { config: options.config }),
+    now: () => new Date(),
+    warn: (message: string) => output.error(`${message}\n`),
+  };
+  const noteFiles = repoFiles(repo.value.root);
+  const repoRoot = repo.value.root;
+  function readRepoFile(path: string): string | undefined {
+    return readTextOrUndefined(joinPath(repoRoot, path));
+  }
   const started = await wrap(
     startHost(repo.value, {
       port,
       token: randomBytes(16).toString("hex"),
-      save: saveNoteText({
-        reload: () => openRepo({ flag: values.repo, config: options.config }),
-        index: (loaded) => updateIndex(loaded, { config: options.config }),
-        now: () => new Date(),
-        warn: (message) => output.error(`${message}\n`),
-      }),
+      save: saveNoteText(writes),
+      create: (request) => createNoteText(request, writes),
+      rename: (note, request) =>
+        renameNoteText({ note, ...request }, { ...writes, read: readRepoFile, files: noteFiles }),
       wording,
       reload: () => openRepo({ flag: values.repo, config: options.config }),
       now: () => new Date(),
@@ -100,6 +114,15 @@ export async function runHost(
   await stopped;
   await running.close();
   return 0;
+}
+
+/** A file's text, or undefined when it cannot be read. */
+function readTextOrUndefined(absolutePath: string): string | undefined {
+  try {
+    return readFileSync(absolutePath, "utf8");
+  } catch {
+    return undefined;
+  }
 }
 
 const hostOptions = { ...sharedOptions, port: { type: "string" } } as const;
