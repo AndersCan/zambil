@@ -7,7 +7,10 @@ const LINE_140 = "line 140 é </textarea>\tend  ";
 const LINE_140_PREFIX = "line 140";
 
 function noteText(): string {
-  const lines = Array.from({ length: 200 }, (_, i) => `line ${i + 1}\tcol\tend  `);
+  const lines = Array.from({ length: 200 }, (_, i) => {
+    const number = i + 1;
+    return `line ${number}\tcol\tend  `;
+  });
   lines[139] = LINE_140;
   return lines.join("\n");
 }
@@ -40,10 +43,13 @@ describe("mountEditor", () => {
     const { form, textarea } = formWith(text);
     const mounted = mountEditor(form);
     const at = text.indexOf(LINE_140) + LINE_140_PREFIX.length;
-    const expected = `${text.slice(0, at)} fixed${text.slice(at)}`;
+    const head = text.slice(0, at);
+    const tail = text.slice(at);
+    const expected = `${head} fixed${tail}`;
     mounted?.view.dispatch({ changes: { from: at, insert: " fixed" } });
     expect(textarea.value).toBe(expected);
-    const body = new URLSearchParams({ text: textarea.value, hash: "h", token: "t" }).toString();
+    const fields = new URLSearchParams({ text: textarea.value, hash: "h", token: "t" });
+    const body = fields.toString();
     expect(parseSaveForm(body)).toStrictEqual({
       ok: true,
       value: { text: expected, hash: "h", token: "t" },
@@ -58,20 +64,30 @@ describe("mountEditor", () => {
       event.preventDefault();
       submits++;
     });
-    function press() {
-      const event = new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true });
+    function press(): KeyboardEvent {
+      const event = new KeyboardEvent("keydown", {
+        key: "s",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
       mounted?.view.contentDOM.dispatchEvent(event);
+      return event;
     }
-    press();
+    const first = press();
     press();
     expect(submits).toBe(1);
+    expect(first.defaultPrevented).toBe(true);
   });
 
   test("the textarea is hidden and the editor carries its aria-label", () => {
     const { form, textarea } = formWith(noteText());
     const mounted = mountEditor(form);
-    expect(textarea.hidden).toBe(true);
-    expect(mounted?.view.contentDOM.getAttribute("aria-label")).toBe("Text of note");
+    const label = mounted?.view.contentDOM.getAttribute("aria-label");
+    expect({ hidden: textarea.hidden, label }).toStrictEqual({
+      hidden: true,
+      label: "Text of note",
+    });
   });
 
   test("a form without a text textarea mounts nothing", () => {
