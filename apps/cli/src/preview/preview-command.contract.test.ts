@@ -12,10 +12,6 @@ const NO_MODEL =
   /^zambil preview: no similar notes, because .+\.( Run `zambil index --repo .+`\.)?\n/m;
 const TOOK = /\nTook \d+ ms, \d+ ms of it to find similar notes\.\n$/;
 const BODY = "Deploy with the blue script.";
-const NOT_A_FOLDER = new RegExp(
-  `^zambil preview: .+ is not a folder\\.\\n${escapeRegExp(USAGE_LINE)}\\n$`,
-);
-const PARSE_ERROR = new RegExp(`^zambil preview: .+\\n${escapeRegExp(USAGE_LINE)}\\n$`);
 
 interface RunOptions {
   args: string[];
@@ -100,14 +96,10 @@ describe("zambil preview contract", () => {
     const result = await run(scenario, {
       args: ["--repo", scenario.repo, "fix", "z:deploy", "now"],
     });
-    expect({
-      ...result,
-      stdout: expect.stringContaining(BODY),
-      stderr: expect.any(String),
-    }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
       stdout: expect.stringContaining(BODY),
-      stderr: expect.any(String),
+      stderr: expect.stringMatching(NO_MODEL),
     });
   });
 
@@ -116,14 +108,10 @@ describe("zambil preview contract", () => {
     const result = await run(scenario, {
       args: ["--repo", scenario.repo, "--", "--force", "z:deploy"],
     });
-    expect({
-      ...result,
-      stdout: expect.stringContaining(BODY),
-      stderr: expect.any(String),
-    }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
       stdout: expect.stringContaining(BODY),
-      stderr: expect.any(String),
+      stderr: expect.stringMatching(NO_MODEL),
     });
   });
 
@@ -160,10 +148,10 @@ describe("zambil preview contract", () => {
   test("a --cwd that is not an existing folder gives the not-a-folder error with exit 2", async () => {
     const scenario = await createScenario();
     const result = await run(scenario, { args: ["--cwd", "nope", "--repo", scenario.repo, "fix"] });
-    expect({ ...result, stderr: expect.stringMatching(NOT_A_FOLDER) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 2,
       stdout: "",
-      stderr: expect.stringMatching(NOT_A_FOLDER),
+      stderr: `zambil preview: ${join(scenario.workingFolder, "nope")} is not a folder.\n${USAGE_LINE}\n`,
     });
   });
 
@@ -174,10 +162,10 @@ describe("zambil preview contract", () => {
     const result = await run(scenario, {
       args: ["--cwd", filePath, "--repo", scenario.repo, "fix"],
     });
-    expect({ ...result, stderr: expect.stringMatching(NOT_A_FOLDER) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 2,
       stdout: "",
-      stderr: expect.stringMatching(NOT_A_FOLDER),
+      stderr: `zambil preview: ${filePath} is not a folder.\n${USAGE_LINE}\n`,
     });
   });
 
@@ -197,10 +185,10 @@ describe("zambil preview contract", () => {
     const scenario = await createScenario();
     const badRepo = join(scenario.workingFolder, "no-repo");
     const result = await run(scenario, { args: ["--cwd", "nope", "--repo", badRepo, "fix"] });
-    expect({ ...result, stderr: expect.stringMatching(NOT_A_FOLDER) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 2,
       stdout: "",
-      stderr: expect.stringMatching(NOT_A_FOLDER),
+      stderr: `zambil preview: ${join(scenario.workingFolder, "nope")} is not a folder.\n${USAGE_LINE}\n`,
     });
   });
 
@@ -208,20 +196,20 @@ describe("zambil preview contract", () => {
     const scenario = await createScenario();
     const badRepo = join(scenario.workingFolder, "no-repo");
     const result = await run(scenario, { args: ["--repo", badRepo, "fix"] });
-    expect({ ...result, stderr: expect.stringMatching(/^zambil preview: .+\n$/) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 2,
       stdout: "",
-      stderr: expect.stringMatching(/^zambil preview: .+\n$/),
+      stderr: `zambil preview: The configuration repo ${badRepo} does not exist.\nThe path comes from --repo "${badRepo}". Fix the path, or create the folder.\n`,
     });
   });
 
   test("an unknown option gives the parse error with the usage line and exit 2", async () => {
     const scenario = await createScenario();
     const result = await run(scenario, { args: ["--bogus", "--repo", scenario.repo, "fix"] });
-    expect({ ...result, stderr: expect.stringMatching(PARSE_ERROR) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 2,
       stdout: "",
-      stderr: expect.stringMatching(PARSE_ERROR),
+      stderr: `zambil preview: This command has no option "--bogus". It takes --repo, --cwd and --help.\nIf "--bogus" is not meant as an option, write -- before it, after the other options.\n${USAGE_LINE}\n`,
     });
   });
 
@@ -232,11 +220,7 @@ describe("zambil preview contract", () => {
       `^zambil preview: no similar notes, because .+\\. Run \`zambil index --repo ${escapeRegExp(scenario.repo)}\`\\.\\n`,
       "m",
     );
-    expect({
-      ...result,
-      stderr: expect.stringMatching(indexLine),
-      stdout: expect.stringMatching(TOOK),
-    }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
       stdout: expect.stringMatching(TOOK),
       stderr: expect.stringMatching(indexLine),
@@ -246,11 +230,7 @@ describe("zambil preview contract", () => {
   test("a run with no model ends stdout with the timing line and exits 0", async () => {
     const scenario = await createScenario();
     const result = await run(scenario, { args: ["--repo", scenario.repo, "fix", "iterating"] });
-    expect({
-      ...result,
-      stdout: expect.stringMatching(TOOK),
-      stderr: expect.stringMatching(NO_MODEL),
-    }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
       stdout: expect.stringMatching(TOOK),
       stderr: expect.stringMatching(NO_MODEL),

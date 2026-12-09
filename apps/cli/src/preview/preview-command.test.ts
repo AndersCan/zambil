@@ -77,7 +77,7 @@ describe("zambil preview command", () => {
   test("a prompt that is a slash command reads as no text, so no similarity problem is printed", async () => {
     const scenario = await createScenario();
     const result = await run(scenario, { args: ["--repo", scenario.repo, "/clear"] });
-    expect({ ...result, stdout: expect.stringMatching(TOOK) }).toEqual({
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
       stdout: expect.stringMatching(TOOK),
       stderr: "",
