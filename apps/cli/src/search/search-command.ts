@@ -1,22 +1,16 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import type { MatchedText, NoteScore } from "@zambil/embed/score-notes";
+import type { NoteScore } from "@zambil/embed/score-notes";
 import { matchLimit, minimumScore } from "@zambil/embed/search-model";
 import { countSearchTexts } from "../index/count-search-texts.ts";
-import { expiredMatchLines } from "./expired-match-lines.ts";
+import { describeMatched } from "./describe-matched.ts";
+import { expiredLinesFor } from "./expired-match-lines.ts";
 import { firstNoteHint } from "../save/first-note-hint.ts";
 import { formatColumns } from "../list/format-columns.ts";
 import { indexHint } from "../index/index-hint.ts";
-import { isExpired } from "@zambil/core/is-expired";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
 import { repoOptionHelp } from "../parse-command-args.ts";
 import { sharedOptions } from "../parse-command-args.ts";
-
-/** What the text that matched is: `description`, `trigger "<text>"`, `name`, or `alias "<text>"`. */
-function describeMatched(matched: MatchedText): string {
-  if (matched.kind === "description" || matched.kind === "name") return matched.kind;
-  return `${matched.kind} "${matched.text}"`;
-}
 
 function formatMatches(matches: NoteScore[]): string {
   const rows = [["SCORE", "MATCHED", "NAME", "PATH", "DESCRIPTION"]];
@@ -68,17 +62,11 @@ async function runSearch(options: CommandRunOptions): Promise<ExitCode> {
     return 1;
   }
   const { matches, unindexed } = result.value;
-  const expiredNotes = repo.value.notes.filter((note) => isExpired(note, { now: options.now }));
-  let expiredLines: string[] = [];
-  if (expiredNotes.length > 0) {
-    // Expired notes are scored only here, with a moment before any expiry, to say which would match.
-    const expiredResult = await noteSearch.value.search(
-      { ...repo.value, notes: expiredNotes },
-      { text, now: new Date(0) },
-    );
-    // The hint is extra, so a failed second search only leaves it out.
-    if (expiredResult.ok) expiredLines = expiredMatchLines(expiredResult.value.matches);
-  }
+  const expiredLines = await expiredLinesFor(noteSearch.value.search, {
+    repo: repo.value,
+    text,
+    now: options.now,
+  });
   const noMatch = `No current note scores ${minimumScore} or more.\n`;
   output.write(matches.length === 0 ? noMatch : `${formatMatches(matches)}\n`);
   for (const line of expiredLines) output.write(`${line}\n`);

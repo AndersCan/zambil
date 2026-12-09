@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import { expiredMatchLines } from "./expired-match-lines.ts";
+import { expiredLinesFor, expiredMatchLines, type SearchNotes } from "./expired-match-lines.ts";
+import { left, right } from "@zambil/core/either";
+import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
-
+import { writeTestRepo } from "@zambil/core/write-test-repo";
 function expiredNote(name: string, time: Date): Note {
   return {
     kind: "note",
@@ -49,5 +51,61 @@ describe("expiredMatchLines", () => {
       expiry: { kind: "unreadable", text: "soon" },
     };
     expect(expiredMatchLines([match(unreadable, { score: 0.9 })])).toEqual([]);
+  });
+
+  test("asks for the expired notes at a moment before any expiry, and gives their lines", async () => {
+    const weather = expiredNote("weather", new Date(2025, 11, 31));
+    const root = await writeTestRepo({
+      "weather.md": "---\nexpires: 2025-12-31\n---\n",
+      "sunny.md": "---\ndescription: Sunny days.\n---\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const asked: { now: number; text: string; names: string[] }[] = [];
+    const lines = await expiredLinesFor(
+      (searched, options): ReturnType<SearchNotes> => {
+        asked.push({
+          now: options.now.getTime(),
+          text: options.text,
+          names: searched.notes.map((note) => note.name),
+        });
+        return Promise.resolve(
+          right({ matches: [match(weather, { score: 0.41 })], unindexed: 0, skipped: 0 }),
+        );
+      },
+      { repo: repo.value, text: "rain", now: new Date(2026, 0, 2) },
+    );
+    expect({ asked, lines }).toEqual({
+      asked: [{ now: 0, text: "rain", names: ["weather"] }],
+      lines: [
+        "weather also matches (0.41), but it expired on 2025-12-31. Run `zambil load weather` to see how to update it.",
+      ],
+    });
+  });
+
+  test("does not search when no note is expired", async () => {
+    const root = await writeTestRepo({ "sunny.md": "---\ndescription: Sunny days.\n---\n" });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    let searches = 0;
+    const lines = await expiredLinesFor(
+      (): ReturnType<SearchNotes> => {
+        searches += 1;
+        return Promise.resolve(left("should not run"));
+      },
+      { repo: repo.value, text: "rain", now: new Date(2026, 0, 2) },
+    );
+    expect({ searches, lines }).toEqual({ searches: 0, lines: [] });
+  });
+
+  test("gives no lines when the second search fails, so the rest of the output is kept", async () => {
+    const root = await writeTestRepo({ "weather.md": "---\nexpires: 2025-12-31\n---\n" });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    const lines = await expiredLinesFor(
+      (): ReturnType<SearchNotes> => Promise.resolve(left("model broke")),
+      { repo: repo.value, text: "rain", now: new Date(2026, 0, 2) },
+    );
+    expect(lines).toEqual([]);
   });
 });
