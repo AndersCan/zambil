@@ -46,6 +46,7 @@ function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Prom
 interface StartOnOptions {
   save?: StartHostOptions["save"];
   simulate?: SimulateSession;
+  playgroundDeadlineMs?: number;
 }
 
 function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHost> {
@@ -60,6 +61,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
     ...formFakes(),
     wording: testWording,
     simulate: options.simulate,
+    playgroundDeadlineMs: options.playgroundDeadlineMs,
     reload: () => {
       const reloaded = loadRepo(root);
       return reloaded.ok
@@ -419,6 +421,29 @@ describe("playground", () => {
         crossSite: 403,
         sameOrigin: 200,
         calls: 1,
+      });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("a replay that never settles answers 500 at the deadline, and the next replay still answers", async () => {
+    let calls = 0;
+    const simulate: SimulateSession = () => {
+      calls += 1;
+      return calls === 1 ? new Promise(() => {}) : Promise.resolve([playgroundTurn("Second")]);
+    };
+    const host = await startOn(await playgroundRoot(), {
+      simulate,
+      playgroundDeadlineMs: 50,
+    });
+    try {
+      const stuck = await fetch(new URL("/playground?step=start", host.url));
+      const next = await fetch(new URL("/playground?step=start", host.url));
+      expect({ stuck: stuck.status, next: next.status, calls }).toEqual({
+        stuck: 500,
+        next: 200,
+        calls: 2,
       });
     } finally {
       await host.close();

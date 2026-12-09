@@ -77,6 +77,17 @@ describe("simulateSession", () => {
     });
   });
 
+  test("a section recall names its note, not the section", async () => {
+    const repo = await loadTestRepo();
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "read z:[[topic#part]] now" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]?.notes).toEqual([{ name: "topic", form: "content" }]);
+  });
+
   test("an empty session-start after compact is the same as a fresh one", async () => {
     const repo = await loadTestRepo();
     const fresh = await simulateSession(repo, {

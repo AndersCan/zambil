@@ -33,6 +33,9 @@ const maxBodyBytes = 1_048_576;
  */
 const catchUpMs = 1000;
 
+/** How long one playground replay may take before it answers 500 and the next replay may start: 30 s. */
+const playgroundDeadlineMs = 30_000;
+
 /**
  * The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, where to
  * report, this run's token, how to save a note's new text, how to create a note, and how to rename one.
@@ -51,6 +54,8 @@ export interface StartHostOptions {
   editorScript?: string | undefined;
   /** How the playground at `/playground` replays a session; undefined means no playground. */
   simulate?: SimulateSession | undefined;
+  /** How long one playground replay may take before it is abandoned; defaults to 30 s. */
+  playgroundDeadlineMs?: number | undefined;
 }
 
 /** A running host: the address to open, and how to stop it. */
@@ -63,6 +68,21 @@ export interface RunningHost {
 function headerText(value: string | string[] | undefined): string | undefined {
   const [first] = [value].flat();
   return first;
+}
+
+/** How long a replay may take: `ms` milliseconds. */
+interface DeadlineOptions {
+  ms: number;
+}
+
+/** Settles with `work`, or rejects when `options.ms` pass first, so one stuck replay cannot hold the queue. */
+function withDeadline<T>(work: Promise<T>, options: DeadlineOptions): Promise<T> {
+  const { ms } = options;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the playground replay took over ${ms} ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -128,7 +148,10 @@ export function startHost(
         host: request.headers.host,
         fetchSite: headerText(request.headers["sec-fetch-site"]),
       };
-      const answer = playgroundTurn.then(() => routePlaygroundRequest(hostRequest, routeOptions()));
+      const deadline = options.playgroundDeadlineMs ?? playgroundDeadlineMs;
+      const answer = playgroundTurn.then(() =>
+        withDeadline(routePlaygroundRequest(hostRequest, routeOptions()), { ms: deadline }),
+      );
       playgroundTurn = answer.then(
         () => {},
         () => {},

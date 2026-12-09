@@ -73,9 +73,17 @@ function spellingOf(key: string, names: Map<string, string>): string {
   return names.get(key) ?? key;
 }
 
+/** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
+const sectionPrefix = "z:";
+
 function noteOf(key: string, names: Map<string, string>): PlaygroundNote {
   if (key.startsWith(offerPrefix)) {
     return { name: spellingOf(key.slice(offerPrefix.length), names), form: "offer" };
+  }
+  if (key.startsWith(sectionPrefix)) {
+    const target = key.slice(sectionPrefix.length);
+    const [note = target] = target.split("#");
+    return { name: names.get(target) ?? spellingOf(note, names), form: "content" };
   }
   return { name: spellingOf(key, names), form: "content" };
 }
