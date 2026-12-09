@@ -33,6 +33,8 @@ export interface RouteRequestOptions {
   port: number;
   token: string;
   save: SaveNoteText;
+  /** The editor bundle served at `/assets/editor.js`; undefined means no bundle: that path is 404 and the editor is a plain textarea. */
+  editorScript?: string | undefined;
 }
 
 /**
@@ -54,6 +56,7 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
     if (filter !== "") return redirect(`/search?q=${encodeURIComponent(filter)}`);
     return folderResponse(path, tree);
   }
+  if (path === editorAssetPath) return editorAssetResponse(options);
   if (path.startsWith("/edit/")) return editResponse(path, options);
   return noteResponse(path, {
     options,
@@ -109,11 +112,20 @@ interface EditorResponseOptions {
   routing: RouteRequestOptions;
 }
 
+const editorAssetPath = "/assets/editor.js";
+
+function editorAssetResponse(options: RouteRequestOptions): HostResponse {
+  if (options.editorScript === undefined) return plain(404, { text: "Not Found" });
+  return { status: 200, contentType: "text/javascript; charset=utf-8", body: options.editorScript };
+}
+
 function editorResponse(note: Note, options: EditorResponseOptions): HostResponse {
   const tree = buildNoteTree(options.routing.repo.notes.map(placedOf));
+  const script =
+    options.routing.editorScript === undefined ? "" : `<script src="${editorAssetPath}"></script>`;
   return htmlPage({
     title: `Edit ${note.name}`,
-    body: options.body,
+    body: options.body + script,
     tree,
     current: { currentHref: notePath(note), currentFolder: undefined },
     reload: false,

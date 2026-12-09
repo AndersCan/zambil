@@ -31,6 +31,8 @@ export interface StartHostOptions {
   reload: () => Either<string, ConfigurationRepo>;
   now: () => Date;
   warn: (message: string) => void;
+  /** The editor bundle for `/assets/editor.js`; undefined when there is none. */
+  editorScript?: string | undefined;
 }
 
 /** A running host: the address to open, and how to stop it. */
@@ -74,6 +76,7 @@ export function startHost(
         port: boundPort,
         token: options.token,
         save: options.save,
+        editorScript: options.editorScript,
       };
     }
 

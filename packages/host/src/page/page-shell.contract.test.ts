@@ -179,10 +179,11 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("allows scripts only by two sha256 sources in script-src", () => {
+  it("allows scripts from this host and by two sha256 sources in script-src", () => {
     const tokens = directiveTokens(reloadPolicy(), { directiveName: "script-src" });
-    expect(tokens).toHaveLength(2);
-    for (const token of tokens ?? []) {
+    expect(tokens).toHaveLength(3);
+    expect(tokens?.[0]).toBe("'self'");
+    for (const token of tokens?.slice(1) ?? []) {
       expect(token).toMatch(reloadScriptHashPattern);
     }
   });
@@ -225,7 +226,7 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("is exactly the eight directives the contract names, with both scripts' sha256", () => {
+  it("is exactly the eight directives the contract names, with self and both scripts' sha256", () => {
     const keyHash = createHash("sha256").update(searchKeyScriptText).digest("base64");
     const hash = createHash("sha256").update(reloadScriptText).digest("base64");
     const rawParts = reloadPolicy().split(";");
@@ -239,7 +240,7 @@ describe("reloadPolicy", () => {
         "form-action 'self'",
         "frame-ancestors 'none'",
         "img-src 'self' https: data:",
-        `script-src 'sha256-${keyHash}' 'sha256-${hash}'`,
+        `script-src 'self' 'sha256-${keyHash}' 'sha256-${hash}'`,
         "style-src 'unsafe-inline'",
       ].sort(),
     );
