@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0
+
+<sub>2026-12-09</sub>
+
+- _(minor)_
+  zambil host shows under each note the notes that link to it, has a form to create a note in a folder, and can rename a note, changing the links to it in every note.
+- _(minor)_
+  The new-note form of zambil host has a checkbox for each hook, `session-start`, `prompt` and `subagent-start`. None is ticked, and each one you tick goes into the new note's `hooks`.
+- _(minor)_ `zambil init` and `zambil check` take `--harness` to set up or check OpenCode instead of Claude Code.
+- _(minor)_ `zambil rename <name> <new-name>` renames a note and updates the links to it in every note.
+- _(minor)_ Adds `zambil preview`, which shows what zambil would add to the context for a prompt, and how long that takes.
+- _(minor)_
+  `zambil search` now shows which text of a note matched the search, and names each expired note that would have matched, with the date it expired.
+- _(patch)_ The README says what `zambil host` can do now, and how to open it from another machine with an SSH forward.
+- _(patch)_
+  `zambil host` now shows a note written in the first moments after it starts, instead of missing it until the next change.
+- _(patch)_
+  An embed or link to an attachment file, such as a PNG or a PDF, now says that the file is not a note, instead of that no note has the name.
+- _(patch)_ The `zambil check --duplicates` flag warns about pairs of notes whose descriptions are near-identical.
+
 ## 0.5.0
 
 <sub>2026-12-09</sub>
