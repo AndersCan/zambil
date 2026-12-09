@@ -299,6 +299,7 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 | A note has `tools`, which zambil no longer reads.                   | warning |
 | A `zambil-questions` block does not parse, or has no closing fence. | error   |
 | A fenced block names a `zambil-` widget that zambil does not have.  | warning |
+| Two notes have near-identical descriptions (`--duplicates`).        | warning |
 
 ## Widgets
 

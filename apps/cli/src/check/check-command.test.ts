@@ -123,4 +123,32 @@ describe("checkCommand", () => {
       lines: ['--harness takes claude-code or opencode, not "foo".', checkCommand.usage, ""],
     });
   });
+
+  test("with --duplicates and no model in the cache, prints one notice and exits as without the flag", async () => {
+    const root = await writeTestRepo({
+      "ops/deploy.md": "---\ndescription: Deploy.\n---\n",
+      "ops/ship.md": "---\ndescription: Deploy.\n---\n",
+    });
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const environment = { home: "/home/ada-no-model", workingFolder: "/" };
+    const code = await checkCommand.run({
+      args: ["--repo", root, "--duplicates"],
+      config: { environment },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 0,
+      printed: [
+        "2 notes, no problems.",
+        "The model for similar notes is not ready, so duplicates were not checked. Run `zambil index` first.",
+        "",
+      ].join("\n"),
+    });
+  });
 });
