@@ -55,11 +55,12 @@ function pageOf(options: PageOfOptions): string {
   });
 }
 
-const emptyFields: NewNoteFields = { name: "", description: "", body: "" };
+const emptyFields: NewNoteFields = { name: "", description: "", body: "", hooks: [] };
 const postedFields: NewNoteFields = {
   name: "Plan",
   description: "About it.",
   body: "Line one\nLine two\n",
+  hooks: [],
 };
 
 type FormFields = Partial<NewNoteForm>;
@@ -287,7 +288,13 @@ describe("routeCreate contract", () => {
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/ops%2Fplan.md" });
     expect(fakes.creates).toStrictEqual([
-      { folder: "ops", name: "Plan", description: "About it.", body: "Line one\nLine two\n" },
+      {
+        folder: "ops",
+        name: "Plan",
+        description: "About it.",
+        body: "Line one\nLine two\n",
+        hooks: [],
+      },
     ]);
   });
 
@@ -299,7 +306,13 @@ describe("routeCreate contract", () => {
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/top-note.md" });
     expect(fakes.creates).toStrictEqual([
-      { folder: "", name: "Plan", description: "About it.", body: "Line one\nLine two\n" },
+      {
+        folder: "",
+        name: "Plan",
+        description: "About it.",
+        body: "Line one\nLine two\n",
+        hooks: [],
+      },
     ]);
   });
 
@@ -311,7 +324,13 @@ describe("routeCreate contract", () => {
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/my%20notes%2Fa%20b.md" });
     expect(fakes.creates).toStrictEqual([
-      { folder: "my notes", name: "Plan", description: "About it.", body: "Line one\nLine two\n" },
+      {
+        folder: "my notes",
+        name: "Plan",
+        description: "About it.",
+        body: "Line one\nLine two\n",
+        hooks: [],
+      },
     ]);
   });
 
@@ -322,7 +341,9 @@ describe("routeCreate contract", () => {
       createOptionsFor(fakes.create),
     );
     expect(result).toStrictEqual({ kind: "created", location: "/path/ops%2Fx.md" });
-    expect(fakes.creates).toStrictEqual([{ folder: "ops", name: "", description: "", body: "" }]);
+    expect(fakes.creates).toStrictEqual([
+      { folder: "ops", name: "", description: "", body: "", hooks: [] },
+    ]);
   });
 
   test("page: a create refusal gives 422 with the form holding the posted fields and the message", async () => {
@@ -350,6 +371,131 @@ describe("routeCreate contract", () => {
       status: 422,
       folder: folderAt(""),
       body: pageOf({ folderPath: "", fields: postedFields, message: "name taken" }),
+    });
+  });
+});
+
+interface HookRowOptions {
+  checked: boolean;
+}
+
+const hookWhen: Record<string, string> = {
+  "session-start": "new, cleared, compacted or resumed session",
+  prompt: "every prompt",
+  "subagent-start": "every subagent",
+};
+
+function hookRow(name: string, options: HookRowOptions): string {
+  const tick = options.checked ? " checked" : "";
+  return `<label><input type="checkbox" name="hooks" value="${name}"${tick}> ${name} <span class="hook-when">(${hookWhen[name]})</span></label>`;
+}
+
+const hookLegend = `<fieldset class="hook-choices"><legend>Hooks: add the note&#39;s whole text to the agent at</legend>`;
+
+const newNoteOpsFormStart = `<form class="editor new-note" method="post" action="/new/ops"><input type="hidden" name="token" value="test-token">`;
+
+describe("hook rules of the new-note form", () => {
+  test("the empty new-note page for ops has no hook ticked", () => {
+    const result = routeNewPage("/new/ops", pageOptions);
+    expect(result).toStrictEqual({
+      ok: true,
+      value: {
+        folder: folderAt("ops"),
+        body:
+          newNoteOpsFormStart +
+          `<p><label>Name <input name="name" value="" required></label></p>` +
+          `<p><label>Description <input name="description" value=""></label></p>` +
+          hookLegend +
+          hookRow("session-start", { checked: false }) +
+          hookRow("prompt", { checked: false }) +
+          hookRow("subagent-start", { checked: false }) +
+          `</fieldset>` +
+          `<textarea name="body" aria-label="Text of the new note" spellcheck="false">\n</textarea>` +
+          `<p class="editor-actions"><button type="submit">Create</button> <a href="/folder/ops">Cancel</a></p></form>`,
+      },
+    });
+  });
+
+  test("a posted unknown hook with a valid token gives 400 and create is not called", async () => {
+    const fakes = formFakes({ create: right("ops/plan.md") });
+    const result = await routeCreate(
+      {
+        requestPath: "/new/ops",
+        body: `${formBody({ ...postedFields, token })}&hooks=SessionStart`,
+      },
+      createOptionsFor(fakes.create),
+    );
+    expect(result).toStrictEqual({ kind: "error", status: 400 });
+    expect(fakes.creates).toStrictEqual([]);
+  });
+
+  test("posted hooks in hookNames order reach create as posted", async () => {
+    const fakes = formFakes({ create: right("ops/plan.md") });
+    const result = await routeCreate(
+      {
+        requestPath: "/new/ops",
+        body: `${formBody({ ...postedFields, token })}&hooks=session-start&hooks=prompt`,
+      },
+      createOptionsFor(fakes.create),
+    );
+    expect(result).toStrictEqual({ kind: "created", location: "/path/ops%2Fplan.md" });
+    expect(fakes.creates).toStrictEqual([
+      {
+        folder: "ops",
+        name: "Plan",
+        description: "About it.",
+        body: "Line one\nLine two\n",
+        hooks: ["session-start", "prompt"],
+      },
+    ]);
+  });
+
+  test("posted hooks out of hookNames order reach create in hookNames order", async () => {
+    const fakes = formFakes({ create: right("ops/plan.md") });
+    const result = await routeCreate(
+      {
+        requestPath: "/new/ops",
+        body: `${formBody({ ...postedFields, token })}&hooks=subagent-start&hooks=prompt&hooks=session-start`,
+      },
+      createOptionsFor(fakes.create),
+    );
+    expect(result).toStrictEqual({ kind: "created", location: "/path/ops%2Fplan.md" });
+    expect(fakes.creates).toStrictEqual([
+      {
+        folder: "ops",
+        name: "Plan",
+        description: "About it.",
+        body: "Line one\nLine two\n",
+        hooks: ["session-start", "prompt", "subagent-start"],
+      },
+    ]);
+  });
+
+  test("a refused create gives 422 with the posted hooks still ticked, in hookNames order", async () => {
+    const fakes = formFakes({ create: left("name taken") });
+    const result = await routeCreate(
+      {
+        requestPath: "/new/ops",
+        body: `${formBody({ ...postedFields, token })}&hooks=subagent-start&hooks=session-start`,
+      },
+      createOptionsFor(fakes.create),
+    );
+    expect(result).toStrictEqual({
+      kind: "page",
+      status: 422,
+      folder: folderAt("ops"),
+      body:
+        `<p class="error" role="alert">name taken</p>\n` +
+        newNoteOpsFormStart +
+        `<p><label>Name <input name="name" value="Plan" required></label></p>` +
+        `<p><label>Description <input name="description" value="About it."></label></p>` +
+        hookLegend +
+        hookRow("session-start", { checked: true }) +
+        hookRow("prompt", { checked: false }) +
+        hookRow("subagent-start", { checked: true }) +
+        `</fieldset>` +
+        `<textarea name="body" aria-label="Text of the new note" spellcheck="false">\nLine one\nLine two\n</textarea>` +
+        `<p class="editor-actions"><button type="submit">Create</button> <a href="/folder/ops">Cancel</a></p></form>`,
     });
   });
 });

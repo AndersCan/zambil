@@ -1,4 +1,5 @@
 import type { Either } from "@zambil/core/either";
+import type { HookName } from "@zambil/core/harness";
 import type { Note } from "@zambil/core/note";
 import type { NoteProblem } from "@zambil/core/note-problem";
 import type { RenderStatus } from "@zambil/core/render-note";
@@ -66,12 +67,16 @@ export type SaveNoteText = (
   options: SaveNoteOptions,
 ) => Promise<Either<SaveRefused, void>>;
 
-/** The new-note form: the folder relative to the repo root (`""` is the root), the name, the description (`""` for none) and the text. */
+/**
+ * The new-note form: the folder relative to the repo root (`""` is the root), the name, the description (`""`
+ * for none), the text, and the hooks ticked on the form.
+ */
 export interface NewNoteRequest {
   folder: string;
   name: string;
   description: string;
   body: string;
+  hooks: HookName[];
 }
 
 /**

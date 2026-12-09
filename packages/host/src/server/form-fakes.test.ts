@@ -20,7 +20,7 @@ const note: Note = {
 describe("formFakes", () => {
   test("record each call and give the fixed answers", async () => {
     const fakes = formFakes({ create: right("b.md"), rename: left({ kind: "stale" }) });
-    const request = { folder: "", name: "b", description: "", body: "x" };
+    const request = { folder: "", name: "b", description: "", body: "x", hooks: [] };
     const created = await fakes.create(request);
     const renamed = await fakes.rename(note, { newName: "c", expectedHash: "h" });
     expect({ created, renamed, creates: fakes.creates, renames: fakes.renames }).toStrictEqual({
@@ -33,7 +33,13 @@ describe("formFakes", () => {
 
   test("refuse by default, saying the test did not expect the call", async () => {
     const fakes = formFakes();
-    const created = await fakes.create({ folder: "", name: "b", description: "", body: "" });
+    const created = await fakes.create({
+      folder: "",
+      name: "b",
+      description: "",
+      body: "",
+      hooks: [],
+    });
     const renamed = await fakes.rename(note, { newName: "c", expectedHash: "h" });
     expect({ created, renamed }).toStrictEqual({
       created: left("create is not part of this test"),

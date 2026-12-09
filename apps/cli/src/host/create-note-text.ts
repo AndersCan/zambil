@@ -2,9 +2,9 @@ import { left, right, wrap } from "@zambil/core/either";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import type { NewNoteRequest } from "@zambil/host/host-types";
+import { newNoteText } from "./new-note-text.ts";
 import { saveNote } from "@zambil/core/save-note";
 import type { SaveRequest } from "@zambil/core/save-note";
-import { splitFrontmatter } from "@zambil/core/split-frontmatter";
 
 /** How to load the repo, index it after a write, read the clock, and where to report. */
 export interface CreateNoteTextOptions {
@@ -33,17 +33,10 @@ function warnIndexFailure(
   );
 }
 
-/** The new note's text: the trimmed description as frontmatter, then the body. */
-interface WithDescriptionOptions {
-  body: string;
-}
-
-function withDescription(description: string, options: WithDescriptionOptions): string {
-  return `---\ndescription: ${JSON.stringify(description)}\n---\n${options.body}`;
-}
-
 /**
- * Creates a new note from the new-note form and indexes the repo, as `saveNoteText` does. Gives the new
+ * Creates a new note from the new-note form and indexes the repo, as `saveNoteText` does. Its text is
+ * `newNoteText` (`./new-note-text.ts`) of the body with the request's description and hooks; that refusal
+ * comes after a failed reload, and is given as is with nothing written. Gives the new
  * note's repo-relative path, or why nothing was written. A failed reload or index after the write is
  * reported with `warn` and still gives the path.
  */
@@ -53,17 +46,15 @@ export async function createNoteText(
 ): Promise<Either<string, string>> {
   const loaded = options.reload();
   if (!loaded.ok) return left(loaded.error);
-  const description = request.description.trim();
-  const bodyHasFrontmatter = splitFrontmatter(request.body).frontmatter !== undefined;
-  if (description !== "" && bodyHasFrontmatter) {
-    return left("Give the description in the form or in the frontmatter of the text, not both.");
-  }
-  const text =
-    description === "" ? request.body : withDescription(description, { body: request.body });
+  const text = newNoteText(request.body, {
+    description: request.description,
+    hooks: request.hooks,
+  });
+  if (!text.ok) return left(text.error);
   const create: Extract<SaveRequest, { mode: "create" }> = {
     mode: "create",
     name: request.name,
-    text,
+    text: text.value,
     expiry: { kind: "none" },
   };
   if (request.folder !== "") create.folder = request.folder;

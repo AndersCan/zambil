@@ -78,6 +78,9 @@ button { font: inherit; cursor: pointer; color: #fff; background: var(--accent);
 .new-note input, .rename input { box-sizing: border-box; display: block; width: 100%; margin-top: 0.25rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--field); border-radius: 6px; padding: 0.35rem 0.65rem; }
 .new-note input:focus-visible, .rename input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .new-note textarea { min-height: 40vh; }
+.new-note .hook-choices { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.new-note .hook-choices label { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0 1.25rem 0 0; }
+.new-note .hook-choices input { display: inline; width: auto; margin: 0; padding: 0; }
 .backlinks { margin-top: 2rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
 .backlinks h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0.5rem 0; }
 .error { padding: 0.6rem 0.9rem; border-left: 3px solid #d1242f; background: #d1242f14; border-radius: 6px; }
