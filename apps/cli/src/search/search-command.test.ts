@@ -29,7 +29,10 @@ describe("zambil search", () => {
           env,
           input: options.input,
         });
-        const stdout = run.stdout.replaceAll(/^\d\.\d\d /gm, "0.?? ");
+        // Scores differ in the last digit between platforms, so they are masked.
+        const stdout = run.stdout
+          .replaceAll(/^\d\.\d\d /gm, "0.?? ")
+          .replaceAll(/\(\d\.\d\d\)/g, "(0.??)");
         return { code: run.status, stdout, stderr: run.stderr };
       }
       const iterating = JSON.stringify({
@@ -87,7 +90,7 @@ describe("zambil search", () => {
           code: 0,
           stdout: [
             "No current note scores 0.38 or more.",
-            "today also matches (0.65), but it expired on 2020-01-02. Run `zambil load today` to see how to update it.",
+            "today also matches (0.??), but it expired on 2020-01-02. Run `zambil load today` to see how to update it.",
             "",
           ].join("\n"),
           stderr: "",
