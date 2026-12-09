@@ -9,6 +9,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -67,6 +68,20 @@ function makeNotesOld(notes: string): void {
   }
 }
 
+/** The folder of the installed `dist/main.js`, which the doctor names; pnpm's bin is a shell script. */
+function doctorDistFolder(doctor: string): string | undefined {
+  const root = /which runs (\S+)\/dist\/main\.js/.exec(doctor)?.[1];
+  return root === undefined ? undefined : join(root, "dist");
+}
+
+/** True when the installed editor bundle exists and imports no bare package name. */
+function editorBundleIsSelfContained(distFolder: string | undefined): boolean {
+  if (distFolder === undefined) return false;
+  const path = join(distFolder, "editor.js");
+  if (!existsSync(path)) return false;
+  return !/(?:^|[;}\n])\s*import\b[^;"]*"[^./"][^"]*"/.test(readFileSync(path, "utf8"));
+}
+
 /** Installs the package with the manager into an empty home folder, and sets zambil up there. */
 function smoke(manager: Manager, tarball: string, managerPath: string): void {
   const home = join(work, manager);
@@ -106,6 +121,8 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
     searchRuns: search.length > 0,
     // Without a key for the bundled parser, zambil keeps no note cache, and every hook gets slower.
     keepsNoteCache: existsSync(join(home, ".cache", "zambil", "notes")),
+    // The browser editor is bundled beside main.js, so it must not import a bare package name.
+    editorBundle: editorBundleIsSelfContained(doctorDistFolder(doctor)),
     doctor: doctor.trimEnd().split("\n").at(-1),
   };
   deepEqual(
@@ -115,6 +132,7 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
       zAddsStarterNote: true,
       searchRuns: true,
       keepsNoteCache: true,
+      editorBundle: true,
       doctor: "Nothing to fix.",
     },
     `${manager}\n${doctor}`,
