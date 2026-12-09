@@ -7,6 +7,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { left, right } from "@zambil/core/either";
 import { mkdir, mkdtemp, symlink } from "node:fs/promises";
+import type { NoteScore } from "@zambil/embed/score-notes";
 import type { NoteSearch, NoteSearchOptions } from "@zambil/embed/open-note-search";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -19,7 +20,7 @@ interface PortOptions {
   unindexed?: number;
   opens?: boolean;
   index?: NoteSearch["index"];
-  matches?: Array<{ note: Note; score: number }>;
+  matches?: NoteScore[];
   searchCalls?: NoteSearchOptions[];
 }
 
@@ -126,10 +127,11 @@ describe("openDuplicateSearch", () => {
 
   test("keeps the matches at duplicateScore or more, best first, and never embeds while it scores", async () => {
     const searchCalls: NoteSearchOptions[] = [];
+    const matched = { kind: "description" as const, text: "" };
     const matches = [
-      { note: note("ship"), score: 0.95 },
-      { note: note("release"), score: 0.8 },
-      { note: note("logs"), score: 0.79 },
+      { note: note("ship"), score: 0.95, matched },
+      { note: note("release"), score: 0.8, matched },
+      { note: note("logs"), score: 0.79, matched },
     ];
     const search = await openDuplicateSearch(
       { repo, config, now },

@@ -39,7 +39,9 @@ function tableScorer(table: Record<string, Record<string, number>>) {
     const scores: NoteScore[] = [];
     for (const other of options.repo.notes) {
       const score = row[other.name];
-      if (score !== undefined) scores.push({ note: other, score });
+      if (score !== undefined) {
+        scores.push({ note: other, score, matched: { kind: "description", text: "" } });
+      }
     }
     return Promise.resolve(scores.toSorted((first, second) => second.score - first.score));
   }
