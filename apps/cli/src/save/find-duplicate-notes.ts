@@ -1,8 +1,11 @@
+import type { CheckSearchFilesOptions, SearchFiles } from "@zambil/embed/check-search-files";
+import { left, wrap } from "@zambil/core/either";
 import { checkSearchFiles } from "@zambil/embed/check-search-files";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import type { Either } from "@zambil/core/either";
 import type { NoteScore } from "@zambil/embed/score-notes";
-import { wrap } from "@zambil/core/either";
+import type { NoteSearch } from "@zambil/embed/open-note-search";
 
 /**
  * The lowest score at which a new description repeats a current note, measured with `searchModel`
@@ -18,36 +21,79 @@ export interface FindDuplicateNotesOptions {
   now: Date;
 }
 
+/** The notes a description is scored against: the notes of `repo`. */
+export interface ScoreOptions {
+  repo: ConfigurationRepo;
+}
+
+/** Scores a description against the notes of `options.repo`, best first. A note never scores against itself. */
+export type DuplicateSearch = (description: string, options: ScoreOptions) => Promise<NoteScore[]>;
+
+/** The I/O that `openDuplicateSearch` uses: the model files, and the search that loads the model. */
+export interface DuplicateSearchPorts {
+  checkFiles: (repo: ConfigurationRepo, options: CheckSearchFilesOptions) => Promise<SearchFiles>;
+  loadSearch: (environment: CliConfig["environment"]) => Promise<Either<unknown, NoteSearch>>;
+}
+
+/** The real ports. The search module is imported only when it is needed, so a check without the flag never loads it. */
+export const realDuplicateSearchPorts: DuplicateSearchPorts = {
+  checkFiles: checkSearchFiles,
+  loadSearch: async (environment) => {
+    const opened = await wrap(
+      import("@zambil/embed/open-note-search").then((search) =>
+        search.openNoteSearch(environment, { report: () => undefined, download: "never" }),
+      ),
+    );
+    if (!opened.ok) return left(opened.error);
+    return opened.value;
+  },
+};
+
+/**
+ * Opens the note search once, and returns a function that scores a description against the notes of a
+ * repo, with the matches at `duplicateScore` or more. It loads the model only when the model is in the
+ * cache, so it never waits for a download. It returns `undefined` when the model is missing, the search
+ * does not open, or the index of the repo cannot be updated.
+ */
+export async function openDuplicateSearch(
+  request: FindDuplicateNotesOptions,
+  ports: DuplicateSearchPorts = realDuplicateSearchPorts,
+): Promise<DuplicateSearch | undefined> {
+  const { repo, config, now } = request;
+  const { environment } = config;
+  const files = await ports.checkFiles(repo, { environment });
+  if (files.model === "missing") return undefined;
+  const opened = await ports.loadSearch(environment);
+  if (!opened.ok) return undefined;
+  const noteSearch = opened.value;
+  if (files.unindexed > 0) {
+    const indexed = await wrap(noteSearch.index(repo, { removedTexts: "keep" }));
+    if (!indexed.ok || !indexed.value.ok) return undefined;
+  }
+  return async (description: string, options: ScoreOptions) => {
+    const descriptionsOnly = {
+      ...options.repo,
+      notes: options.repo.notes.map((note) => ({ ...note, triggers: [] })),
+    };
+    const text = description.replaceAll(/\s+/g, " ");
+    const searched = await wrap(
+      noteSearch.search(descriptionsOnly, { text, now, matchNames: false, unindexedLimit: 0 }),
+    );
+    if (!searched.ok || !searched.value.ok) return [];
+    return searched.value.value.matches.filter((match) => match.score >= duplicateScore);
+  };
+}
+
 /**
  * The current notes whose description scores `duplicateScore` or more against the description, best
- * first. Triggers, names and aliases are left out, and a description on more than one line counts as one, as measured. It loads the model only when the model is in the cache, so a save never waits for a download.
+ * first. Triggers, names and aliases are left out, and a description on more than one line counts as one, as measured.
  * When the model does not load, or the search fails or throws, it finds no notes and the save goes on.
  */
 export async function findDuplicateNotes(
   description: string,
   options: FindDuplicateNotesOptions,
 ): Promise<NoteScore[]> {
-  const { repo, config, now } = options;
-  const { environment } = config;
-  const files = await checkSearchFiles(repo, { environment });
-  if (files.model === "missing") return [];
-  const loaded = await wrap(import("@zambil/embed/open-note-search"));
-  if (!loaded.ok) return [];
-  const opened = await wrap(
-    loaded.value.openNoteSearch(environment, { report: () => undefined, download: "never" }),
-  );
-  const noteSearch = opened.ok ? opened.value : opened;
-  if (!noteSearch.ok) return [];
-  if (files.unindexed > 0) await wrap(noteSearch.value.index(repo, { removedTexts: "keep" }));
-  const descriptionsOnly = {
-    ...repo,
-    notes: repo.notes.map((note) => ({ ...note, triggers: [] })),
-  };
-  const text = description.replaceAll(/\s+/g, " ");
-  const searched = await wrap(
-    noteSearch.value.search(descriptionsOnly, { text, now, matchNames: false }),
-  );
-  const result = searched.ok ? searched.value : searched;
-  if (!result.ok) return [];
-  return result.value.matches.filter((match) => match.score >= duplicateScore);
+  const search = await openDuplicateSearch(options);
+  if (search === undefined) return [];
+  return search(description, { repo: options.repo });
 }

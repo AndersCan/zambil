@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
+import { homedir, tmpdir } from "node:os";
+import { mkdir, mkdtemp, symlink } from "node:fs/promises";
 import { checkCommand } from "./check-command.ts";
 import { harness } from "../harness.ts";
+import { join } from "node:path";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 describe("checkCommand", () => {
@@ -121,6 +124,66 @@ describe("checkCommand", () => {
     expect({ code, lines: stderr.join("").split("\n") }).toEqual({
       code: 2,
       lines: ['--harness takes claude-code or opencode, not "foo".', checkCommand.usage, ""],
+    });
+  });
+
+  test("with --duplicates and no model in the cache, prints one notice and exits as without the flag", async () => {
+    const root = await writeTestRepo({
+      "ops/deploy.md": "---\ndescription: Deploy.\n---\n",
+      "ops/ship.md": "---\ndescription: Deploy.\n---\n",
+    });
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const environment = { home: "/home/ada-no-model", workingFolder: "/" };
+    const code = await checkCommand.run({
+      args: ["--repo", root, "--duplicates"],
+      config: { environment },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 0,
+      printed: [
+        "2 notes, no problems.",
+        "The model for similar notes is not ready, so duplicates were not checked. Run `zambil index` first.",
+        "",
+      ].join("\n"),
+    });
+  });
+
+  test("with --duplicates and the model in the cache, warns once about a pair of notes with the same description", async () => {
+    const root = await writeTestRepo({
+      "ops/deploy.md": "---\ndescription: Deploy the service to production.\n---\n",
+      "ops/ship.md": "---\ndescription: Deploy the service to production.\n---\n",
+    });
+    const home = await mkdtemp(join(tmpdir(), "zambil-check-home-"));
+    const cache = join(home, "cache", "zambil");
+    await mkdir(cache, { recursive: true });
+    await symlink(join(homedir(), ".cache", "zambil", "models"), join(cache, "models"));
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
+    const code = await checkCommand.run({
+      args: ["--repo", root, "--duplicates"],
+      config: { environment },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 0,
+      printed: [
+        "ops/deploy.md: warning: deploy and ship have near-identical descriptions (1.00). Merge them or make each description say what is different.",
+        "0 errors and 1 warning in 2 notes.",
+        "",
+      ].join("\n"),
     });
   });
 });
