@@ -258,6 +258,31 @@ describe("zambil init", () => {
     });
   });
 
+  test("--harness opencode in a folder with files names OpenCode in the next steps and writes no starter note", async () => {
+    const machine = await testMachine();
+    const vault = join(machine.home, "vault");
+    await mkdir(vault);
+    await writeFile(join(vault, "deploy.md"), "---\ndescription: Deploy.\n---\nShip it.\n");
+    const result = await run({
+      config: machine.config,
+      args: ["vault", "--offline", "--harness", "opencode"],
+    });
+    const opencode = harnessOf("opencode").name;
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      nextSteps: result.stdout.split("\n").filter((line) => line.startsWith("  1.")),
+      files: await readdir(vault),
+    }).toEqual({
+      code: 0,
+      stderr: "",
+      nextSteps: [
+        `  1. Start a new ${opencode} session. Each note that names a hook reaches the agent at that hook.`,
+      ],
+      files: ["deploy.md"],
+    });
+  });
+
   test("--harness with an unknown name exits with 2, names the harnesses and writes nothing", async () => {
     const machine = await testMachine();
     const result = await run({ config: machine.config, args: ["--harness", "foo"] });
