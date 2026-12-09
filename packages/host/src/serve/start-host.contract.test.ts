@@ -407,6 +407,25 @@ function postOptionsFor(options: PostOptionsFor): StartHostOptions {
   };
 }
 
+describe("startHost editor without a bundle (contract)", () => {
+  test("the asset gives 404 and the edit page is the plain textarea", async () => {
+    const root = await writeTestRepo({
+      "cache/refresh-today.md": noteText("Refresh today."),
+    });
+    const host = await startWithRoot(root);
+    try {
+      const asset = await fetch(`${host.url}assets/editor.js`);
+      expect(asset.status).toBe(404);
+      const edit = await fetch(`${host.url}edit/${encodeURIComponent("cache/refresh-today.md")}`);
+      const body = await edit.text();
+      expect(body).toMatch(/<textarea name="text"/);
+      expect(body).not.toMatch(/editor\.js/);
+    } finally {
+      await host.close();
+    }
+  });
+});
+
 describe("startHost POST bodies (contract)", () => {
   test("a POST body over 1 MiB gets 413", async () => {
     const root = await writeTestRepo({ "cache/refresh-today.md": noteText("Refresh today.") });

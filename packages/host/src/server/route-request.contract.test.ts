@@ -721,6 +721,70 @@ describe("routeRequest for the editor page (contract)", () => {
   });
 });
 
+describe("the editor asset and its script tag (contract)", () => {
+  const assetUrl = "/assets/editor.js";
+
+  test("GET /assets/editor.js gives 200 text/javascript with the bundle as the body", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: assetUrl, host: validHost },
+      { ...optionsFor(root, loadOrFail(root)), editorScript: "x" },
+    );
+    expect(response).toStrictEqual({
+      status: 200,
+      contentType: "text/javascript; charset=utf-8",
+      body: "x",
+    });
+  });
+
+  test("GET /assets/editor.js with no bundle gets 404 Not Found", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: assetUrl, host: validHost },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(response).toStrictEqual({ status: 404, contentType: plainType, body: "Not Found" });
+  });
+
+  test("a foreign Host gets 403 for the asset, before it is served", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = routeRequest(
+      { method: "GET", url: assetUrl, host: "evil.example" },
+      { ...optionsFor(root, loadOrFail(root)), editorScript: "x" },
+    );
+    expect(response).toStrictEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("the edit page has the script tag when there is a bundle, and not without one", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const withBundle = routeRequest(
+      { method: "GET", url: editUrl, host: validHost },
+      { ...optionsFor(root, loadOrFail(root)), editorScript: "x" },
+    );
+    const withoutBundle = routeRequest(
+      { method: "GET", url: editUrl, host: validHost },
+      optionsFor(root, loadOrFail(root)),
+    );
+    expect(withBundle.body).toMatch(/<script src="\/assets\/editor\.js"><\/script><\/main>/);
+    expect(withoutBundle.body).not.toMatch(/editor\.js/);
+    expect(withoutBundle.body).toMatch(/<textarea name="text"/);
+  });
+
+  test("the 409 editor page has the script tag too", async () => {
+    const root = await writeTestRepo(sampleFiles);
+    const response = await routeSaveRequest(
+      saveRequestFor(saveUrl, {
+        text: "Refreshed.\n",
+        hash: "0".repeat(64),
+        token: "test-token",
+      }),
+      { ...optionsFor(root, loadOrFail(root)), editorScript: "x" },
+    );
+    expect(response.status).toBe(409);
+    expect(response.body).toMatch(/<script src="\/assets\/editor\.js"><\/script>/);
+  });
+});
+
 describe("routeSaveRequest (contract)", () => {
   test("a foreign Host gets 403 Forbidden before the method is checked", async () => {
     const root = await writeTestRepo(sampleFiles);

@@ -57,7 +57,7 @@ describe("pageShell escaping", () => {
 describe("reloadPolicy exact value", () => {
   it("is the policy with the search key and reload script hashes", () => {
     expect(reloadPolicy()).toStrictEqual(
-      "default-src 'none'; script-src 'sha256-" +
+      "default-src 'none'; script-src 'self' 'sha256-" +
         "wBX8LU8rG5Cbhllo0PzyR5UDiVhcWbvWX/AlFuQZlq8=' 'sha256-" +
         "GJ+2R/ILwHjPMpCA6Oe9H8QDl2M/rAhic+dCZAUKnsg=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
