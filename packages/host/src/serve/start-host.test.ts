@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
 import { join } from "node:path";
+import { networkInterfaces } from "node:os";
 import { loadRepo } from "@zambil/core/load-repo";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
@@ -169,15 +170,63 @@ test("the host url names 127.0.0.1, the address the host is bound to", async () 
   }
 });
 
+/** This machine's own IPv4 addresses outside loopback; none when it has no network. */
+function networkAddresses(): string[] {
+  const addresses: string[] = [];
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family === "IPv4" && !entry.internal) {
+        addresses.push(entry.address);
+      }
+    }
+  }
+  return addresses;
+}
+
+interface ConnectOutcomeOptions {
+  host: string;
+  waitMs: number;
+}
+
+/**
+ * Whether a TCP connect to `host` on `port` is taken, refused, or left unanswered for `waitMs`. Linux
+ * refuses a loopback address nothing listens on; macOS answers only 127.0.0.1 and leaves the rest
+ * unanswered.
+ */
+function connectOutcome(
+  port: number,
+  options: ConnectOutcomeOptions,
+): Promise<"connected" | "refused" | "unanswered"> {
+  return new Promise((resolve) => {
+    const socket = connect(port, options.host);
+    socket.setTimeout(options.waitMs);
+    socket.on("connect", () => {
+      socket.destroy();
+      resolve("connected");
+    });
+    socket.on("error", () => {
+      resolve("refused");
+    });
+    socket.on("timeout", () => {
+      socket.destroy();
+      resolve("unanswered");
+    });
+  });
+}
+
 test("the host takes no connection on another address, such as 127.0.0.2", async () => {
   const root = await writeTestRepo({
     "cache/refresh-today.md": noteText("Refresh today."),
   });
   const host = await startOn(root);
   try {
-    const otherAddress = new URL(host.url);
-    otherAddress.hostname = "127.0.0.2";
-    await expect(fetch(otherAddress)).rejects.toThrow("fetch failed");
+    const port = Number(new URL(host.url).port);
+    const addresses = ["127.0.0.2", ...networkAddresses()];
+    const outcomes = await Promise.all(
+      addresses.map((address) => connectOutcome(port, { host: address, waitMs: 1000 })),
+    );
+    const taken = addresses.filter((_address, index) => outcomes[index] === "connected");
+    expect(taken).toStrictEqual([]);
   } finally {
     await host.close();
   }
