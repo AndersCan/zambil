@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
+import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ import { harness } from "../harness.ts";
 import { hookCommand } from "./hook-command.ts";
 import type { HookName } from "@zambil/core/harness";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { openNoteSearch } from "@zambil/embed/open-note-search";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 const main = fileURLToPath(new URL("../main.ts", import.meta.url));
 
@@ -253,6 +254,58 @@ describe("hookCommand", () => {
       ["all"],
     ]);
   });
+});
+
+describe("zambil hook, similar notes on standard error", () => {
+  test("names the missing model and the index command, and still adds the other notes", async () => {
+    const repo = await writeTestRepo({
+      "deploy.md": "---\ndescription: Deploys the shop.\n---\nDeploy.\n",
+      "all.md": "---\nhooks: prompt\n---\nAll.\n",
+    });
+    const result = await runHook([], { stdin: prompt("deploy the shop"), repo });
+    expect({
+      code: result.code,
+      names: noteNames(result.stdout),
+      stderr: result.stderr.replace(
+        /the model .* is missing or incomplete in .*\. Run/,
+        "the model is missing. Run",
+      ),
+    }).toEqual({
+      code: 0,
+      names: ["all"],
+      stderr: "zambil hook: no similar notes, because the model is missing. Run `zambil index`.\n",
+    });
+  });
+
+  test(
+    "names how many search texts are not in the index when the prompt has more than the limit",
+    { timeout: 120_000 },
+    async () => {
+      const shared = { home: homedir(), workingFolder: "/" };
+      const loaded = await openNoteSearch(shared, { report: () => {}, download: "allow" });
+      if (!loaded.ok) throw new Error(loaded.error);
+      const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      await mkdir(join(cacheHome, "zambil"), { recursive: true });
+      await symlink(
+        join(homedir(), ".cache", "zambil", "models"),
+        join(cacheHome, "zambil", "models"),
+      );
+      const files: Record<string, string> = {};
+      for (let i = 0; i < 12; i++) {
+        files[`note${i}.md`] =
+          `---\ndescription: Note number ${i} about the shop.\nhooks: prompt\n---\nBody.\n`;
+      }
+      const repo = await writeTestRepo(files);
+      const result = await runHook([], {
+        stdin: prompt("tell me about the shop"),
+        repo,
+        cacheHome,
+      });
+      expect(result.stderr).toBe(
+        "zambil hook: 14 descriptions, triggers and names are not in the index, so the similarity match did not score them. Run `zambil index`.\n",
+      );
+    },
+  );
 });
 
 describe("zambil hook --harness", () => {

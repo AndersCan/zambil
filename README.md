@@ -77,6 +77,8 @@ description: How to write shell commands in my projects.
 Quote every path. Use `set -euo pipefail` in scripts.
 ```
 
+To see what zambil would add for a prompt, and how long that takes, run `zambil preview "fix the deploy script"`. It prints the same context that the hook would add at the first prompt of a new session, and writes no session file. The time counts from the start of the command, as each hook call is a new process. With OpenCode, the notes for `session-start` come with that first prompt too. Add `--repo <path>` to read another repo, and `--cwd <folder>` for the folder where the agent works.
+
 A note reaches the agent in three ways:
 
 - You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.

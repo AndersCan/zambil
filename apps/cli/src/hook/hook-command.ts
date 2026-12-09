@@ -3,11 +3,11 @@ import { harness, harnessOf, isClaudeCode, parseHarnessId } from "../harness.ts"
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
+import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
 import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { countSearchTexts } from "../index/count-search-texts.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
 import type { FindSimilarNotesOptions } from "../hook-engine/similar/find-similar-notes.ts";
@@ -45,18 +45,12 @@ async function similarTo(repo: ConfigurationRepo, options: SimilarToOptions): Pr
   const similar = await findSimilarNotes(repo, findOptions);
   const hint = indexHint(options.repoFlag);
   if (!similar.ok) {
-    const { kind, message } = similar.error;
-    const next = kind === "no-model" ? ` Run \`${hint}\`.` : "";
-    output.error(`zambil hook: no similar notes, because ${message}.${next}\n`);
+    output.error(`zambil hook: ${similarProblem(similar.error, { indexCommand: hint })}\n`);
     return [];
   }
   const { matches, skipped } = similar.value;
   if (skipped > 0) {
-    const count = countSearchTexts(skipped);
-    const verb = skipped === 1 ? "is" : "are";
-    output.error(
-      `zambil hook: ${count} ${verb} not in the index, so the similarity match did not score them. Run \`${hint}\`.\n`,
-    );
+    output.error(`zambil hook: ${skippedProblem(skipped, { indexCommand: hint })}\n`);
   }
   return matches.map((match) => match.note);
 }
