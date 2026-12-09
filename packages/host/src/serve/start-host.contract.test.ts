@@ -151,6 +151,32 @@ describe("startHost", () => {
     }
   });
 
+  test("GET / lists a note file written after the repo was loaded and before the host started", async () => {
+    const root = await writeTestRepo({
+      "cache/refresh-today.md": noteText("Refresh today."),
+    });
+    const loaded = loadOrFail(root);
+    await writeFile(join(root, "cache/early-note.md"), noteText("Written before the watch."));
+    // A macOS folder watch also reports the changes of the last moments before it starts: wait them out.
+    await delay(500);
+    const host = await startHost(loaded, {
+      port: 0,
+      token: "test-token",
+      save: () => Promise.resolve(right(undefined)),
+      ...formFakes(),
+      wording: testWording,
+      reload: reloadFrom(root),
+      now: fixedNow,
+      warn: () => {},
+    });
+    try {
+      const body = await pollBody(host.url, { pattern: /early-note/, ms: 3000 });
+      expect(body).toMatch(/early-note/);
+    } finally {
+      await host.close();
+    }
+  });
+
   test("GET /search finds a word in a note's text", async () => {
     const root = await writeTestRepo({
       "cache/refresh-today.md": noteText("Refresh today."),

@@ -25,6 +25,12 @@ import { watchNotes } from "./watch-notes.ts";
 const maxBodyBytes = 1_048_576;
 
 /**
+ * How long after its watchers start the host reads the repo once more. A change made between loading the
+ * repo and the watch going live is never reported: on macOS a folder watch starts a few milliseconds late.
+ */
+const catchUpMs = 1000;
+
+/**
  * The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, where to
  * report, this run's token, how to save a note's new text, how to create a note, and how to rename one.
  */
@@ -52,7 +58,7 @@ export interface RunningHost {
  * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
  * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), not
  * drained first; a 303 reloads the repo before it is sent. Others go to `routeRequest`, the repo and search
- * texts reloaded per change.
+ * texts reloaded per change and at `catchUpMs`.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -65,6 +71,7 @@ export function startHost(
     let latestBodies: ReadonlyMap<string, string> = new Map();
     let boundPort = 0;
     let stopWatching = (): void => {};
+    let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
 
     function readNoteFile(path: string): string | undefined {
       try {
@@ -214,6 +221,7 @@ export function startHost(
     }
 
     function close(): Promise<void> {
+      clearTimeout(catchUpTimer);
       stopWatching();
       for (const stream of eventStreams) {
         stream.end();
@@ -241,6 +249,7 @@ export function startHost(
         onChange: onNoteChange,
         warn: options.warn,
       });
+      catchUpTimer = setTimeout(refreshRepo, catchUpMs);
       resolve({ url: `http://${address.address}:${boundPort}/`, close });
     });
   });
