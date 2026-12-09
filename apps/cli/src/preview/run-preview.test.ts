@@ -75,8 +75,8 @@ describe("runPreview", () => {
       Promise.resolve(
         right({
           matches: [
-            { note: beta, score: 0.9 },
-            { note: alpha, score: 0.1 },
+            { note: beta, score: 0.9, matched: { kind: "description", text: "" } },
+            { note: alpha, score: 0.1, matched: { kind: "description", text: "" } },
           ],
           skipped: 0,
         }),

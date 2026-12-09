@@ -1,20 +1,22 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import type { NoteScore } from "@zambil/embed/score-notes";
 import { matchLimit, minimumScore } from "@zambil/embed/search-model";
 import { countSearchTexts } from "../index/count-search-texts.ts";
+import { describeMatched } from "./describe-matched.ts";
+import { expiredLinesFor } from "./expired-match-lines.ts";
 import { firstNoteHint } from "../save/first-note-hint.ts";
 import { formatColumns } from "../list/format-columns.ts";
 import { indexHint } from "../index/index-hint.ts";
-import type { NoteScore } from "@zambil/embed/score-notes";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
 import { repoOptionHelp } from "../parse-command-args.ts";
 import { sharedOptions } from "../parse-command-args.ts";
 
 function formatMatches(matches: NoteScore[]): string {
-  const rows = [["SCORE", "NAME", "PATH", "DESCRIPTION"]];
-  for (const { note, score } of matches) {
+  const rows = [["SCORE", "MATCHED", "NAME", "PATH", "DESCRIPTION"]];
+  for (const { note, score, matched } of matches) {
     const description = (note.description ?? "").replaceAll(/\s*\n\s*/g, " ");
-    rows.push([score.toFixed(2), note.name, note.path, description]);
+    rows.push([score.toFixed(2), describeMatched(matched), note.name, note.path, description]);
   }
   return formatColumns(rows);
 }
@@ -60,8 +62,14 @@ async function runSearch(options: CommandRunOptions): Promise<ExitCode> {
     return 1;
   }
   const { matches, unindexed } = result.value;
+  const expiredLines = await expiredLinesFor(noteSearch.value.search, {
+    repo: repo.value,
+    text,
+    now: options.now,
+  });
   const noMatch = `No current note scores ${minimumScore} or more.\n`;
   output.write(matches.length === 0 ? noMatch : `${formatMatches(matches)}\n`);
+  for (const line of expiredLines) output.write(`${line}\n`);
   if (unindexed > 0) {
     const hint = indexHint(flag);
     const count = countSearchTexts(unindexed);
@@ -74,7 +82,7 @@ async function runSearch(options: CommandRunOptions): Promise<ExitCode> {
 /** `zambil search <text>`: the current notes whose description, a trigger, a name or an alias is similar to the text, best first. */
 export const searchCommand: Command = {
   summary: "Find the notes whose description, a trigger, a name or an alias is similar to a text.",
-  details: `It prints at most ${matchLimit} notes, best first, and leaves out expired notes. Only a score of ${minimumScore} or more, out of 1, is a match.`,
+  details: `It prints at most ${matchLimit} notes, best first, and leaves out expired notes. It names each expired note that would match, with the date it expired. Only a score of ${minimumScore} or more, out of 1, is a match.`,
   usage: "Usage: zambil search <text> [--repo <path>]",
   options: [repoOptionHelp],
   run: runSearch,

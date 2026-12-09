@@ -200,8 +200,8 @@ describe("runPreview contract", () => {
     const fake = fakeSimilar(
       right({
         matches: [
-          { note: beta, score: 0.9 },
-          { note: alpha, score: 0.5 },
+          { note: beta, score: 0.9, matched: { kind: "description", text: "" } },
+          { note: alpha, score: 0.5, matched: { kind: "description", text: "" } },
         ],
         skipped: 0,
       }),

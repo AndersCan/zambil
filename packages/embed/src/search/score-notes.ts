@@ -22,13 +22,21 @@ export interface ScoreNotesOptions {
   matchNames?: boolean;
 }
 
+/** A text of a note that was matched: its kind, and the text as it was embedded. */
+export interface MatchedText {
+  kind: "description" | "trigger" | "name" | "alias";
+  text: string;
+}
+
 /**
  * A note and its best cosine similarity to the text, from -1 to 1, over its description and triggers,
- * and over each name or alias that scores `minimumNameScore` or more.
+ * and over each name or alias that scores `minimumNameScore` or more. `matched` is the text that gave
+ * that score; on a tie, the first one in the order description, triggers, name, aliases.
  */
 export interface NoteScore {
   note: Note;
   score: number;
+  matched: MatchedText;
 }
 
 /**
@@ -56,21 +64,48 @@ interface BestScoreOptions {
   matchNames: boolean;
 }
 
+interface BestMatch {
+  score: number;
+  matched: MatchedText;
+}
+
+/** The candidate when it scores higher than the best so far; on a tie the earlier one stays. */
+function betterOf(best: BestMatch | undefined, candidate: BestMatch): BestMatch {
+  return best === undefined || candidate.score > best.score ? candidate : best;
+}
+
+/** The description and the triggers of a note, each with its kind. */
+function topicMatchesOf(note: Note): MatchedText[] {
+  return topicTextsOf(note).map((text, position): MatchedText => {
+    const isDescription = position === 0 && note.description !== undefined;
+    return { kind: isDescription ? "description" : "trigger", text };
+  });
+}
+
+/** The name and the aliases of a note, each with its kind. */
+function nameMatchesOf(note: Note): MatchedText[] {
+  return nameTextsOf(note).map((text, position): MatchedText => {
+    return { kind: position === 0 ? "name" : "alias", text };
+  });
+}
+
 /**
  * The best score of the query against any topic text of the note that has a vector, or against a name
- * text that scores `minimumNameScore` or more.
+ * text that scores `minimumNameScore` or more, with the text that gave it.
  */
-function bestScore(note: Note, options: BestScoreOptions): number | undefined {
-  let best: number | undefined;
-  for (const text of topicTextsOf(note)) {
-    const vector = options.vectors.get(text);
-    if (vector !== undefined) best = Math.max(best ?? -1, dotProduct(options.query, vector));
+function bestScore(note: Note, options: BestScoreOptions): BestMatch | undefined {
+  let best: BestMatch | undefined;
+  for (const matched of topicMatchesOf(note)) {
+    const vector = options.vectors.get(matched.text);
+    if (vector !== undefined) {
+      best = betterOf(best, { score: dotProduct(options.query, vector), matched });
+    }
   }
-  for (const text of options.matchNames ? nameTextsOf(note) : []) {
-    const vector = options.vectors.get(text);
+  for (const matched of options.matchNames ? nameMatchesOf(note) : []) {
+    const vector = options.vectors.get(matched.text);
     if (vector === undefined) continue;
     const score = dotProduct(options.query, vector);
-    if (score >= minimumNameScore) best = Math.max(best ?? -1, score);
+    if (score >= minimumNameScore) best = betterOf(best, { score, matched });
   }
   return best;
 }
@@ -114,8 +149,8 @@ export async function scoreNotes(
   const scores: NoteScore[] = [];
   for (const note of current) {
     const matchNames = options.matchNames ?? true;
-    const score = bestScore(note, { query: queryVector, vectors, matchNames });
-    if (score !== undefined) scores.push({ note, score });
+    const best = bestScore(note, { query: queryVector, vectors, matchNames });
+    if (best !== undefined) scores.push({ note, score: best.score, matched: best.matched });
   }
   scores.sort((first, second) => second.score - first.score);
   const skipped = unindexed.size - embedNow.length;
