@@ -677,6 +677,35 @@ describe("routePlaygroundRequest", () => {
     expect(response).toEqual({ status: 403, contentType: plainType, body: "Forbidden" });
   });
 
+  test("a same-site GET is 403 Forbidden and does not reach routePlayground", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { fetchSite: "same-site" }),
+      {
+        ...options,
+        simulate,
+      },
+    );
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 403, contentType: plainType, body: "Forbidden" },
+      simulated: 0,
+    });
+  });
+
+  test("an unknown path with options.simulate present is 404 and does not reach routePlayground", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/search?q=x"), {
+      ...options,
+      simulate,
+    });
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 404, contentType: plainType, body: "Not Found" },
+      simulated: 0,
+    });
+  });
+
   test("a HEAD request is 405 Method Not Allowed", async () => {
     const options = await optionsFor(files);
     const { simulate } = fakeSimulate();
