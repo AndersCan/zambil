@@ -1,17 +1,17 @@
 import { describe, expect, test } from "vite-plus/test";
-import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
-import { mkdir, mkdtemp, symlink } from "node:fs/promises";
 import {
   findDuplicateNotes,
   openDuplicateSearch,
   realDuplicateSearchPorts,
 } from "./find-duplicate-notes.ts";
+import { homedir, tmpdir } from "node:os";
 import { left, right } from "@zambil/core/either";
+import { mkdir, mkdtemp, symlink } from "node:fs/promises";
 import type { NoteSearch, NoteSearchOptions } from "@zambil/embed/open-note-search";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { DuplicateSearchPorts } from "./find-duplicate-notes.ts";
+import { join } from "node:path";
 import type { Note } from "@zambil/core/note";
 
 interface PortOptions {
