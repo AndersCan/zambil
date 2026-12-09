@@ -1,0 +1,138 @@
+import { describe, expect, test } from "vite-plus/test";
+import { dirname, join } from "node:path";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import type { CliConfig } from "../config.ts";
+import { renameCommand } from "./rename-command.ts";
+import { tmpdir } from "node:os";
+
+const scratch = join(tmpdir(), "zambil-test");
+
+async function writeRepo(files: Record<string, string>): Promise<string> {
+  await mkdir(scratch, { recursive: true });
+  const root = await mkdtemp(join(scratch, "cmd-repo-"));
+  const writes = Object.entries(files).map(async ([path, text]) => {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), text);
+  });
+  await Promise.all(writes);
+  return root;
+}
+
+async function freshFolder(): Promise<string> {
+  await mkdir(scratch, { recursive: true });
+  return mkdtemp(join(scratch, "home-"));
+}
+
+async function run(args: string[], config?: CliConfig) {
+  const printed = { stdout: "", stderr: "" };
+  const output = {
+    write: (text: string) => {
+      printed.stdout += text;
+    },
+    error: (text: string) => {
+      printed.stderr += text;
+    },
+  };
+  const input = { readAll: () => Promise.resolve("") };
+  const cliConfig = config ?? {
+    environment: { home: await freshFolder(), workingFolder: await freshFolder() },
+  };
+  const code = await renameCommand.run({
+    args,
+    config: cliConfig,
+    input,
+    output,
+    now: new Date(2026, 11, 9),
+  });
+  return { code, ...printed };
+}
+
+function note(body: string): string {
+  return `---\ndescription: A note.\n---\n\n${body}\n`;
+}
+
+describe("zambil rename", () => {
+  test("exits 0 and prints the summary line when the rename works", async () => {
+    const root = await writeRepo({
+      "notes/draft-plan.md": note("# Draft"),
+      "notes/roadmap.md": note("Next: [[draft-plan]]."),
+    });
+    const result = await run(["draft-plan", "plan", "--repo", root]);
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      stdout: result.stdout.split("\n")[0],
+      roadmap: await readFile(join(root, "notes/roadmap.md"), "utf8"),
+    }).toStrictEqual({
+      code: 0,
+      stderr: "",
+      stdout: "Renamed draft-plan to plan. Updated links in 1 note.",
+      roadmap: note("Next: [[plan]]."),
+    });
+  });
+
+  test("uses the singular 'note' when one note is updated, and 'notes' otherwise", async () => {
+    const root = await writeRepo({
+      "notes/draft-plan.md": note("# Draft"),
+      "notes/a.md": note("[[draft-plan]]"),
+      "notes/b.md": note("[[draft-plan]]"),
+    });
+    const result = await run(["draft-plan", "plan", "--repo", root]);
+    expect(result.stdout.split("\n")[0]).toBe(
+      "Renamed draft-plan to plan. Updated links in 2 notes.",
+    );
+  });
+
+  test("exits 1 and prints the reason on stderr for an unknown note", async () => {
+    const root = await writeRepo({ "notes/roadmap.md": note("Hello.") });
+    const result = await run(["missing", "plan", "--repo", root]);
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toStrictEqual({
+      code: 1,
+      stdout: "",
+      stderr: 'No note is named "missing".\n',
+    });
+  });
+
+  test("exits 1 when the new name is invalid", async () => {
+    const root = await writeRepo({ "notes/draft-plan.md": note("# Draft") });
+    const result = await run(["draft-plan", "bad/name", "--repo", root]);
+    expect({ code: result.code, stdout: result.stdout }).toStrictEqual({ code: 1, stdout: "" });
+    expect(result.stderr).not.toBe("");
+  });
+
+  test("exits 2 with usage when the argument count is wrong", async () => {
+    const root = await writeRepo({ "notes/draft-plan.md": note("# Draft") });
+    const result = await run(["draft-plan", "--repo", root]);
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      usage: result.stderr.includes(renameCommand.usage),
+    }).toStrictEqual({
+      code: 2,
+      stdout: "",
+      usage: true,
+    });
+  });
+
+  test("exits 2 with usage for an unknown option", async () => {
+    const root = await writeRepo({ "notes/draft-plan.md": note("# Draft") });
+    const result = await run(["draft-plan", "plan", "--bogus", "--repo", root]);
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      usage: result.stderr.includes(renameCommand.usage),
+    }).toStrictEqual({
+      code: 2,
+      stdout: "",
+      usage: true,
+    });
+  });
+
+  test("exits 2 when there is no repo", async () => {
+    const home = await freshFolder();
+    const result = await run(["draft-plan", "plan"], {
+      environment: { home, workingFolder: home, configHome: home },
+    });
+    expect({ code: result.code, stdout: result.stdout }).toStrictEqual({ code: 2, stdout: "" });
+  });
+});
