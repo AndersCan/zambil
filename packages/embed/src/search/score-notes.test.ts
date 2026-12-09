@@ -175,6 +175,31 @@ describe("scoreNotes and names", () => {
     ]);
   });
 
+  test("reports the text that gave the best score: a name, an alias or a trigger", async () => {
+    const root = await writeTestRepo({
+      "deploy-it.md": "---\ndescription: Steps.\n---\n",
+      "ship.md": "---\ndescription: Rules.\naliases: [deploy]\n---\n",
+      "release.md": "---\ndescription: How to cut a release.\ntriggers: [deploy it]\n---\n",
+      "deploy-notes.md": "---\ndescription: Deploy.\ntriggers: [deploy]\n---\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error(repo.error.message);
+    // The repo folder holds no index, so every text is embedded now and nothing is written.
+    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder: root, now: new Date() };
+    const scored = await scoreNotes(repo.value, options);
+    if (!scored.ok) throw new Error(scored.error);
+    const found = scored.value.scores.map((score) => ({
+      name: score.note.name,
+      matched: score.matched,
+    }));
+    expect(found.toSorted((first, second) => first.name.localeCompare(second.name))).toEqual([
+      { name: "deploy-it", matched: { kind: "name", text: "deploy it" } },
+      { name: "deploy-notes", matched: { kind: "trigger", text: "deploy" } },
+      { name: "release", matched: { kind: "trigger", text: "deploy it" } },
+      { name: "ship", matched: { kind: "alias", text: "deploy" } },
+    ]);
+  });
+
   test("a note keeps the score of its description when its name scores lower", async () => {
     const root = await writeTestRepo({
       "git-deploy.md": "---\ndescription: How to deploy.\n---\n",

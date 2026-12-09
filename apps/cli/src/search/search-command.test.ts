@@ -1,10 +1,10 @@
+import { cp, mkdtemp, rm } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { searchCommand } from "./search-command.ts";
 import { spawnSync } from "node:child_process";
-import { tmpdir } from "node:os";
 
 const main = fileURLToPath(new URL("../main.ts", import.meta.url));
 const proseRepo = fileURLToPath(
@@ -77,23 +77,60 @@ describe("zambil search", () => {
           code: 0,
           stderr: "",
           stdout: [
-            "SCORE  NAME      PATH             DESCRIPTION",
-            "0.??   branches  git/branches.md  How to name a git branch.",
-            "0.??   rebase    git/rebase.md    How to rebase a branch onto main and resolve conflicts.",
+            "SCORE  MATCHED      NAME      PATH             DESCRIPTION",
+            "0.??   name         branches  git/branches.md  How to name a git branch.",
+            "0.??   description  rebase    git/rebase.md    How to rebase a branch onto main and resolve conflicts.",
             "",
           ].join("\n"),
         },
-        expired: { code: 0, stdout: "No current note scores 0.38 or more.\n", stderr: "" },
+        expired: {
+          code: 0,
+          stdout: [
+            "No current note scores 0.38 or more.",
+            "today also matches (0.65), but it expired on 2020-01-02. Run `zambil load today` to see how to update it.",
+            "",
+          ].join("\n"),
+          stderr: "",
+        },
         searchIterating: {
           code: 0,
           stderr: "",
           stdout: [
-            "SCORE  NAME       PATH                 DESCRIPTION",
-            "0.??   for-loops  coding/for-loops.md  How to write for loops in TypeScript.",
+            "SCORE  MATCHED      NAME       PATH                 DESCRIPTION",
+            "0.??   description  for-loops  coding/for-loops.md  How to write for loops in TypeScript.",
             "",
           ].join("\n"),
         },
         hookAfterIndex: { code: 0, stdout: `${context}\n`, stderr: "" },
+      });
+    },
+  );
+
+  test(
+    "adds no line about expired notes when no note is expired",
+    { timeout: 120_000 },
+    async () => {
+      const repo = await mkdtemp(join(tmpdir(), "zambil-no-expired-"));
+      await cp(proseRepo, repo, {
+        recursive: true,
+        filter: (source) => !source.endsWith("today.md"),
+      });
+      const printed: string[] = [];
+      const output = {
+        write: (text: string) => printed.push(text),
+        error: () => {},
+      };
+      const code = await searchCommand.run({
+        args: ["what day is it", "--repo", repo],
+        config: { environment: { home: homedir(), workingFolder: "/" } },
+        input: { readAll: () => Promise.resolve("") },
+        output,
+        now: new Date(),
+      });
+      await rm(repo, { recursive: true, force: true });
+      expect({ code, printed: printed.join("") }).toEqual({
+        code: 0,
+        printed: "No current note scores 0.38 or more.\n",
       });
     },
   );
