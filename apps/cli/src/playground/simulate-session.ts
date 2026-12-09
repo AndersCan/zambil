@@ -1,0 +1,152 @@
+import type { AnswerHookOptions, HookAnswer } from "../hook-engine/answer-hook.ts";
+import type { PlaygroundNote, PlaygroundStep, PlaygroundTurn } from "@zambil/host/host-types";
+import { answerHook } from "../hook-engine/answer-hook.ts";
+import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import type { HookInput } from "@zambil/core/harness";
+import { isNever } from "@zambil/core/is-never";
+import { nameKey } from "@zambil/core/index-names";
+import type { Note } from "@zambil/core/note";
+import type { NoteScore } from "@zambil/embed/score-notes";
+import { offerKey } from "../hook-engine/session/shown-notes.ts";
+import type { ProjectPlace } from "@zambil/core/project-place";
+import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
+
+/** The notes that the context already holds, and where the agent works. */
+export interface FindSimilarOptions {
+  inContext: ShownNotes;
+  place: ProjectPlace | undefined;
+}
+
+/** The notes similar to a prompt, best first, and the sentence that says why they are missing or partial (`undefined`: none). */
+export interface SimilarFound {
+  matches: NoteScore[];
+  problem: string | undefined;
+}
+
+/** Finds the notes similar to a prompt. It never rejects: a failure is a `problem` with no matches. */
+export type FindSimilar = (prompt: string, options: FindSimilarOptions) => Promise<SimilarFound>;
+
+/** The steps to replay, the clock, where the agent works (`undefined`: none), and how to find similar notes. */
+export interface SimulateSessionOptions {
+  steps: PlaygroundStep[];
+  now: Date;
+  place: ProjectPlace | undefined;
+  findSimilar: FindSimilar;
+}
+
+interface HookRun {
+  input: HookInput;
+  shown: ShownNotes;
+  now: Date;
+  place: ProjectPlace | undefined;
+  similarNotes?: Note[];
+}
+
+interface TurnOptions {
+  step: PlaygroundStep;
+  answer: HookAnswer;
+  names: Map<string, string>;
+  similar: SimilarFound | undefined;
+}
+
+const offerPrefix = offerKey("");
+
+const sources = { "session-start": "startup", compact: "compact" } as const;
+
+function runHook(repo: ConfigurationRepo, run: HookRun): HookAnswer {
+  const hook: AnswerHookOptions = { input: run.input, now: run.now, shown: run.shown };
+  if (run.place !== undefined) hook.place = run.place;
+  if (run.similarNotes !== undefined) hook.similarNotes = run.similarNotes;
+  return answerHook(repo, hook);
+}
+
+function noteNames(repo: ConfigurationRepo): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const note of repo.notes) {
+    const key = nameKey(note.name);
+    names.set(key, note.name);
+  }
+  return names;
+}
+
+function spellingOf(key: string, names: Map<string, string>): string {
+  return names.get(key) ?? key;
+}
+
+function noteOf(key: string, names: Map<string, string>): PlaygroundNote {
+  if (key.startsWith(offerPrefix)) {
+    return { name: spellingOf(key.slice(offerPrefix.length), names), form: "offer" };
+  }
+  return { name: spellingOf(key, names), form: "content" };
+}
+
+function turnOf(options: TurnOptions): PlaygroundTurn {
+  const { step, answer, names, similar } = options;
+  return {
+    step,
+    context: answer.result.context,
+    notes: Object.keys(answer.shown).map((key) => noteOf(key, names)),
+    matches: (similar?.matches ?? []).map((match) => ({
+      name: match.note.name,
+      score: match.score,
+    })),
+    problem: similar?.problem,
+  };
+}
+
+/**
+ * Replays the steps through `answerHook` and gives one turn per step. It keeps the main context in memory
+ * and writes nothing. Each turn is the hook's context and its notes; a prompt also has its similar notes.
+ */
+export async function simulateSession(
+  repo: ConfigurationRepo,
+  options: SimulateSessionOptions,
+): Promise<PlaygroundTurn[]> {
+  const names = noteNames(repo);
+  const common = { now: options.now, place: options.place };
+  const turns: PlaygroundTurn[] = [];
+  let main: ShownNotes = {};
+  for (const step of options.steps) {
+    switch (step.kind) {
+      case "session-start":
+      case "compact": {
+        main = {};
+        const answer = runHook(repo, {
+          ...common,
+          input: { kind: "plain", hook: "session-start", source: sources[step.kind] },
+          shown: main,
+        });
+        main = { ...main, ...answer.shown };
+        turns.push(turnOf({ step, answer, names, similar: undefined }));
+        break;
+      }
+      case "subagent-start": {
+        const answer = runHook(repo, {
+          ...common,
+          input: { kind: "plain", hook: "subagent-start" },
+          shown: {},
+        });
+        turns.push(turnOf({ step, answer, names, similar: undefined }));
+        break;
+      }
+      case "prompt": {
+        const similar = await options.findSimilar(step.prompt, {
+          inContext: main,
+          place: options.place,
+        });
+        const answer = runHook(repo, {
+          ...common,
+          input: { kind: "prompt", hook: "prompt", prompt: step.prompt },
+          shown: main,
+          similarNotes: similar.matches.map((match) => match.note),
+        });
+        main = { ...main, ...answer.shown };
+        turns.push(turnOf({ step, answer, names, similar }));
+        break;
+      }
+      default:
+        isNever(step);
+    }
+  }
+  return turns;
+}

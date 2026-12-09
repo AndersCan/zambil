@@ -3,9 +3,11 @@ import type {
   HostResponse,
   RenameNoteText,
   SaveNoteText,
+  SimulateSession,
 } from "../server/host-types.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
+  routePlaygroundRequest,
   routeRequest,
   type RouteRequestOptions,
   routeSaveRequest,
@@ -14,6 +16,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { isAddressInfo } from "./is-address-info.ts";
 import { join } from "node:path";
+import { playgroundPath } from "../playground/playground-query.ts";
 import { readBody } from "./read-body.ts";
 import { readFileSync } from "node:fs";
 import { readSearchBodies } from "../search/search-body.ts";
@@ -46,6 +49,8 @@ export interface StartHostOptions {
   warn: (message: string) => void;
   /** The editor bundle for `/assets/editor.js`; undefined when there is none. */
   editorScript?: string | undefined;
+  /** How the playground at `/playground` replays a session; undefined means no playground. */
+  simulate?: SimulateSession | undefined;
 }
 
 /** A running host: the address to open, and how to stop it. */
@@ -54,11 +59,16 @@ export interface RunningHost {
   close: () => Promise<void>;
 }
 
+/** A header's text: the first value of a repeated header, and `undefined` when it is missing. */
+function headerText(value: string | string[] | undefined): string | undefined {
+  const [first] = [value].flat();
+  return first;
+}
+
 /**
- * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
- * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), not
- * drained first; a 303 reloads the repo before it is sent. Others go to `routeRequest`, the repo and search
- * texts reloaded per change and at `catchUpMs`.
+ * Serves `repo` on 127.0.0.1 only; a foreign Host gets 403. GET `/events` streams note changes. A POST
+ * goes to `routeSaveRequest` (body via `readBody`: 413, 400); a 303 reloads the repo first. GET
+ * `/playground` goes to `routePlaygroundRequest` (500 on rejection). Others go to `routeRequest`.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -72,6 +82,7 @@ export function startHost(
     let boundPort = 0;
     let stopWatching = (): void => {};
     let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
+    let playgroundTurn: Promise<void> = Promise.resolve();
 
     function readNoteFile(path: string): string | undefined {
       try {
@@ -94,6 +105,7 @@ export function startHost(
         create: options.create,
         rename: options.rename,
         editorScript: options.editorScript,
+        simulate: options.simulate,
       };
     }
 
@@ -106,6 +118,22 @@ export function startHost(
         },
         routeOptions(),
       );
+    }
+
+    /** Replays one playground session at a time, so many requests at once do not load the model at once. */
+    function answerPlayground(request: IncomingMessage): Promise<HostResponse> {
+      const hostRequest = {
+        method: "GET",
+        url: request.url ?? "/",
+        host: request.headers.host,
+        fetchSite: headerText(request.headers["sec-fetch-site"]),
+      };
+      const answer = playgroundTurn.then(() => routePlaygroundRequest(hostRequest, routeOptions()));
+      playgroundTurn = answer.then(
+        () => {},
+        () => {},
+      );
+      return answer;
     }
 
     async function answerPost(request: IncomingMessage): Promise<HostResponse> {
@@ -200,6 +228,18 @@ export function startHost(
         return;
       }
       request.resume();
+      const [rawPath] = (request.url ?? "/").split("?");
+      if (request.method === "GET" && rawPath === playgroundPath) {
+        void answerPlayground(request).then(
+          (answer) => {
+            sendHostResponse(response, answer);
+          },
+          () => {
+            sendInternalError(response);
+          },
+        );
+        return;
+      }
       sendHostResponse(response, answerPlain(request));
     }
 

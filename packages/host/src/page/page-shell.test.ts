@@ -42,7 +42,7 @@ describe("pageShell escaping", () => {
       reload: false,
     });
     expect(html).toMatch(
-      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><i>y<\/i><\/aside>/,
+      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><a class="playground-link" href="\/playground">Playground<\/a><i>y<\/i><\/aside>/,
     );
     expect(html).toMatch(/<main><b>x<\/b><\/main>/);
   });

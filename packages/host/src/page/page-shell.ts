@@ -38,7 +38,7 @@ function searchForm(query: string): string {
 export function pageShell(title: string, options: PageShellOptions): string {
   const escapedTitle = escapeHtml(title);
   const search = searchForm(options.query ?? "");
-  const layout = `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a>${options.sidebar}</aside><div class="content"><header>${search}<h1>${escapedTitle}</h1></header><main>${options.body}</main></div></div>`;
+  const layout = `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a>${options.sidebar}</aside><div class="content"><header>${search}<h1>${escapedTitle}</h1></header><main>${options.body}</main></div></div>`;
   const lines = [
     "<!DOCTYPE html>",
     '<html lang="en">',

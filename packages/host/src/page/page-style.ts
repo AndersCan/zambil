@@ -20,6 +20,15 @@ a:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 1rem 0.75rem; font-size: 0.92rem; }
 .brand { display: block; font-weight: 700; font-size: 1.1rem; color: var(--text); padding: 0.25rem 0.5rem 0.75rem; letter-spacing: 0.02em; }
+.playground-link { display: block; padding: 0 0.5rem 0.75rem; font-size: 0.9rem; }
+.playground { display: grid; gap: 0.5rem; max-width: 48rem; margin-bottom: 1.5rem; }
+.playground textarea, .playground input { font: inherit; padding: 0.35rem 0.5rem; }
+.playground textarea { min-height: 5rem; }
+.playground .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.playground-turns { padding-left: 1.25rem; }
+.playground-turn { margin-bottom: 1.5rem; }
+.playground-context { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 0.75rem; max-height: 32rem; overflow: auto; }
+.playground-problem { color: var(--muted); }
 .content { min-width: 0; padding: 0 2.5rem 4rem; overflow-wrap: anywhere; }
 header { border-bottom: 1px solid var(--line); margin-bottom: 1.5rem; }
 header h1 { font-size: 1.75rem; margin: 1.5rem 0 0.75rem; line-height: 1.25; }

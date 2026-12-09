@@ -1,5 +1,6 @@
-import { expect, test } from "vite-plus/test";
+import { describe, expect, test } from "vite-plus/test";
 import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
+import type { SimulateRequest, SimulateSession } from "../server/host-types.ts";
 import { connect } from "node:net";
 import { createHash } from "node:crypto";
 import { formFakes } from "../server/form-fakes.ts";
@@ -44,6 +45,7 @@ function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Prom
 
 interface StartOnOptions {
   save?: StartHostOptions["save"];
+  simulate?: SimulateSession;
 }
 
 function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHost> {
@@ -57,6 +59,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
     save: options.save ?? (() => Promise.resolve(right(undefined))),
     ...formFakes(),
     wording: testWording,
+    simulate: options.simulate,
     reload: () => {
       const reloaded = loadRepo(root);
       return reloaded.ok
@@ -353,4 +356,152 @@ test("a save that throws is answered 500 with the Internal Server Error text, an
   } finally {
     await host.close();
   }
+});
+
+describe("playground", () => {
+  const playgroundNote = "cache/refresh-today.md";
+
+  function playgroundTurn(context: string): Awaited<ReturnType<SimulateSession>>[number] {
+    return { step: { kind: "session-start" }, context, notes: [], matches: [], problem: undefined };
+  }
+
+  function recordingSimulate(calls: SimulateRequest[]): SimulateSession {
+    return (...[, request]) => {
+      calls.push(request);
+      return Promise.resolve([playgroundTurn("Morning & plan")]);
+    };
+  }
+
+  function playgroundRoot(): Promise<string> {
+    return writeTestRepo({ [playgroundNote]: noteText("Refresh today.") });
+  }
+
+  test("GET /playground?step=start replays one step and answers the turn's context as HTML", async () => {
+    const calls: SimulateRequest[] = [];
+    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    try {
+      const response = await fetch(new URL("/playground?step=start", host.url));
+      const body = await response.text();
+      const [context] = [
+        ...body.matchAll(/<pre class="playground-context">([\s\S]*?)<\/pre>/g),
+      ].map((match) => match[1]);
+      expect({
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+        context,
+        calls,
+      }).toEqual({
+        status: 200,
+        contentType: "text/html; charset=utf-8",
+        context: "Morning &amp; plan",
+        calls: [{ steps: [{ kind: "session-start" }], folder: undefined }],
+      });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("a cross-site fetch of /playground is refused with 403 and never replays; same-origin is answered 200", async () => {
+    const calls: SimulateRequest[] = [];
+    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    try {
+      const crossSite = await fetch(new URL("/playground?step=start", host.url), {
+        headers: { "sec-fetch-site": "cross-site" },
+      });
+      const sameOrigin = await fetch(new URL("/playground?step=start", host.url), {
+        headers: { "sec-fetch-site": "same-origin" },
+      });
+      expect({
+        crossSite: crossSite.status,
+        sameOrigin: sameOrigin.status,
+        calls: calls.length,
+      }).toEqual({
+        crossSite: 403,
+        sameOrigin: 200,
+        calls: 1,
+      });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("GET /playground?do=start is redirected with 303 to /playground?step=start", async () => {
+    const calls: SimulateRequest[] = [];
+    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    try {
+      const response = await fetch(new URL("/playground?do=start", host.url), {
+        redirect: "manual",
+      });
+      expect({
+        status: response.status,
+        location: response.headers.get("location"),
+      }).toEqual({ status: 303, location: "/playground?step=start" });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("a replay that rejects is answered 500 Internal Server Error, and the next request still gets 200", async () => {
+    let attempts = 0;
+    const simulate: SimulateSession = () => {
+      attempts += 1;
+      if (attempts === 1) return Promise.reject(new Error("replay failed"));
+      return Promise.resolve([playgroundTurn("Morning & plan")]);
+    };
+    const host = await startOn(await playgroundRoot(), { simulate });
+    try {
+      const failed = await fetch(new URL("/playground?step=start", host.url));
+      const failedBody = await failed.text();
+      const next = await fetch(new URL("/playground?step=start", host.url));
+      await next.text();
+      expect({
+        failedStatus: failed.status,
+        failedBody,
+        nextStatus: next.status,
+      }).toEqual({
+        failedStatus: 500,
+        failedBody: "Internal Server Error",
+        nextStatus: 200,
+      });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("two playground requests at once replay one at a time", async () => {
+    let running = 0;
+    let maxRunning = 0;
+    const simulate: SimulateSession = async () => {
+      running += 1;
+      maxRunning = Math.max(maxRunning, running);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      running -= 1;
+      return [playgroundTurn("Morning & plan")];
+    };
+    const host = await startOn(await playgroundRoot(), { simulate });
+    try {
+      const [first, second] = await Promise.all([
+        fetch(new URL("/playground?step=start", host.url)),
+        fetch(new URL("/playground?step=start", host.url)),
+      ]);
+      expect({ statuses: [first.status, second.status], maxRunning }).toEqual({
+        statuses: [200, 200],
+        maxRunning: 1,
+      });
+    } finally {
+      await host.close();
+    }
+  });
+
+  test("POST /playground is not a replay: the simulate is never called", async () => {
+    const calls: SimulateRequest[] = [];
+    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    try {
+      const response = await fetch(new URL("/playground?step=start", host.url), { method: "POST" });
+      await response.text();
+      expect({ calls }).toEqual({ calls: [] });
+    } finally {
+      await host.close();
+    }
+  });
 });

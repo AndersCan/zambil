@@ -7,6 +7,7 @@ import type {
   ReadNoteFile,
   RenameNoteText,
   SaveNoteText,
+  SimulateSession,
 } from "./host-types.ts";
 import { editPath, routeEdit, routeSave } from "./route-edit.ts";
 import {
@@ -30,6 +31,7 @@ import { notePage } from "../page/note-page.ts";
 import { noteView } from "./note-view.ts";
 import { pageShell } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
+import { routePlayground } from "../playground/route-playground.ts";
 import { routeSearch } from "../search/route-search.ts";
 
 /**
@@ -50,6 +52,8 @@ export interface RouteRequestOptions {
   rename: RenameNoteText;
   /** The editor bundle served at `/assets/editor.js`; undefined means no bundle: that path is 404 and the editor is a plain textarea. */
   editorScript?: string | undefined;
+  /** How the playground replays a session; undefined means no playground: `/playground` is 404. */
+  simulate?: SimulateSession | undefined;
 }
 
 /**
@@ -424,4 +428,41 @@ export async function routeFormPost(
 /** The title of a folder's new-note page: `New note` for the root, else `New note in <folder path>`. */
 function newNoteTitleOf(folder: NoteFolder): string {
   return folder.path === "" ? "New note" : `New note in ${folder.path}`;
+}
+
+/**
+ * Answers `/playground`: 403 for a foreign Host or a cross-site or same-site fetch, 405 for a non-GET, 404 for any
+ * other path or when `options.simulate` is absent, else `routePlayground`'s answer (303 redirect or 200 page).
+ * A caller must pass `simulate` to enable the playground.
+ */
+export function routePlaygroundRequest(
+  request: HostRequest,
+  options: RouteRequestOptions,
+): Promise<HostResponse> {
+  if (!isAllowedHost(request.host, { port: options.port })) {
+    return Promise.resolve(plain(403, { text: "Forbidden" }));
+  }
+  if (request.fetchSite === "cross-site" || request.fetchSite === "same-site") {
+    return Promise.resolve(plain(403, { text: "Forbidden" }));
+  }
+  if (request.method !== "GET") {
+    return Promise.resolve(plain(405, { text: "Method Not Allowed" }));
+  }
+  const { path, query } = splitUrl(request.url);
+  const simulate = options.simulate;
+  if (path !== "/playground" || simulate === undefined) {
+    return Promise.resolve(plain(404, { text: "Not Found" }));
+  }
+  const tree = buildNoteTree(options.repo.notes.map(placedOf));
+  return routePlayground(query, { repo: options.repo, simulate }).then((answer) => {
+    if (answer.kind === "redirect") return redirect(answer.location);
+    return htmlPage({
+      title: answer.title,
+      body: answer.body,
+      tree,
+      current: { currentHref: undefined, currentFolder: undefined },
+      reload: true,
+      query: "",
+    });
+  });
 }
