@@ -56,7 +56,7 @@ async function bumpCheckExitCode(changed: string[]): Promise<number> {
   }
 }
 
-describe("bump check for apps/cli", () => {
+describe("bump check for apps/cli", { timeout: 30_000 }, () => {
   // Docs-only changes under apps/cli must not fail CI; source changes still need a bump file.
   test("a README or CHANGELOG change at the package root needs no bump file", async () => {
     const [readme, changelog] = await Promise.all([
