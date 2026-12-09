@@ -36,6 +36,24 @@ async function render(files: Record<string, string>, options: RenderOptions) {
 }
 
 describe("renderNote", () => {
+  test("says that an attachment is a file, not a note, and gives no suggestion", async () => {
+    const files = { "host.md": "![[diagram.png]] [[loop.pdf]]\n", "loop.md": "Loop." };
+    const shown = await render(files, { target: "host" });
+    const file = await render(files, { target: "diagram.png" });
+    expect([shown.text, file.text]).toEqual([
+      [
+        '<zambil-note name="host" kind="note" path="host.md">',
+        'Warning: zambil cannot show ![[diagram.png]], because "diagram.png" is a file, not a note, so zambil does not add it.',
+        "[[loop.pdf]]",
+        "",
+        "Links:",
+        '- [[loop.pdf]]: Warning: "loop.pdf" is a file, not a note, so zambil does not add it.',
+        "</zambil-note>",
+      ].join("\n"),
+      'Warning: zambil cannot show "diagram.png", because "diagram.png" is a file, not a note, so zambil does not add it.',
+    ]);
+  });
+
   test("brings in only the name and description for a link, and the content for an embed", async () => {
     const files = {
       "host.md":

@@ -21,6 +21,8 @@ The searches above were last checked in Obsidian 1.15.1 with the names that zamb
 
 `docs/notes.md` describes how zambil reads links, aliases and names in [Names](notes.md#names). Two differences from Obsidian matter most. zambil needs a unique name for each note in the whole folder. A `[[link]]` that uses an alias works in zambil, but Obsidian cannot follow it, so write `[[deploy|ship]]`.
 
+An attachment, such as `![[diagram.png]]`, `[[spec.pdf]]` or `![[board.canvas]]`, is not added. zambil shows only notes, so it says that the link is a file.
+
 ## A Bases view of the notes
 
 An Obsidian Bases file (`.base`) shows the notes as tables. zambil does not write this file, so you make it in Obsidian or in a text editor. Put it in the notes folder. zambil reads only the `.md` files, so the `.base` file is not a note.
