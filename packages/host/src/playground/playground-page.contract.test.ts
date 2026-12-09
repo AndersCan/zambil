@@ -141,13 +141,15 @@ describe("playgroundPage", () => {
 
     test("the textarea is named prompt and holds the draft", () => {
       const body = playgroundPage(view({ draft: "hello world" }));
-      const textarea = '<textarea id="playground-prompt" name="prompt">hello world</textarea>';
+      const textarea =
+        '<textarea id="playground-prompt" name="prompt" maxlength="2000">hello world</textarea>';
       expect(occurrences(body, { fragment: textarea })).toEqual([textarea]);
     });
 
     test("an empty draft gives an empty textarea", () => {
       const body = playgroundPage(view({ draft: "" }));
-      const textarea = '<textarea id="playground-prompt" name="prompt"></textarea>';
+      const textarea =
+        '<textarea id="playground-prompt" name="prompt" maxlength="2000"></textarea>';
       expect(occurrences(body, { fragment: textarea })).toEqual([textarea]);
     });
 
@@ -496,9 +498,11 @@ describe("playgroundPage", () => {
     ]);
     expect(
       occurrences(body, {
-        fragment: `<textarea id="playground-prompt" name="prompt">${escaped}</textarea>`,
+        fragment: `<textarea id="playground-prompt" name="prompt" maxlength="2000">${escaped}</textarea>`,
       }),
-    ).toEqual([`<textarea id="playground-prompt" name="prompt">${escaped}</textarea>`]);
+    ).toEqual([
+      `<textarea id="playground-prompt" name="prompt" maxlength="2000">${escaped}</textarea>`,
+    ]);
     expect(
       occurrences(body, { fragment: `<input id="playground-cwd" name="cwd" value="${escaped}">` }),
     ).toEqual([`<input id="playground-cwd" name="cwd" value="${escaped}">`]);

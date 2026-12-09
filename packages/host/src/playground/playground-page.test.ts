@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { playgroundPage, type PlaygroundView } from "./playground-page.ts";
+import { maxPromptLength } from "./playground-query.ts";
 import type { PlaygroundTurn } from "../server/host-types.ts";
 
 const INTRO_TEXT =
@@ -44,7 +45,7 @@ describe("playgroundPage", () => {
         INTRO_HTML,
         '<form class="playground" method="get" action="/playground">',
         '<label for="playground-prompt">Prompt</label>',
-        '<textarea id="playground-prompt" name="prompt"></textarea>',
+        '<textarea id="playground-prompt" name="prompt" maxlength="2000"></textarea>',
         '<label for="playground-cwd">Working folder</label>',
         '<input id="playground-cwd" name="cwd" value="">',
         '<div class="buttons">',
@@ -63,7 +64,9 @@ describe("playgroundPage", () => {
     const body = playgroundPage(view({ state: { steps: [], folder: "a'b" }, draft: "<x>" }));
     expect({
       cwd: body.match(/<input id="playground-cwd" name="cwd" value="([^"]*)">/)?.[1],
-      prompt: body.match(/<textarea id="playground-prompt" name="prompt">([^<]*)<\/textarea>/)?.[1],
+      prompt: body.match(
+        /<textarea id="playground-prompt" name="prompt" maxlength="2000">([^<]*)<\/textarea>/,
+      )?.[1],
     }).toEqual({ cwd: "a&#39;b", prompt: "&lt;x&gt;" });
   });
 
@@ -110,5 +113,39 @@ describe("playgroundPage", () => {
       ["playground-problem", "Stale."],
       ["playground-nothing", "Nothing is added to the context."],
     ]);
+  });
+});
+
+describe("playgroundPage: prompt limit", () => {
+  test("the prompt box stops the browser at maxPromptLength characters", () => {
+    const body = playgroundPage(view());
+    expect(body.match(/<textarea id="playground-prompt"[^>]*>/)?.[0]).toEqual(
+      `<textarea id="playground-prompt" name="prompt" maxlength="${maxPromptLength}">`,
+    );
+  });
+});
+
+describe("playgroundPage: note names", () => {
+  test("a listed note with a page is a link and one without a page is plain text", () => {
+    const body = playgroundPage(
+      view({
+        noteHrefs: new Map([["soup-stock", "/path/soup-stock.md"]]),
+        turns: [
+          promptTurn("p", {
+            context: "c",
+            notes: [
+              { name: "soup-stock", form: "content" },
+              { name: "ghost", form: "offer" },
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(body.match(/<ul class="playground-notes">\n([\s\S]*?)\n<\/ul>/)?.[1]).toEqual(
+      [
+        '<li><a href="/path/soup-stock.md">soup-stock</a> <span class="form">content</span></li>',
+        '<li>ghost <span class="form">offer</span></li>',
+      ].join("\n"),
+    );
   });
 });

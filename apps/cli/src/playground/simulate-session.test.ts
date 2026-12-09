@@ -19,6 +19,13 @@ async function loadTestRepo(): Promise<ConfigurationRepo> {
   return repo.value;
 }
 
+async function repoOf(files: Record<string, string>): Promise<ConfigurationRepo> {
+  const root = await writeTestRepo(files);
+  const repo = loadRepo(root);
+  if (!repo.ok) throw new Error("the test repo did not load");
+  return repo.value;
+}
+
 const noSimilar: FindSimilar = () => Promise.resolve({ matches: [], problem: undefined });
 
 describe("simulateSession", () => {
@@ -124,5 +131,19 @@ describe("simulateSession", () => {
       matches: [],
       problem: "no index yet",
     });
+  });
+
+  test("a subagent starts with no note, so a note the session start added is added to the subagent too", async () => {
+    const repo = await repoOf({
+      "both.md":
+        "---\ndescription: For both.\nhooks:\n  - session-start\n  - subagent-start\n---\nBoth.\n",
+    });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "session-start" }, { kind: "subagent-start" }],
+      now,
+      place: undefined,
+      findSimilar: () => Promise.resolve({ matches: [], problem: undefined }),
+    });
+    expect(turns[1]?.notes).toEqual([{ name: "both", form: "content" }]);
   });
 });

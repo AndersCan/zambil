@@ -1,8 +1,8 @@
+import { maxPromptLength, stepValue } from "./playground-query.ts";
 import type { PlaygroundStep, PlaygroundTurn } from "../server/host-types.ts";
 import { escapeHtml } from "../inline/escape-html.ts";
 import { isNever } from "@zambil/core/is-never";
 import type { PlaygroundState } from "./playground-query.ts";
-import { stepValue } from "./playground-query.ts";
 
 /**
  * The session so far, the turn of each step in the same order, each note's page by its name, the text to
@@ -55,7 +55,7 @@ function formHtml(view: PlaygroundView): string {
     '<form class="playground" method="get" action="/playground">',
     ...hiddenSteps,
     '<label for="playground-prompt">Prompt</label>',
-    `<textarea id="playground-prompt" name="prompt">${draft}</textarea>`,
+    `<textarea id="playground-prompt" name="prompt" maxlength="${maxPromptLength}">${draft}</textarea>`,
     '<label for="playground-cwd">Working folder</label>',
     `<input id="playground-cwd" name="cwd" value="${folder}">`,
     '<div class="buttons">',

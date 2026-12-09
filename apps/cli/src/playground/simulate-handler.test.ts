@@ -40,6 +40,7 @@ function handlerWith(recorder: Recorder, fakes: Fakes): SimulateHandlerOptions {
     return Promise.resolve(fakes.similar ?? right({ matches: [], skipped: 0 }));
   };
   return {
+    indexHint: "zambil index",
     environment,
     now: () => {
       recorder.clockReads += 1;
@@ -54,14 +55,18 @@ function handlerWith(recorder: Recorder, fakes: Fakes): SimulateHandlerOptions {
   };
 }
 
-async function loadedRepo(): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo({
-    "deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
-    "rollback.md": "---\ndescription: How to roll back.\n---\nRun make rollback.\n",
-  });
+async function repoOf(files: Record<string, string>): Promise<ConfigurationRepo> {
+  const root = await writeTestRepo(files);
   const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
   return loaded.value;
+}
+
+function loadedRepo(): Promise<ConfigurationRepo> {
+  return repoOf({
+    "deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
+    "rollback.md": "---\ndescription: How to roll back.\n---\nRun make rollback.\n",
+  });
 }
 
 /** Runs the handler once with one prompt step for `folder`, and gives the turns with the recorder. */
@@ -179,6 +184,28 @@ describe("simulateHandler", () => {
         turns: 1,
       });
     });
+
+    test("a prompt after a session start searches with the notes the session start added in context", async () => {
+      const repo = await repoOf({
+        "greet.md": "---\ndescription: Greets.\nhooks: session-start\n---\nHi.\n",
+      });
+      const seen: FindSimilarNotesOptions[] = [];
+      const session = simulateHandler({
+        environment: { home: "/home/t", workingFolder: "/w" },
+        now: () => now,
+        findPlace: (folder) => ({ folder, projects: [], home: "/home/t" }),
+        findSimilarNotes: (_repo, options) => {
+          seen.push(options);
+          return Promise.resolve(right({ matches: [], skipped: 0 }));
+        },
+        indexHint: "zambil index",
+      });
+      await session(repo, {
+        steps: [{ kind: "session-start" }, { kind: "prompt", prompt: "hi" }],
+        folder: undefined,
+      });
+      expect(Object.keys(seen[0]?.inContext ?? {})).toEqual(["greet"]);
+    });
   });
 
   describe("errors", () => {
@@ -189,7 +216,7 @@ describe("simulateHandler", () => {
       });
       expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
         matches: [],
-        problem: "No similar notes, because model missing. Run zambil index.",
+        problem: "no similar notes, because model missing. Run `zambil index`.",
       });
     });
 
@@ -200,7 +227,7 @@ describe("simulateHandler", () => {
       });
       expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
         matches: [],
-        problem: "No similar notes, because search broke.",
+        problem: "no similar notes, because search broke.",
       });
     });
   });
@@ -227,7 +254,7 @@ describe("simulateHandler", () => {
         folder: undefined,
       });
       expect(turns[0]?.problem).toBe(
-        "1 description, trigger or name is not in the index, so the match did not score them. Run zambil index.",
+        "1 description, trigger or name is not in the index, so the similarity match did not score them. Run `zambil index`.",
       );
     });
 
@@ -237,7 +264,7 @@ describe("simulateHandler", () => {
         folder: undefined,
       });
       expect(turns[0]?.problem).toBe(
-        "2 descriptions, triggers and names are not in the index, so the match did not score them. Run zambil index.",
+        "2 descriptions, triggers and names are not in the index, so the similarity match did not score them. Run `zambil index`.",
       );
     });
 

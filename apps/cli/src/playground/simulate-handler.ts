@@ -4,9 +4,9 @@ import type {
   SimilarNotes,
   SimilarNotesError,
 } from "../hook-engine/similar/find-similar-notes.ts";
+import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import type { SimulateRequest, SimulateSession } from "@zambil/host/host-types";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { countSearchTexts } from "../index/count-search-texts.ts";
 import type { Either } from "@zambil/core/either";
 import { isAbsolute } from "node:path";
 import type { ProjectPlace } from "@zambil/core/project-place";
@@ -29,6 +29,8 @@ export interface SimulateHandlerOptions {
   now: () => Date;
   findPlace: (folder: string) => ProjectPlace;
   findSimilarNotes: FindSimilarNotes;
+  /** The command that builds the index, as the sentences that name it say it. */
+  indexHint: string;
 }
 
 /** What one call of the session searches with: the repo, the time, the handler's options and the place. */
@@ -51,22 +53,20 @@ function placeOf(
   return deps.findPlace(resolved);
 }
 
+/** What `similarFound` needs besides the result: the command that builds the index. */
+interface SimilarFoundOptions {
+  hint: string;
+}
+
 /** Turns a `findSimilarNotes` result into matches and the sentence that says what is missing. */
-function similarFound(result: Either<SimilarNotesError, SimilarNotes>): SimilarFound {
-  if (!result.ok) {
-    const advice = result.error.kind === "no-model" ? " Run zambil index." : "";
-    return {
-      matches: [],
-      problem: `No similar notes, because ${result.error.message}.${advice}`,
-    };
-  }
+function similarFound(
+  result: Either<SimilarNotesError, SimilarNotes>,
+  options: SimilarFoundOptions,
+): SimilarFound {
+  if (!result.ok) return { matches: [], problem: similarProblem(result.error, { indexCommand: options.hint }) };
   const { matches, skipped } = result.value;
   if (skipped === 0) return { matches, problem: undefined };
-  const verb = skipped === 1 ? "is" : "are";
-  return {
-    matches,
-    problem: `${countSearchTexts(skipped)} ${verb} not in the index, so the match did not score them. Run zambil index.`,
-  };
+  return { matches, problem: skippedProblem(skipped, { indexCommand: options.hint }) };
 }
 
 /** The `findSimilar` of one call: it searches with the call's clock and place, and the prompt's own context. */
@@ -79,7 +79,10 @@ function similarSearch(search: SimilarSearch): FindSimilar {
       inContext: options.inContext,
     };
     if (search.place !== undefined) similarOptions.place = search.place;
-    return search.deps.findSimilarNotes(search.repo, similarOptions).then(similarFound);
+    const found = { hint: search.deps.indexHint };
+    return search.deps
+      .findSimilarNotes(search.repo, similarOptions)
+      .then((result) => similarFound(result, found));
   };
 }
 

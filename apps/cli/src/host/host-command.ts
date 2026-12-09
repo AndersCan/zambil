@@ -7,6 +7,7 @@ import { createNoteText } from "./create-note-text.ts";
 import { installHint } from "../save/install-hint.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
+import { indexHint } from "../index/index-hint.ts";
 import { loadWording } from "../load/load-wording.ts";
 import type { Note } from "@zambil/core/note";
 import { openRepo } from "../open-repo.ts";
@@ -114,6 +115,7 @@ export async function runHost(
         now: () => new Date(),
         findPlace: (folder) => findProjectPlace(folder, { home: options.config.environment.home }),
         findSimilarNotes,
+        indexHint: indexHint(values.repo),
       }),
     }),
   );

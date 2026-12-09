@@ -212,7 +212,9 @@ describe("routePlayground: pages without an action", () => {
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).not.toMatch(/class="playground-notice"/);
-    expect(answer.body).toMatch(/<textarea id="playground-prompt" name="prompt"><\/textarea>/);
+    expect(answer.body).toMatch(
+      /<textarea id="playground-prompt" name="prompt" maxlength="2000"><\/textarea>/,
+    );
   });
 
   test("a prompt action with an empty prompt is no action and gives the page", async () => {
@@ -263,7 +265,9 @@ describe("routePlayground: step limits", () => {
     const answer = await routePlayground(query, optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
-    expect(answer.body).toMatch(/<textarea id="playground-prompt" name="prompt">hi<\/textarea>/);
+    expect(answer.body).toMatch(
+      /<textarea id="playground-prompt" name="prompt" maxlength="2000">hi<\/textarea>/,
+    );
   });
 
   test("a full session's non-prompt add gives an empty draft", async () => {
@@ -273,7 +277,9 @@ describe("routePlayground: step limits", () => {
     const answer = await routePlayground(query, optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
-    expect(answer.body).toMatch(/<textarea id="playground-prompt" name="prompt"><\/textarea>/);
+    expect(answer.body).toMatch(
+      /<textarea id="playground-prompt" name="prompt" maxlength="2000"><\/textarea>/,
+    );
   });
 
   test("undo on a full session still redirects, with one step fewer", async () => {
@@ -313,7 +319,7 @@ describe("routePlayground: step limits", () => {
       title: "Playground",
       body: expect.stringMatching(
         new RegExp(
-          `class="playground-notice">This session is full\\. Undo or reset to go on\\.</[\\s\\S]*<textarea id="playground-prompt" name="prompt">a{${prompt.length}}</textarea>`,
+          `class="playground-notice">This prompt does not fit in the address\\. Shorten it to go on\\.</[\\s\\S]*<textarea id="playground-prompt" name="prompt" maxlength="2000">a{${prompt.length}}</textarea>`,
         ),
       ),
     });
@@ -496,7 +502,7 @@ describe("routePlayground: the page", () => {
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).toMatch(
-      /<textarea id="playground-prompt" name="prompt">&lt;i&gt;<\/textarea>/,
+      /<textarea id="playground-prompt" name="prompt" maxlength="2000">&lt;i&gt;<\/textarea>/,
     );
     expect(answer.body).not.toMatch(/<i>/);
   });

@@ -63,6 +63,7 @@ function fakePlace(fake: FakePlaceOptions): (folder: string) => ProjectPlace {
 
 function handlerWith(recorder: Recorder, options: FakeOptions): SimulateHandlerOptions {
   return {
+    indexHint: "zambil index",
     environment,
     now: () => {
       recorder.clockReads += 1;
@@ -191,7 +192,7 @@ describe("simulateHandler (contract)", () => {
     });
     expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
       matches: [],
-      problem: "No similar notes, because model missing. Run zambil index.",
+      problem: "no similar notes, because model missing. Run `zambil index`.",
     });
   });
 
@@ -205,7 +206,7 @@ describe("simulateHandler (contract)", () => {
     });
     expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
       matches: [],
-      problem: "No similar notes, because search broke.",
+      problem: "no similar notes, because search broke.",
     });
   });
 
@@ -236,7 +237,7 @@ describe("simulateHandler (contract)", () => {
     });
     expect({ problem: turns[0]?.problem }).toStrictEqual({
       problem:
-        "1 description, trigger or name is not in the index, so the match did not score them. Run zambil index.",
+        "1 description, trigger or name is not in the index, so the similarity match did not score them. Run `zambil index`.",
     });
   });
 
@@ -250,7 +251,7 @@ describe("simulateHandler (contract)", () => {
     });
     expect({ problem: turns[0]?.problem }).toStrictEqual({
       problem:
-        "2 descriptions, triggers and names are not in the index, so the match did not score them. Run zambil index.",
+        "2 descriptions, triggers and names are not in the index, so the similarity match did not score them. Run `zambil index`.",
     });
   });
 });

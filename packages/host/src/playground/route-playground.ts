@@ -23,6 +23,7 @@ export type PlaygroundAnswer =
   | { kind: "page"; title: string; body: string };
 
 const fullNotice = "This session is full. Undo or reset to go on.";
+const longNotice = "This prompt does not fit in the address. Shorten it to go on.";
 
 /** Answers `GET /playground` for a query string: a button redirects to the new session, anything else gives its page. */
 export function routePlayground(
@@ -52,17 +53,21 @@ interface AddStepOptions {
   options: RoutePlaygroundOptions;
 }
 
-/** Redirects to the session with the step added, or gives the page without it when the session is full. */
+/**
+ * Redirects to the session with the step added. Otherwise gives the page without it: the full notice when the
+ * session has `maxSteps` steps, the long-prompt notice when the new address would be longer than `maxHrefLength`.
+ */
 function addStep(step: PlaygroundStep, options: AddStepOptions): Promise<PlaygroundAnswer> {
   const { state } = options;
-  if (state.steps.length < maxSteps) {
-    const next: PlaygroundState = { steps: [...state.steps, step], folder: state.folder };
-    if (playgroundHref(next).length <= maxHrefLength) {
-      return Promise.resolve(redirectTo(next));
-    }
-  }
   const draft = step.kind === "prompt" ? step.prompt : "";
-  return pageFor(options.options, { state, draft, notice: fullNotice });
+  if (state.steps.length >= maxSteps) {
+    return pageFor(options.options, { state, draft, notice: fullNotice });
+  }
+  const next: PlaygroundState = { steps: [...state.steps, step], folder: state.folder };
+  if (playgroundHref(next).length <= maxHrefLength) {
+    return Promise.resolve(redirectTo(next));
+  }
+  return pageFor(options.options, { state, draft, notice: longNotice });
 }
 
 function redirectTo(state: PlaygroundState): PlaygroundAnswer {

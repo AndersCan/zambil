@@ -209,6 +209,29 @@ describe("runHost editor bundle", () => {
   });
 });
 
+describe("runHost playground", () => {
+  test("GET /playground?step=start is 200 and its page is titled Playground", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const captured: Captured = { stdout: "", stderr: "" };
+    const printed = Promise.withResolvers<string>();
+    const code = runWith(["--port=0", "--repo", root], {
+      captured,
+      onWrite: () => printed.resolve(captured.stdout),
+    });
+    const origin = (await printed.promise).replace("zambil host: ", "").trim();
+    const response = await fetch(new URL("/playground?step=start", origin), {
+      headers: { host: new URL(origin).host },
+    });
+    const body = await response.text();
+    process.emit("SIGINT");
+    expect(await code).toBe(0);
+    expect({
+      status: response.status,
+      title: /<title>([^<]*)<\/title>/.exec(body)?.[1],
+    }).toEqual({ status: 200, title: "Playground" });
+  });
+});
+
 describe("editorBundlePath", () => {
   test("from source, the bundle is in the package's dist folder", () => {
     const path = editorBundlePath({

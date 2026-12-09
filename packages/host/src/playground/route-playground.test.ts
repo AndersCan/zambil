@@ -19,7 +19,7 @@ const note: Note = {
   properties: {},
 };
 
-const repo: ConfigurationRepo = {
+const noteRepo: ConfigurationRepo = {
   root: "/repo",
   notes: [note],
   names: new Map(),
@@ -35,7 +35,7 @@ function fakeOptions(turns: PlaygroundTurn[] = []): {
     requests.push(request);
     return Promise.resolve(turns);
   };
-  return { options: { repo, simulate }, requests };
+  return { options: { repo: noteRepo, simulate }, requests };
 }
 
 function bodyOf(answer: Awaited<ReturnType<typeof routePlayground>>): string {
@@ -148,7 +148,7 @@ describe("routePlayground: pages", () => {
 describe("routePlayground: errors", () => {
   test("a rejecting simulate rejects the answer for a page", async () => {
     const simulate: SimulateSession = () => Promise.reject(new Error("simulate failed"));
-    await expect(routePlayground("step=start", { repo, simulate })).rejects.toThrow(
+    await expect(routePlayground("step=start", { repo: noteRepo, simulate })).rejects.toThrow(
       "simulate failed",
     );
   });
@@ -156,6 +156,49 @@ describe("routePlayground: errors", () => {
   test("a rejecting simulate also rejects a full session's page", async () => {
     const simulate: SimulateSession = () => Promise.reject(new Error("simulate failed"));
     const query = "step=compact&".repeat(maxSteps) + "do=compact";
-    await expect(routePlayground(query, { repo, simulate })).rejects.toThrow("simulate failed");
+    await expect(routePlayground(query, { repo: noteRepo, simulate })).rejects.toThrow(
+      "simulate failed",
+    );
+  });
+});
+
+describe("routePlayground: long prompt notice", () => {
+  const repo: ConfigurationRepo = { root: "/repo", notes: [], names: new Map(), problems: [] };
+
+  test("a prompt too long for the address on an empty session does not point to Undo or Reset buttons the page lacks", async () => {
+    const prompt = "a".repeat(8500);
+    const answer = await routePlayground(`do=prompt&prompt=${prompt}`, {
+      repo,
+      simulate: () => Promise.resolve([]),
+    });
+    if (answer.kind !== "page") throw new Error("expected a page");
+    const offersUndo = answer.body.includes('value="undo"');
+    expect({ offersUndo, mentionsUndo: answer.body.includes("Undo or reset") }).toEqual({
+      offersUndo,
+      mentionsUndo: offersUndo,
+    });
+  });
+
+  test("an add that makes the href too long gives the long-prompt notice and keeps the prompt as the draft", async () => {
+    const { options } = fakeOptions();
+    const prompt = "b".repeat(maxHrefLength);
+    const body = bodyOf(await routePlayground(`do=prompt&prompt=${prompt}`, options));
+    expect({
+      notice: body.match(/<p class="playground-notice">([^<]*)<\/p>/)?.[1],
+      draft: body.match(/<textarea id="playground-prompt"[^>]*>([^<]*)<\/textarea>/)?.[1],
+    }).toEqual({
+      notice: "This prompt does not fit in the address. Shorten it to go on.",
+      draft: prompt,
+    });
+  });
+
+  test("an add refused for a full session keeps the full notice and the prompt as the draft", async () => {
+    const { options } = fakeOptions();
+    const query = "step=compact&".repeat(maxSteps) + "do=prompt&prompt=hello";
+    const body = bodyOf(await routePlayground(query, options));
+    expect({
+      notice: body.match(/<p class="playground-notice">([^<]*)<\/p>/)?.[1],
+      draft: body.match(/<textarea id="playground-prompt"[^>]*>([^<]*)<\/textarea>/)?.[1],
+    }).toEqual({ notice: "This session is full. Undo or reset to go on.", draft: "hello" });
   });
 });
