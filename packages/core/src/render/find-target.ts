@@ -1,5 +1,6 @@
 import { closestMatch } from "../suggest/closest-match.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
+import { isAttachmentName } from "../links/attachment-name.ts";
 import { isNever } from "../is-never.ts";
 import type { MarkdownLine } from "./scan-lines.ts";
 import type { Note } from "../note/note.ts";
@@ -53,6 +54,7 @@ function missingSection(note: Note, target: WikilinkTarget): string {
 
 function missingName(name: string, options: FindTargetOptions): string {
   const quoted = JSON.stringify(name);
+  if (isAttachmentName(name)) return `${quoted} is a file, not a note, so zambil does not add it`;
   if (options.suggest === "none") return `no note has the name ${quoted}`;
   const candidates = new Set<string>();
   for (const entries of options.repo.names.values()) {
