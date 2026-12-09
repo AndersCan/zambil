@@ -1,6 +1,6 @@
-import { harness } from "../harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { checkCommand } from "./check-command.ts";
+import { harness } from "../harness.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 describe("checkCommand", () => {
@@ -81,6 +81,46 @@ describe("checkCommand", () => {
       printed: expect.stringContaining(
         'proto.md: error: `hooks` names "toString", but zambil has no such hook.',
       ),
+    });
+  });
+
+  test("checks the hook names against the harness that --harness names", async () => {
+    const root = await writeTestRepo({ "typo.md": "---\nhooks: SessionStart\n---\n" });
+    const printed: string[] = [];
+    const output = {
+      write: (text: string) => printed.push(text),
+      error: (text: string) => printed.push(text),
+    };
+    const code = await checkCommand.run({
+      args: ["--repo", root, "--harness", "opencode"],
+      config: { environment: { home: "/home/ada", workingFolder: "/" } },
+      input: { readAll: () => Promise.resolve("") },
+      output,
+      now: new Date(),
+    });
+    expect({ code, printed: printed.join("") }).toEqual({
+      code: 1,
+      printed: [
+        'typo.md: error: `hooks` names "SessionStart", but zambil has no such hook. Its hooks are session-start, prompt, subagent-start',
+        "1 error and 0 warnings in 1 note.",
+        "",
+      ].join("\n"),
+    });
+  });
+
+  test("exits with 2 and names the harnesses for an unknown --harness", async () => {
+    const root = await writeTestRepo({ "alerts.md": "---\nhooks: [prompt]\n---\n" });
+    const stderr: string[] = [];
+    const code = await checkCommand.run({
+      args: ["--repo", root, "--harness", "foo"],
+      config: { environment: { home: "/home/ada", workingFolder: "/" } },
+      input: { readAll: () => Promise.resolve("") },
+      output: { write: () => undefined, error: (text: string) => stderr.push(text) },
+      now: new Date(),
+    });
+    expect({ code, lines: stderr.join("").split("\n") }).toEqual({
+      code: 2,
+      lines: ['--harness takes claude-code or opencode, not "foo".', checkCommand.usage, ""],
     });
   });
 });

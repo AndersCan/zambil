@@ -35,14 +35,15 @@ async function run(args: string[], options: RunOptions = {}) {
 }
 
 const checkUsage = [
-  "Usage: zambil check [--repo <path>]",
+  "Usage: zambil check [--repo <path>] [--harness claude-code|opencode]",
   "",
   "Report invalid notes and hook names that zambil never answers.",
   "It prints one line for each problem, with the path of the note. An error, such as two notes with the same name, sets the exit code to 1. A warning does not.",
   "",
   "Options:",
-  "  --repo <path>  The folder of your configuration repo. Without it, zambil reads ZAMBIL_REPO, then its configuration file.",
-  "  -h, --help     Print this help.",
+  "  --repo <path>     The folder of your configuration repo. Without it, zambil reads ZAMBIL_REPO, then its configuration file.",
+  "  --harness <name>  The harness: claude-code (default) or opencode.",
+  "  -h, --help        Print this help.",
   "",
 ].join("\n");
 

@@ -41,7 +41,13 @@ You need Node 24 or later and a harness: Claude Code or OpenCode. The steps work
 
 ## Use OpenCode
 
-`zambil init` connects the notes folder to Claude Code. To connect OpenCode too, run:
+`zambil init` connects the notes folder to Claude Code. For a fresh setup with OpenCode, run:
+
+```sh
+zambil init --harness opencode
+```
+
+To add OpenCode to a setup that already works with Claude Code, run:
 
 ```sh
 zambil install --harness opencode
