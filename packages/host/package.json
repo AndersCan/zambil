@@ -12,6 +12,15 @@
     "./start-host": "./src/serve/start-host.ts"
   },
   "dependencies": {
+    "@codemirror/commands": "catalog:",
+    "@codemirror/lang-markdown": "catalog:",
+    "@codemirror/language": "catalog:",
+    "@codemirror/search": "catalog:",
+    "@codemirror/state": "catalog:",
+    "@codemirror/view": "catalog:",
     "@zambil/core": "workspace:*"
+  },
+  "devDependencies": {
+    "happy-dom": "catalog:"
   }
 }
