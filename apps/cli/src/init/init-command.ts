@@ -1,7 +1,8 @@
 import { checkRepoCanBeSaved, rememberRepo } from "../user-config/remember-repo.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { createNotesFolder, folderState } from "./notes-folder.ts";
-import { defaultHarnessId, harness } from "../harness.ts";
+import { harness, harnessOf, parseHarnessId } from "../harness.ts";
+import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import { join, relative } from "node:path";
 import type { CliConfig } from "../config.ts";
 import type { Either } from "@zambil/core/either";
@@ -13,7 +14,6 @@ import { left } from "@zambil/core/either";
 import { linkHint } from "../install/link-hint.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { locateRepo } from "@zambil/core/locate-repo";
-import { parseCommandArgs } from "../parse-command-args.ts";
 import type { ProblemLevel } from "../install/report-problems.ts";
 import { reportProblems } from "../install/report-problems.ts";
 import { right } from "@zambil/core/either";
@@ -24,6 +24,7 @@ import { starterNoteName } from "./starter-note.ts";
 
 const initOptions = {
   ...sharedOptions,
+  ...harnessOption,
   offline: { type: "boolean" },
 } as const;
 
@@ -89,6 +90,7 @@ interface NextStepsOptions {
   folder: NotesFolder;
   level: ProblemLevel;
   vault: string | undefined;
+  harnessName: string;
 }
 
 /** A notes folder inside a vault opens with that vault. Opened alone, it would be a second vault. */
@@ -103,10 +105,11 @@ function obsidianStep(options: NextStepsOptions): string {
 }
 
 function sessionStep(options: NextStepsOptions): string {
+  const { harnessName } = options;
   if (options.outcome === "has-files") {
-    return `Start a new ${harness.name} session. Each note that names a hook reaches the agent at that hook.`;
+    return `Start a new ${harnessName} session. Each note that names a hook reaches the agent at that hook.`;
   }
-  return `Start a new ${harness.name} session, and type z:${starterNoteName} in a prompt to add the ${starterNoteName} note to it.`;
+  return `Start a new ${harnessName} session, and type z:${starterNoteName} in a prompt to add the ${starterNoteName} note to it.`;
 }
 
 function nextSteps(options: NextStepsOptions): string {
@@ -158,6 +161,11 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const { values, positionals } = parsed.value;
+  const harnessId = parseHarnessId(values.harness);
+  if (!harnessId.ok) {
+    output.error(`${harnessId.error}\n${initCommand.usage}\n`);
+    return 2;
+  }
   const given = givenFolder(positionals, { repo: values.repo });
   if (!given.ok) {
     output.error(`${given.error}\n${initCommand.usage}\n`);
@@ -207,7 +215,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   const setUp = await setUpHarness(repo.value, {
     zambilPath,
     network,
-    harness: defaultHarnessId,
+    harness: harnessId.value,
     run: options,
   });
   if (!setUp.ok) {
@@ -216,14 +224,16 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   }
   const level = reportProblems(repo.value, { output });
   const vault = await findObsidianVault(root);
-  output.write(nextSteps({ outcome, folder: folder.value, level, vault }));
+  const harnessName = harnessOf(harnessId.value).name;
+  output.write(nextSteps({ outcome, folder: folder.value, level, vault, harnessName }));
   return level === "errors" ? 1 : 0;
 }
 
 /** `zambil init`: sets up zambil for a new user in one run. */
 export const initCommand: Command = {
   summary: `Set up zambil: a notes folder, the user config file and the ${harness.name} hooks.`,
-  usage: "Usage: zambil init [<folder>] [--repo <folder>] [--offline]",
+  usage:
+    "Usage: zambil init [<folder>] [--repo <folder>] [--offline] [--harness claude-code|opencode]",
   details: [
     "It uses <folder>, or the repo that zambil already knows, or ~/zambil-notes. It creates the folder if it is missing.",
     `In a new or empty folder, it writes one starter note that shows up in the next ${harness.name} session. Hidden entries such as .obsidian do not count.`,
@@ -241,6 +251,7 @@ export const initCommand: Command = {
       flag: "--offline",
       text: "Skip the hook list and the model download. Run zambil init again online for similar notes.",
     },
+    harnessOptionHelp,
   ],
   run: runInit,
 };

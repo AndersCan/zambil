@@ -1,6 +1,6 @@
-import { harness } from "../harness.ts";
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
+import { harness, harnessOf } from "../harness.ts";
 import type { CliConfig } from "../config.ts";
 import { existsSync } from "node:fs";
 import { initCommand } from "./init-command.ts";
@@ -228,6 +228,75 @@ describe("zambil init", () => {
       hasFolder: false,
       hasSettings: false,
       userConfig: '{ "repo": "~/locked/notes" }\n',
+    });
+  });
+
+  test("--harness opencode sets up OpenCode and names it in the next steps", async () => {
+    const machine = await testMachine();
+    const notes = join(machine.home, "zambil-notes");
+    const result = await run({
+      config: machine.config,
+      args: ["--offline", "--harness", "opencode"],
+    });
+    const opencode = harnessOf("opencode").name;
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      nextSteps: result.stdout.split("\n").filter((line) => line.startsWith("  1.")),
+      hasOpenCodeFile: existsSync(join(machine.home, ".config", "opencode", "zambil.json")),
+      hasClaudeSettings: existsSync(machine.settings),
+      notes: existsSync(notes),
+    }).toEqual({
+      code: 0,
+      stderr: "",
+      nextSteps: [
+        `  1. Start a new ${opencode} session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.`,
+      ],
+      hasOpenCodeFile: true,
+      hasClaudeSettings: false,
+      notes: true,
+    });
+  });
+
+  test("--harness opencode in a folder with files names OpenCode in the next steps and writes no starter note", async () => {
+    const machine = await testMachine();
+    const vault = join(machine.home, "vault");
+    await mkdir(vault);
+    await writeFile(join(vault, "deploy.md"), "---\ndescription: Deploy.\n---\nShip it.\n");
+    const result = await run({
+      config: machine.config,
+      args: ["vault", "--offline", "--harness", "opencode"],
+    });
+    const opencode = harnessOf("opencode").name;
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      nextSteps: result.stdout.split("\n").filter((line) => line.startsWith("  1.")),
+      files: await readdir(vault),
+    }).toEqual({
+      code: 0,
+      stderr: "",
+      nextSteps: [
+        `  1. Start a new ${opencode} session. Each note that names a hook reaches the agent at that hook.`,
+      ],
+      files: ["deploy.md"],
+    });
+  });
+
+  test("--harness with an unknown name exits with 2, names the harnesses and writes nothing", async () => {
+    const machine = await testMachine();
+    const result = await run({ config: machine.config, args: ["--harness", "foo"] });
+    const lines = result.stderr.split("\n");
+    expect({
+      code: result.code,
+      first: lines[0],
+      usage: lines[1],
+      notes: existsSync(join(machine.home, "zambil-notes")),
+    }).toEqual({
+      code: 2,
+      first: '--harness takes claude-code or opencode, not "foo".',
+      usage: initCommand.usage,
+      notes: false,
     });
   });
 });
