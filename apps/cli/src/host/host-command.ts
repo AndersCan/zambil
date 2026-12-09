@@ -4,6 +4,8 @@ import { type RunningHost, startHost } from "@zambil/host/start-host";
 import { loadWording } from "../load/load-wording.ts";
 import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { resolve as resolvePath } from "node:path";
 import { saveNoteText } from "./save-note-text.ts";
 import { updateIndex } from "../save/update-index.ts";
 import { wrap } from "@zambil/core/either";
@@ -11,12 +13,42 @@ import { wrap } from "@zambil/core/either";
 /** The port `zambil host` serves on when `--port` is not given. */
 export const defaultPort = 4567;
 
+/** The reads `runHost` makes beyond its arguments. A test can replace them. */
+export interface HostFiles {
+  /** The browser editor bundle, or undefined when it cannot be read: the Edit page is then a plain textarea. */
+  readEditorScript: () => Promise<string | undefined>;
+}
+
+/** Where the editor bundle is, given the file and folder of the module that asks. */
+export interface ModuleLocation {
+  filename: string;
+  dirname: string;
+}
+
+/** The browser editor bundle. Built, it sits beside `main.js`; from source, in the package's `dist`. */
+export function editorBundlePath(location: ModuleLocation): string {
+  const isSourceTree = location.filename.endsWith(".ts");
+  return resolvePath(location.dirname, isSourceTree ? "../../dist/editor.js" : "./editor.js");
+}
+
+const editorPath = editorBundlePath({
+  filename: import.meta.filename,
+  dirname: import.meta.dirname,
+});
+
+const defaultHostFiles: HostFiles = {
+  readEditorScript: () => readFile(editorPath, "utf8").catch(() => undefined),
+};
+
 /**
  * Runs `zambil host`: opens the repo as other commands do (`--repo`), starts the host on `--port`,
  * prints `zambil host: <url>`, serves until SIGINT or SIGTERM, then stops and returns 0. A bad flag,
  * a port outside 0–65535 or no repo returns 2; a port in use returns 1. Both print the reason.
  */
-export async function runHost(options: CommandRunOptions): Promise<ExitCode> {
+export async function runHost(
+  options: CommandRunOptions,
+  files: HostFiles = defaultHostFiles,
+): Promise<ExitCode> {
   const { output } = options;
   const parsed = parseCommandArgs({
     args: options.args,
@@ -55,6 +87,7 @@ export async function runHost(options: CommandRunOptions): Promise<ExitCode> {
       reload: () => openRepo({ flag: values.repo, config: options.config }),
       now: () => new Date(),
       warn: (message) => output.error(`${message}\n`),
+      editorScript: await files.readEditorScript(),
     }),
   );
   if (!started.ok) {

@@ -1,5 +1,11 @@
 import type { CommandOutput, CommandRunOptions } from "../command.ts";
-import { defaultPort, describeListenError, runHost } from "./host-command.ts";
+import {
+  defaultPort,
+  describeListenError,
+  editorBundlePath,
+  type HostFiles,
+  runHost,
+} from "./host-command.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { createServer } from "node:net";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -12,6 +18,7 @@ interface Captured {
 interface RunWithOptions {
   captured: Captured;
   onWrite?: () => void;
+  files?: HostFiles;
 }
 
 /** Runs `runHost` with `args`. Output goes to `captured`. `onWrite` runs after each write to standard output. */
@@ -32,7 +39,7 @@ function runWith(args: string[], options: RunWithOptions): Promise<number> {
     output,
     now: new Date(2026, 10, 27),
   };
-  return runHost(runOptions);
+  return runHost(runOptions, options.files);
 }
 
 /** Runs `runHost` and stops it as soon as it prints its address, so that it returns 0. */
@@ -160,4 +167,59 @@ test("a listen error other than a port in use is printed as text", () => {
   expect(describeListenError(failure)).toStrictEqual(
     "zambil host: Error: listen EACCES: permission denied",
   );
+});
+
+describe("runHost editor bundle", () => {
+  test("GET /assets/editor.js is 200 with the bundle, and the Edit page loads it", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const bundle = "export const editor = 1;";
+    const captured: Captured = { stdout: "", stderr: "" };
+    const printed = Promise.withResolvers<string>();
+    const code = runWith(["--port=0", "--repo", root], {
+      captured,
+      onWrite: () => printed.resolve(captured.stdout),
+      files: { readEditorScript: () => Promise.resolve(bundle) },
+    });
+    const origin = (await printed.promise).replace("zambil host: ", "").trim();
+    const asset = await fetch(new URL("/assets/editor.js", origin));
+    const edit = await fetch(new URL(`/edit/${encodeURIComponent("a.md")}`, origin));
+    const page = await edit.text();
+    process.emit("SIGINT");
+    expect(await code).toBe(0);
+    expect(asset.status).toBe(200);
+    expect(asset.headers.get("content-type")).toMatch(/^text\/javascript/);
+    expect(await asset.text()).toBe(bundle);
+    expect(page).toMatch(/src="\/assets\/editor\.js"/);
+  });
+
+  test("without a readable bundle, GET /assets/editor.js is 404", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const captured: Captured = { stdout: "", stderr: "" };
+    const printed = Promise.withResolvers<string>();
+    const code = runWith(["--port=0", "--repo", root], {
+      captured,
+      onWrite: () => printed.resolve(captured.stdout),
+      files: { readEditorScript: () => Promise.resolve(undefined) },
+    });
+    const origin = (await printed.promise).replace("zambil host: ", "").trim();
+    const asset = await fetch(new URL("/assets/editor.js", origin));
+    process.emit("SIGINT");
+    expect(await code).toBe(0);
+    expect(asset.status).toBe(404);
+  });
+});
+
+describe("editorBundlePath", () => {
+  test("from source, the bundle is in the package's dist folder", () => {
+    const path = editorBundlePath({
+      filename: "/pkg/apps/cli/src/host/host-command.ts",
+      dirname: "/pkg/apps/cli/src/host",
+    });
+    expect(path).toBe("/pkg/apps/cli/dist/editor.js");
+  });
+
+  test("built, the bundle sits beside main.js", () => {
+    const path = editorBundlePath({ filename: "/pkg/dist/main.js", dirname: "/pkg/dist" });
+    expect(path).toBe("/pkg/dist/editor.js");
+  });
 });
