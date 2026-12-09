@@ -10,7 +10,14 @@ catalogMode: prefer
 
 # Every dependency version lives here. A package.json refers to it as "catalog:".
 catalog:
+  "@codemirror/commands": ^6.11.2
+  "@codemirror/language": ^6.13.1
+  "@codemirror/lang-markdown": ^6.5.3
+  "@codemirror/search": ^6.7.3
+  "@codemirror/state": ^6.7.6
+  "@codemirror/view": ^6.44.2
   "@types/node": ^24
+  happy-dom: ^21.0.4
   "@varlock/bumpy": 1.19.0
   js-yaml: 5.5.0
   onnxruntime-node: 1.31.1
