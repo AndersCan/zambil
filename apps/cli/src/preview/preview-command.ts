@@ -57,7 +57,8 @@ export async function runPreviewCommand(options: CommandRunOptions): Promise<Exi
     output.error(`zambil preview: ${folder} is not a folder.\n${usage}\n`);
     return 2;
   }
-  const startMs = clock();
+  /** `performance.now()` counts from process start, so the time includes start-up, as in each hook call. */
+  const startMs = 0;
   const repo = openRepo({ flag, config });
   if (!repo.ok) {
     output.error(`zambil preview: ${repo.error}\n`);

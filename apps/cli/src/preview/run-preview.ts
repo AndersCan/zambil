@@ -43,7 +43,7 @@ export type FindSimilar = (
 /**
  * The prompt as typed, the folder where the agent works, the moment that decides which notes are
  * expired, the user's folders, the `zambil index` command to suggest, a clock that reads
- * milliseconds, the clock reading taken before the repo was read, and the similarity match.
+ * milliseconds, the clock reading that the time counts from, and the similarity match.
  */
 export interface RunPreviewOptions {
   prompt: string;
