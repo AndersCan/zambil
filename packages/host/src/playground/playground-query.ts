@@ -8,7 +8,7 @@ export const playgroundPath = "/playground";
 export const maxSteps = 50;
 
 /** The most characters the prompt box takes, so a prompt cannot make the next request too long for the host. */
-export const maxPromptLength = 2000;
+export const maxPromptLength = 800;
 
 /** The longest `playgroundHref` that a button may lead to, so the browser's next request stays under Node's header limit. */
 export const maxHrefLength = 8000;

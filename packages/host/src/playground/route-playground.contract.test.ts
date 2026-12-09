@@ -213,7 +213,7 @@ describe("routePlayground: pages without an action", () => {
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).not.toMatch(/class="playground-notice"/);
     expect(answer.body).toMatch(
-      /<textarea id="playground-prompt" name="prompt" maxlength="2000"><\/textarea>/,
+      /<textarea id="playground-prompt" name="prompt" maxlength="800"><\/textarea>/,
     );
   });
 
@@ -266,7 +266,7 @@ describe("routePlayground: step limits", () => {
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).toMatch(
-      /<textarea id="playground-prompt" name="prompt" maxlength="2000">hi<\/textarea>/,
+      /<textarea id="playground-prompt" name="prompt" maxlength="800">hi<\/textarea>/,
     );
   });
 
@@ -278,7 +278,7 @@ describe("routePlayground: step limits", () => {
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).toMatch(
-      /<textarea id="playground-prompt" name="prompt" maxlength="2000"><\/textarea>/,
+      /<textarea id="playground-prompt" name="prompt" maxlength="800"><\/textarea>/,
     );
   });
 
@@ -319,7 +319,7 @@ describe("routePlayground: step limits", () => {
       title: "Playground",
       body: expect.stringMatching(
         new RegExp(
-          `class="playground-notice">This prompt does not fit in the address\\. Shorten it to go on\\.</[\\s\\S]*<textarea id="playground-prompt" name="prompt" maxlength="2000">a{${prompt.length}}</textarea>`,
+          `class="playground-notice">This prompt does not fit in the address\\. Shorten it to go on\\.</[\\s\\S]*<textarea id="playground-prompt" name="prompt" maxlength="800">a{${prompt.length}}</textarea>`,
         ),
       ),
     });
@@ -502,7 +502,7 @@ describe("routePlayground: the page", () => {
     expect(answer.kind).toBe("page");
     if (answer.kind !== "page") throw new Error("expected a page");
     expect(answer.body).toMatch(
-      /<textarea id="playground-prompt" name="prompt" maxlength="2000">&lt;i&gt;<\/textarea>/,
+      /<textarea id="playground-prompt" name="prompt" maxlength="800">&lt;i&gt;<\/textarea>/,
     );
     expect(answer.body).not.toMatch(/<i>/);
   });

@@ -1,5 +1,12 @@
 import { describe, expect, test } from "vite-plus/test";
-import { maxSteps, parsePlaygroundQuery, playgroundHref, stepValue } from "./playground-query.ts";
+import {
+  maxHrefLength,
+  maxPromptLength,
+  maxSteps,
+  parsePlaygroundQuery,
+  playgroundHref,
+  stepValue,
+} from "./playground-query.ts";
 import type { PlaygroundStep } from "../server/host-types.ts";
 
 describe("stepValue", () => {
@@ -98,4 +105,18 @@ describe("playgroundHref edges", () => {
       action: undefined,
     });
   });
+});
+
+/** Node's default limit on the bytes of a request's head, which holds the URL. */
+const nodeHeaderLimit = 16384;
+
+/** A browser percent-encodes one CJK character in a form field as 9 bytes. */
+const bytesPerCjkCharacter = 9;
+
+/** Room for the request line's method, the other parameters and the headers. */
+const requestOverhead = 512;
+
+test("a full prompt box of CJK text on a session at maxHrefLength stays under Node's header limit", () => {
+  const requestBytes = maxHrefLength + bytesPerCjkCharacter * maxPromptLength + requestOverhead;
+  expect({ fits: requestBytes < nodeHeaderLimit }).toEqual({ fits: true });
 });

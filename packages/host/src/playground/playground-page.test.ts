@@ -45,7 +45,7 @@ describe("playgroundPage", () => {
         INTRO_HTML,
         '<form class="playground" method="get" action="/playground">',
         '<label for="playground-prompt">Prompt</label>',
-        '<textarea id="playground-prompt" name="prompt" maxlength="2000"></textarea>',
+        '<textarea id="playground-prompt" name="prompt" maxlength="800"></textarea>',
         '<label for="playground-cwd">Working folder</label>',
         '<input id="playground-cwd" name="cwd" value="">',
         '<div class="buttons">',
@@ -65,7 +65,7 @@ describe("playgroundPage", () => {
     expect({
       cwd: body.match(/<input id="playground-cwd" name="cwd" value="([^"]*)">/)?.[1],
       prompt: body.match(
-        /<textarea id="playground-prompt" name="prompt" maxlength="2000">([^<]*)<\/textarea>/,
+        /<textarea id="playground-prompt" name="prompt" maxlength="800">([^<]*)<\/textarea>/,
       )?.[1],
     }).toEqual({ cwd: "a&#39;b", prompt: "&lt;x&gt;" });
   });
