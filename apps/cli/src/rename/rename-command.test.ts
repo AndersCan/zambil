@@ -2,6 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
+import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
 import { renameCommand } from "./rename-command.ts";
 import { tmpdir } from "node:os";
 
@@ -83,6 +84,40 @@ describe("zambil rename", () => {
     );
   });
 
+  test("prints the index hint when the index does not cover the new name", async () => {
+    const root = await writeRepo({
+      "notes/draft-plan.md": note("# Draft"),
+      "notes/roadmap.md": note("Next: [[draft-plan]]."),
+    });
+    const result = await run(["draft-plan", "plan", "--repo", root]);
+    expect({ code: result.code, lines: result.stdout.split("\n") }).toStrictEqual({
+      code: 0,
+      lines: [
+        "Renamed draft-plan to plan. Updated links in 1 note.",
+        expect.stringMatching(/^Run `.+` to update the search index\.$/),
+        "",
+      ],
+    });
+  });
+
+  test("prints no index hint when the index already holds the new name", async () => {
+    const root = await writeRepo({
+      "notes/draft-plan.md": note("# Draft"),
+      "notes/roadmap.md": note("Next: [[draft-plan]]."),
+    });
+    const environment = { home: await freshFolder(), workingFolder: await freshFolder() };
+    const written = await writeTestSearchFiles(environment, {
+      root,
+      texts: ["plan", "roadmap", "A note."],
+    });
+    const result = await run(["draft-plan", "plan", "--repo", root], { environment });
+    expect({ written: written.ok, code: result.code, stdout: result.stdout }).toStrictEqual({
+      written: true,
+      code: 0,
+      stdout: "Renamed draft-plan to plan. Updated links in 1 note.\n",
+    });
+  });
+
   test("exits 1 and prints the reason on stderr for an unknown note", async () => {
     const root = await writeRepo({ "notes/roadmap.md": note("Hello.") });
     const result = await run(["missing", "plan", "--repo", root]);
@@ -112,6 +147,16 @@ describe("zambil rename", () => {
       stdout: "",
       usage: true,
     });
+  });
+
+  test("exits 2 with usage when there are three names", async () => {
+    const root = await writeRepo({ "notes/draft-plan.md": note("# Draft") });
+    const result = await run(["draft-plan", "plan", "extra", "--repo", root]);
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      usage: result.stderr.includes(renameCommand.usage),
+    }).toStrictEqual({ code: 2, stdout: "", usage: true });
   });
 
   test("exits 2 with usage for an unknown option", async () => {

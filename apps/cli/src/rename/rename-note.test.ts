@@ -99,6 +99,33 @@ describe("renameNote", () => {
     });
   });
 
+  test("gives an error and writes nothing when the name is used by more than one note", async () => {
+    const root = await writeRepo({
+      "notes/draft-plan.md": note("A draft plan.", { body: "# Draft" }),
+      "archive/draft-plan.md": note("An old draft plan.", { body: "# Old" }),
+      "notes/roadmap.md": note("The roadmap.", { body: "Next: [[draft-plan]]." }),
+    });
+    const result = renameIn(root, { name: "draft-plan", newName: "plan" });
+    expect({
+      ok: result.ok,
+      error: result.ok ? "" : result.error,
+      draft: await readFile(join(root, "notes/draft-plan.md"), "utf8"),
+      old: await readFile(join(root, "archive/draft-plan.md"), "utf8"),
+      roadmap: await readFile(join(root, "notes/roadmap.md"), "utf8"),
+      newExists: await readFile(join(root, "notes/plan.md"), "utf8").then(
+        () => true,
+        () => false,
+      ),
+    }).toStrictEqual({
+      ok: false,
+      error: expect.stringContaining('The name "draft-plan" is used by more than one note:'),
+      draft: note("A draft plan.", { body: "# Draft" }),
+      old: note("An old draft plan.", { body: "# Old" }),
+      roadmap: note("The roadmap.", { body: "Next: [[draft-plan]]." }),
+      newExists: false,
+    });
+  });
+
   test("gives an error and writes nothing for an invalid new name", async () => {
     const root = await writeRepo({
       "notes/draft-plan.md": note("A draft plan.", { body: "# Draft" }),
