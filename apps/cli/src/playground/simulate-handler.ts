@@ -63,11 +63,11 @@ function similarFound(
   result: Either<SimilarNotesError, SimilarNotes>,
   options: SimilarFoundOptions,
 ): SimilarFound {
-  if (!result.ok)
-    return { matches: [], problem: similarProblem(result.error, { indexCommand: options.hint }) };
+  const problemOptions = { indexCommand: options.hint };
+  if (!result.ok) return { matches: [], problem: similarProblem(result.error, problemOptions) };
   const { matches, skipped } = result.value;
   if (skipped === 0) return { matches, problem: undefined };
-  return { matches, problem: skippedProblem(skipped, { indexCommand: options.hint }) };
+  return { matches, problem: skippedProblem(skipped, problemOptions) };
 }
 
 /** The `findSimilar` of one call: it searches with the call's clock and place, and the prompt's own context. */

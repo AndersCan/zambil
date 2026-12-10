@@ -200,7 +200,8 @@ describe("routePlayground: long prompt notice", () => {
   test("an add whose plain address fits but whose CRLF form does not gets the long-prompt notice", async () => {
     const { options } = fakeOptions();
     // Three prompts, each with 799 line breaks: plain, the address is under maxHrefLength; sent as CRLF by the form, it is over.
-    const prompt = `x${"\n".repeat(799)}`;
+    const lineBreaks = "\n".repeat(799);
+    const prompt = `x${lineBreaks}`;
     const steps: PlaygroundStep[] = [
       { kind: "prompt", prompt },
       { kind: "prompt", prompt },
