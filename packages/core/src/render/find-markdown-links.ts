@@ -82,7 +82,7 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
  * Lookup tables for one line, built in a single pass so that each link head is read in constant time.
  * `balance[i]` is the count of `(` minus `)` in `text[0..i)`. `dropBelow[i]` is the first `j > i` where
  * `balance[j] < balance[i]`, or `n + 1`. `hardStop[i]` is the first index `>= i` of whitespace, `<` or `>`,
- * or `n`. `angleEnd[i]` is the first index `>= i` of `>` or a newline, or `n`.
+ * or `n`. `angleEnd[i]` is the first index `>= i` of an unescaped `<` or `>`, or of a newline, or `n`.
  */
 interface DestinationIndex {
   balance: Int32Array;
@@ -108,7 +108,9 @@ function indexDestinations(text: string): DestinationIndex {
   for (let at = length - 1; at >= 0; at--) {
     const char = text.charAt(at);
     hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
-    angleEnd[at] = char === ">" || char === "\n" ? at : (angleEnd[at + 1] ?? 0);
+    const escaped = at > 0 && text.charAt(at - 1) === "\\";
+    const stopsAngle = char === "\n" || ((char === "<" || char === ">") && !escaped);
+    angleEnd[at] = stopsAngle ? at : (angleEnd[at + 1] ?? 0);
   }
   let depth = 0;
   for (let at = length; at >= 0; at--) {

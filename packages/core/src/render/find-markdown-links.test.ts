@@ -6,6 +6,7 @@ import { writeTestRepo } from "../repo/write-test-repo.ts";
 async function linksIn(text: string) {
   const root = await writeTestRepo({
     "Sub/host.md": "host\n",
+    "Sub/other.md": "other\n",
     "Sub/with (paren).md": "paren\n",
     "Sub/Ticket 1.md": "ticket\n",
   });
@@ -49,6 +50,20 @@ describe("findMarkdownLinks with parentheses in the destination", () => {
   test("still resolves an angle-bracketed destination", async () => {
     const links = await linksIn("see [p](<Sub/with (paren).md>)");
     expect(links.map((link) => link.target.name)).toEqual(["with (paren)"]);
+  });
+
+  test("keeps a stray angle opener from hiding a later valid link", async () => {
+    const text = "[a](<x) [b](<Sub/other.md>)";
+    const links = await linksIn(text);
+    expect(links.map((link) => link.raw)).toEqual(["[b](<Sub/other.md>)"]);
+    expect(links.map((link) => [link.start, link.end])).toEqual([
+      [text.indexOf("[b]"), text.length],
+    ]);
+  });
+
+  test("ends an angle destination at a newline without a closing bracket", async () => {
+    const links = await linksIn("[a](<Sub/host.md\n[b](Sub/other.md)");
+    expect(links.map((link) => link.raw)).toEqual(["[b](Sub/other.md)"]);
   });
 
   test("still resolves a plain destination", async () => {
