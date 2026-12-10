@@ -54,6 +54,10 @@ jobs:
           if [ "$base" != "$head" ] && [ -n "$deleted" ] && [ -z "$left" ] && [ "$section" -gt 0 ]; then
             # The deleted bump files covered changes already merged. A source change here has no bump file.
             source=$(git diff --name-only "$fork" "$HEAD_SHA" -- apps/cli ':!apps/cli/package.json' ':!apps/cli/CHANGELOG.md' ':!apps/cli/README.md')
+            # The release changes only the version in package.json; any other change there needs a bump file.
+            if [ "$(git show "$fork:apps/cli/package.json" | jq -S 'del(.version)')" != "$(git show "$HEAD_SHA:apps/cli/package.json" | jq -S 'del(.version)')" ]; then
+              source=$(printf '%s\n%s' "$source" apps/cli/package.json | sed '/^$/d')
+            fi
             if [ -n "$source" ]; then
               echo "This release changes apps/cli source with no bump file:"
               echo "$source"
