@@ -1,6 +1,6 @@
+import { existsSync, lstatSync } from "node:fs";
 import type { Harness, HarnessFile } from "@zambil/core/harness";
 import type { CliConfig } from "../config.ts";
-import { existsSync } from "node:fs";
 import { freeBackupName } from "./free-backup-name.ts";
 import { harnessEnvironment } from "../harness.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
@@ -14,8 +14,19 @@ export interface HarnessFileCheck {
 
 const none: HarnessFileCheck = { problems: [], fixes: [] };
 
-function unsafeExists(path: string): boolean {
-  return existsSync(path);
+/** Whether an entry holds the path. A dangling symlink counts, since a backup would overwrite the link. */
+export function unsafeExists(path: string): boolean {
+  return existsSync(path) || hasEntry(path);
+}
+
+/** Whether a directory entry sits at the path, even when a symlink's target is gone. */
+function hasEntry(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Where the check looks for a backup name that is free. */
