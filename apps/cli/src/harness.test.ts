@@ -1,20 +1,12 @@
-import {
-  defaultHarnessId,
-  harnessOf,
-  isClaudeCode,
-  isOpenCode,
-  parseHarnessId,
-  pluginPath,
-  settingsPath,
-} from "./harness.ts";
 import { describe, expect, test } from "vite-plus/test";
+import { harnessFlag, harnessHelp, harnessUsage, parseHarness, settingsPath } from "./harness.ts";
 import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import { opencodeHarness } from "@zambil/opencode/harness";
 
 interface ConfigOptions {
   configHome?: string;
-  opencodeConfigFolder?: string;
+  variables?: Record<string, string>;
 }
 
 function configWith(options: ConfigOptions): CliConfig {
@@ -24,72 +16,83 @@ function configWith(options: ConfigOptions): CliConfig {
     cacheHome: "/cache",
   };
   if (options.configHome !== undefined) environment.configHome = options.configHome;
-  const config: CliConfig = { environment };
-  if (options.opencodeConfigFolder !== undefined) {
-    config.opencodeConfigFolder = options.opencodeConfigFolder;
-  }
-  return config;
+  return { environment, variables: options.variables ?? {} };
 }
 
-describe("the OpenCode folder", () => {
-  test("OPENCODE_CONFIG_DIR wins, then XDG_CONFIG_HOME, then ~/.config", () => {
-    const explicit = configWith({ configHome: "/xdg", opencodeConfigFolder: "/oc" });
-    const xdg = configWith({ configHome: "/xdg" });
-    const home = configWith({});
+describe("parseHarness", () => {
+  test("reads the harness ids and uses the default one without --harness", () => {
     expect({
-      explicit: [settingsPath(explicit, "opencode"), pluginPath(explicit)],
-      xdg: [settingsPath(xdg, "opencode"), pluginPath(xdg)],
-      home: [settingsPath(home, "opencode"), pluginPath(home)],
-      claude: settingsPath(home),
+      none: parseHarness(undefined),
+      opencode: parseHarness("opencode"),
+      claude: parseHarness("claude-code"),
+      unknown: parseHarness("foo"),
     }).toEqual({
-      explicit: ["/oc/zambil.json", "/oc/plugins/zambil.ts"],
-      xdg: ["/xdg/opencode/zambil.json", "/xdg/opencode/plugins/zambil.ts"],
-      home: [
-        "/home/ada/.config/opencode/zambil.json",
-        "/home/ada/.config/opencode/plugins/zambil.ts",
-      ],
-      claude: "/home/ada/.claude/settings.json",
-    });
-  });
-});
-
-describe("parseHarnessId", () => {
-  test("reads the harness names and uses the default one without --harness", () => {
-    expect({
-      none: parseHarnessId(undefined),
-      opencode: parseHarnessId("opencode"),
-      unknown: parseHarnessId("foo"),
-    }).toEqual({
-      none: { ok: true, value: "claude-code" },
-      opencode: { ok: true, value: "opencode" },
+      none: { ok: true, value: claudeCodeHarness },
+      opencode: { ok: true, value: opencodeHarness },
+      claude: { ok: true, value: claudeCodeHarness },
       unknown: { ok: false, error: '--harness takes claude-code or opencode, not "foo".' },
     });
   });
 });
 
-describe("harnessOf", () => {
-  test("gives the adapter of each harness name", () => {
+describe("harnessFlag", () => {
+  test("is empty for the default harness and names the others", () => {
     expect({
-      claude: harnessOf("claude-code") === claudeCodeHarness,
-      opencode: harnessOf("opencode") === opencodeHarness,
-    }).toEqual({ claude: true, opencode: true });
+      claude: harnessFlag(claudeCodeHarness),
+      opencode: harnessFlag(opencodeHarness),
+    }).toEqual({ claude: "", opencode: " --harness opencode" });
   });
 });
 
-describe("harness id predicates", () => {
-  test("isClaudeCode and isOpenCode tell the two harnesses apart", () => {
-    expect({
-      claudeIsClaude: isClaudeCode("claude-code"),
-      claudeIsOpenCode: isOpenCode("claude-code"),
-      openIsClaude: isClaudeCode("opencode"),
-      openIsOpenCode: isOpenCode("opencode"),
-      defaultIsClaude: isClaudeCode(defaultHarnessId),
-    }).toEqual({
-      claudeIsClaude: true,
-      claudeIsOpenCode: false,
-      openIsClaude: false,
-      openIsOpenCode: true,
-      defaultIsClaude: true,
+describe("harness help and usage", () => {
+  test("list the harnesses, with the default one marked", () => {
+    expect({ help: harnessHelp, usage: harnessUsage }).toEqual({
+      help: "The harness: claude-code (default) or opencode.",
+      usage: "[--harness claude-code|opencode]",
     });
+  });
+});
+
+describe("settingsPath of the Claude Code harness", () => {
+  test("is ~/.claude/settings.json without CLAUDE_CONFIG_DIR, and ignores XDG_CONFIG_HOME", () => {
+    expect({
+      plain: settingsPath(configWith({}), claudeCodeHarness),
+      xdg: settingsPath(configWith({ configHome: "/xdg" }), claudeCodeHarness),
+      defaulted: settingsPath(configWith({})),
+    }).toEqual({
+      plain: "/home/ada/.claude/settings.json",
+      xdg: "/home/ada/.claude/settings.json",
+      defaulted: "/home/ada/.claude/settings.json",
+    });
+  });
+
+  test("is in CLAUDE_CONFIG_DIR when it is set", () => {
+    const config = configWith({ variables: { CLAUDE_CONFIG_DIR: "/x/claude" } });
+    expect(settingsPath(config, claudeCodeHarness)).toBe("/x/claude/settings.json");
+  });
+});
+
+describe("settingsPath of the OpenCode harness", () => {
+  test("OPENCODE_CONFIG_DIR wins, then XDG_CONFIG_HOME, then ~/.config", () => {
+    const explicit = configWith({
+      configHome: "/xdg",
+      variables: { OPENCODE_CONFIG_DIR: "/oc" },
+    });
+    const xdg = configWith({ configHome: "/xdg" });
+    const home = configWith({});
+    expect({
+      explicit: settingsPath(explicit, opencodeHarness),
+      xdg: settingsPath(xdg, opencodeHarness),
+      home: settingsPath(home, opencodeHarness),
+    }).toEqual({
+      explicit: "/oc/zambil.json",
+      xdg: "/xdg/opencode/zambil.json",
+      home: "/home/ada/.config/opencode/zambil.json",
+    });
+  });
+
+  test("CLAUDE_CONFIG_DIR does not move it", () => {
+    const config = configWith({ variables: { CLAUDE_CONFIG_DIR: "/x/claude" } });
+    expect(settingsPath(config, opencodeHarness)).toBe("/home/ada/.config/opencode/zambil.json");
   });
 });

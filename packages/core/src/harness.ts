@@ -54,13 +54,57 @@ export type HarnessSettings = Record<string, unknown>;
 export type ConnectedHooks = Record<string, string[]>;
 
 /**
+ * Where a harness finds its files: the home folder, `XDG_CONFIG_HOME`, and the environment variables
+ * that are set and not empty.
+ */
+export interface HarnessEnvironment {
+  home: string;
+  configHome?: string;
+  variables: Readonly<Record<string, string>>;
+}
+
+/** A file that a harness needs next to its settings, such as a plugin that runs the hooks. */
+export interface HarnessFile {
+  /** What the file is, for a message, such as `plugin`. */
+  noun: string;
+  path: string;
+  /** The text that zambil writes now. */
+  text: string;
+  /** Whether a text is one that zambil wrote, so that zambil may replace or remove it. */
+  isZambils(text: string): boolean;
+}
+
+/** A file that an earlier version of zambil wrote for a harness. Install and uninstall remove it. */
+export interface OldHarnessFile {
+  /** What the file is, for a message, such as `the zambil-save skill`. */
+  name: string;
+  path: string;
+  /** Whether a text is one that zambil wrote. Any other text is the user's, so the file stays. */
+  isZambils(text: string): boolean;
+}
+
+/**
  * An adapter between zambil and one agent program (a harness). The engine of zambil knows only the
  * names above. A harness reads its own hook calls into them, writes the result in its own format, and
  * connects its hook events to them in its own settings.
  */
 export interface Harness {
+  /** The value of `--harness` that picks this harness. */
+  id: string;
   /** The harness's name, for a message. */
   name: string;
+  /** The settings file where its hooks go. */
+  settingsPath(environment: HarnessEnvironment): string;
+  /** Whether zambil owns the settings file, so that uninstall deletes it when nothing is left in it. */
+  ownsSettingsFile: boolean;
+  /** The files that zambil writes next to the settings and keeps up to date. */
+  files(environment: HarnessEnvironment): HarnessFile[];
+  /** The files that an earlier version of zambil wrote, which install and uninstall remove. */
+  oldFiles(environment: HarnessEnvironment): OldHarnessFile[];
+  /** Whether the harness shows `systemMessage` to the user. */
+  showsMessage: boolean;
+  /** Whether the harness adds the `session-start` notes at the first prompt, as it cannot add them earlier. */
+  startsAtFirstPrompt: boolean;
   /** The zambil hook names that this harness connects. A note that names another one gets a warning. */
   hooks: readonly HookName[];
   /** Reads a hook call. `undefined` for a hook event that this harness connects to no zambil hook. */

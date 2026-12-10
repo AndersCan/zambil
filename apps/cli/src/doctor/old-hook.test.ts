@@ -20,7 +20,7 @@ describe("zambil doctor after an upgrade from 0.1", () => {
     const claude = join(home, ".claude");
     const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
     const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
-    const config = { environment, claudeConfigFolder: claude, searchPath: [bin] };
+    const config = { environment, variables: { CLAUDE_CONFIG_DIR: claude }, searchPath: [bin] };
     const args = ["--repo", repo, "--offline"];
     expect(await installCommand.run({ args, config, input, output: silent, now })).toBe(0);
     const path = join(claude, "settings.json");

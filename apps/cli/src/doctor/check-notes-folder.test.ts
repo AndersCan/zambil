@@ -19,7 +19,7 @@ async function configWithRepo(repo: string): Promise<CliConfig> {
   await mkdir(configFolder, { recursive: true });
   await writeFile(join(configFolder, "config.json"), JSON.stringify({ repo }));
   const environment = { home, workingFolder: home };
-  return { environment, claudeConfigFolder: join(home, ".claude"), searchPath: [] };
+  return { environment, variables: { CLAUDE_CONFIG_DIR: join(home, ".claude") }, searchPath: [] };
 }
 
 describe("checkNotesFolder", () => {

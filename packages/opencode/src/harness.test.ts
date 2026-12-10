@@ -49,3 +49,25 @@ describe("the OpenCode output", () => {
     });
   });
 });
+
+describe("the OpenCode files", () => {
+  const environment = { home: "/home/u", variables: {} };
+
+  test("live in the OpenCode config folder, or in OPENCODE_CONFIG_DIR", () => {
+    expect(opencodeHarness.settingsPath(environment)).toBe("/home/u/.config/opencode/zambil.json");
+    expect(opencodeHarness.settingsPath({ ...environment, configHome: "/xdg" })).toBe(
+      "/xdg/opencode/zambil.json",
+    );
+    const variables = { OPENCODE_CONFIG_DIR: "/oc" };
+    expect(opencodeHarness.settingsPath({ ...environment, variables })).toBe("/oc/zambil.json");
+  });
+
+  test("hold the plugin, which reads the zambil.json beside it", () => {
+    const [plugin] = opencodeHarness.files(environment);
+    expect(plugin?.path).toBe("/home/u/.config/opencode/plugins/zambil.ts");
+    expect(plugin?.text).toContain('"/home/u/.config/opencode/zambil.json"');
+    expect(plugin?.isZambils(plugin.text)).toBe(true);
+    expect(plugin?.isZambils("export default {};\n")).toBe(false);
+    expect(opencodeHarness.oldFiles(environment)).toEqual([]);
+  });
+});

@@ -4,13 +4,12 @@ import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /**
  * Everything the CLI reads from the process at startup. Commands read this, never `process.env`.
- * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, `opencodeConfigFolder` is `OPENCODE_CONFIG_DIR`, and
- * `searchPath` holds the folders of `PATH`.
+ * `variables` holds the environment variables that are set and not empty, from which a harness finds
+ * its folder, and `searchPath` holds the folders of `PATH`.
  */
 export interface CliConfig {
   environment: UserEnvironment;
-  claudeConfigFolder?: string;
-  opencodeConfigFolder?: string;
+  variables?: Readonly<Record<string, string>>;
   searchPath?: string[];
 }
 
@@ -19,8 +18,8 @@ function nonEmpty(value: string | undefined): string | undefined {
 }
 
 /**
- * Reads `ZAMBIL_REPO`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `CLAUDE_CONFIG_DIR`, `PATH`, the home folder
- * and the working folder once.
+ * Reads `ZAMBIL_REPO`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `PATH`, the other environment variables, the
+ * home folder and the working folder once.
  */
 export function readCliConfig(): CliConfig {
   const environment: UserEnvironment = { home: homedir(), workingFolder: process.cwd() };
@@ -34,9 +33,11 @@ export function readCliConfig(): CliConfig {
     environment,
     searchPath: (process.env.PATH ?? "").split(delimiter),
   };
-  const claudeConfigFolder = nonEmpty(process.env.CLAUDE_CONFIG_DIR);
-  if (claudeConfigFolder !== undefined) config.claudeConfigFolder = claudeConfigFolder;
-  const opencodeConfigFolder = nonEmpty(process.env.OPENCODE_CONFIG_DIR);
-  if (opencodeConfigFolder !== undefined) config.opencodeConfigFolder = opencodeConfigFolder;
+  const variables: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    const set = nonEmpty(value);
+    if (set !== undefined) variables[name] = set;
+  }
+  config.variables = variables;
   return config;
 }

@@ -55,7 +55,7 @@ async function installedSetup(): Promise<Setup> {
   const claude = join(home, ".claude");
   const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
-  const config = { environment, claudeConfigFolder: claude, searchPath: [bin] };
+  const config = { environment, variables: { CLAUDE_CONFIG_DIR: claude }, searchPath: [bin] };
   const args = ["--repo", repo, "--offline"];
   const code = await installCommand.run({ args, config, input, output: silent, now });
   if (code !== 0) throw new Error(`zambil install exited with ${code}`);
@@ -72,7 +72,7 @@ async function openCodeSetup(): Promise<OpenCodeSetup> {
   const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
   const opencode = join(home, "opencode");
-  const config = { environment, opencodeConfigFolder: opencode, searchPath: [bin] };
+  const config = { environment, variables: { OPENCODE_CONFIG_DIR: opencode }, searchPath: [bin] };
   const args = ["--repo", repo, "--offline", "--harness", "opencode"];
   const code = await installCommand.run({ args, config, input, output: silent, now });
   if (code !== 0) throw new Error(`zambil install --harness opencode exited with ${code}`);
@@ -359,7 +359,7 @@ describe("zambil doctor", () => {
     const setup = await openCodeSetup();
     const plugin = join(setup.opencode, "plugins", "zambil.ts");
     const text = await readFile(plugin, "utf8");
-    const mismatch = `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the plugin cannot run them.`;
+    const mismatch = `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the files that run them have problems.`;
     const fix = "zambil install --harness opencode";
     async function hooksResult() {
       const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
@@ -405,7 +405,7 @@ describe("zambil doctor", () => {
     const setup = await installedSetup();
     const opencode = join(setup.home, "opencode");
     const args = ["--repo", setup.repo, "--offline", "--harness", "opencode"];
-    const config = { ...setup.config, opencodeConfigFolder: opencode };
+    const config = { ...setup.config, variables: { OPENCODE_CONFIG_DIR: opencode } };
     await installCommand.run({ args, config, input, output: silent, now });
     const results = await runChecks(config, { repoFlag: undefined, nodeVersion: "24.1.0" });
     expect({
@@ -472,7 +472,7 @@ describe("zambil doctor", () => {
     const hooks = results.find((result) => result.text.includes(setup.settings));
     expect(hooks).toEqual({
       level: "fail",
-      text: `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the plugin cannot run them.`,
+      text: `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the files that run them have problems.`,
       details: [expect.stringMatching(`^The OpenCode plugin ${plugin} cannot be read: `)],
       fixes: ["zambil install --harness opencode"],
     });

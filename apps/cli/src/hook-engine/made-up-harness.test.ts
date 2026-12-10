@@ -64,7 +64,14 @@ function writeMadeUp(options: WriteOutputOptions): string {
 
 /** A harness with made-up events. It connects zambil's `session-start` and `prompt`, and no other hook. */
 const madeUp: Harness = {
+  id: "made-up",
   name: "Made Up",
+  settingsPath: () => "/made-up/settings.json",
+  ownsSettingsFile: false,
+  files: () => [],
+  oldFiles: () => [],
+  showsMessage: true,
+  startsAtFirstPrompt: false,
   hooks: ["session-start", "prompt"],
   readInput: readMadeUp,
   writeOutput: writeMadeUp,
