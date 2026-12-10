@@ -129,7 +129,7 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
   if (files.problems.length > 0) {
     return {
       level: "fail",
-      text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, but the plugin cannot run them.`,
+      text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, but the files that run them are not.`,
       details: files.problems,
       fixes: [...files.fixes, install],
     };
