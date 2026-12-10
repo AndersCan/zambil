@@ -11,6 +11,9 @@ function git(cwd: string, ...args: string[]): void {
   spawnSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
     cwd,
     encoding: "utf8",
+    // spawnSync blocks the event loop, so the test timeout cannot stop a hung child; kill it first.
+    timeout: 25_000,
+    killSignal: "SIGKILL",
   });
 }
 
@@ -49,7 +52,13 @@ async function bumpCheckExitCode(changed: string[]): Promise<number> {
     git(dir, "commit", "-q", "-am", "change");
     // A killed process has no status; -1 keeps it from matching any expected exit code.
     return (
-      spawnSync(bumpy, ["check", "--base", "main"], { cwd: dir, encoding: "utf8" }).status ?? -1
+      spawnSync(bumpy, ["check", "--base", "main"], {
+        cwd: dir,
+        encoding: "utf8",
+        // spawnSync blocks the event loop, so the test timeout cannot stop a hung child; kill it first.
+        timeout: 25_000,
+        killSignal: "SIGKILL",
+      }).status ?? -1
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
