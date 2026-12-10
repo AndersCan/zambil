@@ -1,0 +1,183 @@
+import { describe, expect, test } from "vite-plus/test";
+import { type FindSimilar, simulateSession } from "./simulate-session.ts";
+import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { loadRepo } from "@zambil/core/load-repo";
+import type { PlaygroundStep } from "@zambil/host/host-types";
+import { writeTestRepo } from "@zambil/core/write-test-repo";
+
+const now = new Date(2026, 10, 27, 9, 0);
+
+const notes = {
+  "greet.md": "---\ndescription: Greets the user.\nhooks: session-start\n---\nSay hello.\n",
+  "topic.md": "---\ndescription: A topic about rebasing.\n---\nRebase notes.\n",
+};
+
+async function loadTestRepo(): Promise<ConfigurationRepo> {
+  const root = await writeTestRepo(notes);
+  const repo = loadRepo(root);
+  if (!repo.ok) throw new Error("the test repo did not load");
+  return repo.value;
+}
+
+async function repoOf(files: Record<string, string>): Promise<ConfigurationRepo> {
+  const root = await writeTestRepo(files);
+  const repo = loadRepo(root);
+  if (!repo.ok) throw new Error("the test repo did not load");
+  return repo.value;
+}
+
+const noSimilar: FindSimilar = () => Promise.resolve({ matches: [], problem: undefined });
+
+describe("simulateSession", () => {
+  test("no steps give no turns", async () => {
+    const repo = await loadTestRepo();
+    const turns = await simulateSession(repo, {
+      steps: [],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns).toEqual([]);
+  });
+
+  test("one turn per step, in order", async () => {
+    const repo = await loadTestRepo();
+    const steps: PlaygroundStep[] = [
+      { kind: "session-start" },
+      { kind: "subagent-start" },
+      { kind: "compact" },
+    ];
+    const turns = await simulateSession(repo, {
+      steps,
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns.map((turn) => turn.step)).toEqual(steps);
+  });
+
+  test("a note offered by a prompt is named as an offer", async () => {
+    const repo = await loadTestRepo();
+    const topic = repo.notes.find((note) => note.name === "topic");
+    if (topic === undefined) throw new Error("topic is missing");
+    const findSimilar: FindSimilar = () =>
+      Promise.resolve({
+        matches: [
+          {
+            note: topic,
+            score: 0.9,
+            matched: { kind: "description" as const, text: "a description" },
+          },
+        ],
+        problem: undefined,
+      });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "rebase" }],
+      now,
+      place: undefined,
+      findSimilar,
+    });
+    expect(turns[0]).toEqual({
+      step: { kind: "prompt", prompt: "rebase" },
+      context: turns[0]?.context,
+      notes: [{ name: "topic", form: "offer" }],
+      matches: [{ name: "topic", score: 0.9 }],
+      problem: undefined,
+    });
+  });
+
+  test("a section recall names its note, not the section", async () => {
+    const repo = await loadTestRepo();
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "read z:[[topic#part]] now" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]?.notes).toEqual([{ name: "topic", form: "content" }]);
+  });
+
+  test("an empty session-start after compact is the same as a fresh one", async () => {
+    const repo = await loadTestRepo();
+    const fresh = await simulateSession(repo, {
+      steps: [{ kind: "session-start" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    const afterCompact = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "x" }, { kind: "compact" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(afterCompact[1]?.notes).toEqual(fresh[0]?.notes);
+  });
+
+  test("a scoped session-start note is added only where the place is under its path", async () => {
+    const root = await writeTestRepo({
+      "scoped.md":
+        '---\ndescription: Scoped to the webshop.\nhooks: [session-start]\npaths: ["~/git/webshop"]\n---\nScoped text.\n',
+    });
+    const loaded = loadRepo(root);
+    if (!loaded.ok) throw new Error("the test repo did not load");
+    const repo = loaded.value;
+    const home = "/home/zambil-test";
+    const inside = { folder: `${home}/git/webshop/app`, projects: [], home };
+    async function notesAt(place: typeof inside | undefined) {
+      const turns = await simulateSession(repo, {
+        steps: [{ kind: "session-start" }],
+        now,
+        place,
+        findSimilar: noSimilar,
+      });
+      return turns[0]?.notes;
+    }
+    expect(await notesAt(inside)).toEqual([{ name: "scoped", form: "content" }]);
+    expect(await notesAt(undefined)).toEqual([]);
+  });
+
+  test("a failed similar search gives the problem and no matches", async () => {
+    const repo = await loadTestRepo();
+    const findSimilar: FindSimilar = () =>
+      Promise.resolve({ matches: [], problem: "no index yet" });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "x" }],
+      now,
+      place: undefined,
+      findSimilar,
+    });
+    expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toEqual({
+      matches: [],
+      problem: "no index yet",
+    });
+  });
+
+  test("a subagent starts with no note, so a note the session start added is added to the subagent too", async () => {
+    const repo = await repoOf({
+      "both.md":
+        "---\ndescription: For both.\nhooks:\n  - session-start\n  - subagent-start\n---\nBoth.\n",
+    });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "session-start" }, { kind: "subagent-start" }],
+      now,
+      place: undefined,
+      findSimilar: () => Promise.resolve({ matches: [], problem: undefined }),
+    });
+    expect(turns[1]?.notes).toEqual([{ name: "both", form: "content" }]);
+  });
+
+  test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
+    const repo = await repoOf({
+      "Deploy.md":
+        "---\ndescription: How to deploy.\naliases: [ship]\n---\n## Steps\nRun the deploy.\n",
+    });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "Do z:ship#Steps now" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]?.notes).toEqual([{ name: "Deploy", form: "content" }]);
+  });
+});

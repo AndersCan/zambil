@@ -3,9 +3,11 @@ import type {
   HostResponse,
   RenameNoteText,
   SaveNoteText,
+  SimulateSession,
 } from "../server/host-types.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
+  routePlaygroundRequest,
   routeRequest,
   type RouteRequestOptions,
   routeSaveRequest,
@@ -14,6 +16,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { isAddressInfo } from "./is-address-info.ts";
 import { join } from "node:path";
+import { playgroundPath } from "../playground/playground-query.ts";
 import { readBody } from "./read-body.ts";
 import { readFileSync } from "node:fs";
 import { readSearchBodies } from "../search/search-body.ts";
@@ -29,6 +32,9 @@ const maxBodyBytes = 1_048_576;
  * repo and the watch going live is never reported: on macOS a folder watch starts a few milliseconds late.
  */
 const catchUpMs = 1000;
+
+/** How long one playground replay may take before it answers 500 and the next replay may start: 30 s. */
+const playgroundDeadlineMs = 30_000;
 
 /**
  * The port (0 picks a free one), the agent tool's words, how to load the repo again, the clock, where to
@@ -46,6 +52,10 @@ export interface StartHostOptions {
   warn: (message: string) => void;
   /** The editor bundle for `/assets/editor.js`; undefined when there is none. */
   editorScript?: string | undefined;
+  /** How the playground at `/playground` replays a session; undefined means no playground. */
+  simulate?: SimulateSession | undefined;
+  /** How long one playground replay may take before it is abandoned; defaults to 30 s. */
+  playgroundDeadlineMs?: number | undefined;
 }
 
 /** A running host: the address to open, and how to stop it. */
@@ -54,11 +64,31 @@ export interface RunningHost {
   close: () => Promise<void>;
 }
 
+/** A header's text: the first value of a repeated header, and `undefined` when it is missing. */
+function headerText(value: string | string[] | undefined): string | undefined {
+  const [first] = [value].flat();
+  return first;
+}
+
+/** How long a replay may take: `ms` milliseconds. */
+interface DeadlineOptions {
+  ms: number;
+}
+
+/** Settles with `work`, or rejects when `options.ms` pass first, so one stuck replay cannot hold the queue. */
+function withDeadline<T>(work: Promise<T>, options: DeadlineOptions): Promise<T> {
+  const { ms } = options;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`the playground replay took over ${ms} ms`)), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+}
+
 /**
- * Serves `repo` on 127.0.0.1 only. A foreign Host gets 403. GET `/events` streams note changes. A POST
- * goes to `routeSaveRequest` with its body from `readBody` (1 MiB limit: 413, else bad UTF-8: 400), not
- * drained first; a 303 reloads the repo before it is sent. Others go to `routeRequest`, the repo and search
- * texts reloaded per change and at `catchUpMs`.
+ * Serves `repo` on 127.0.0.1 only; a foreign Host gets 403. GET `/events` streams note changes. A POST
+ * goes to `routeSaveRequest` (body via `readBody`: 413, 400); a 303 reloads the repo first. GET
+ * `/playground` goes to `routePlaygroundRequest` (500 on rejection). Others go to `routeRequest`.
  */
 export function startHost(
   repo: ConfigurationRepo,
@@ -72,6 +102,7 @@ export function startHost(
     let boundPort = 0;
     let stopWatching = (): void => {};
     let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
+    let playgroundTurn: Promise<void> = Promise.resolve();
 
     function readNoteFile(path: string): string | undefined {
       try {
@@ -94,6 +125,7 @@ export function startHost(
         create: options.create,
         rename: options.rename,
         editorScript: options.editorScript,
+        simulate: options.simulate,
       };
     }
 
@@ -106,6 +138,25 @@ export function startHost(
         },
         routeOptions(),
       );
+    }
+
+    /** Replays one playground session at a time, so many requests at once do not load the model at once. */
+    function answerPlayground(request: IncomingMessage): Promise<HostResponse> {
+      const hostRequest = {
+        method: "GET",
+        url: request.url ?? "/",
+        host: request.headers.host,
+        fetchSite: headerText(request.headers["sec-fetch-site"]),
+      };
+      const deadline = options.playgroundDeadlineMs ?? playgroundDeadlineMs;
+      const answer = playgroundTurn.then(() =>
+        withDeadline(routePlaygroundRequest(hostRequest, routeOptions()), { ms: deadline }),
+      );
+      playgroundTurn = answer.then(
+        () => {},
+        () => {},
+      );
+      return answer;
     }
 
     async function answerPost(request: IncomingMessage): Promise<HostResponse> {
@@ -200,6 +251,18 @@ export function startHost(
         return;
       }
       request.resume();
+      const [rawPath] = (request.url ?? "/").split("?");
+      if (request.method === "GET" && rawPath === playgroundPath) {
+        void answerPlayground(request).then(
+          (answer) => {
+            sendHostResponse(response, answer);
+          },
+          () => {
+            sendInternalError(response);
+          },
+        );
+        return;
+      }
       sendHostResponse(response, answerPlain(request));
     }
 

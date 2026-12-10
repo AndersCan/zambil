@@ -4,6 +4,9 @@ import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-comman
 import { type RunningHost, startHost } from "@zambil/host/start-host";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createNoteText } from "./create-note-text.ts";
+import { findProjectPlace } from "@zambil/core/project-place";
+import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
+import { indexHint } from "../index/index-hint.ts";
 import { installHint } from "../save/install-hint.ts";
 import { loadWording } from "../load/load-wording.ts";
 import type { Note } from "@zambil/core/note";
@@ -14,6 +17,7 @@ import { readFileSync } from "node:fs";
 import { renameNoteText } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { saveNoteText } from "./save-note-text.ts";
+import { simulateHandler } from "../playground/simulate-handler.ts";
 import { updateIndex } from "../save/update-index.ts";
 import { wrap } from "@zambil/core/either";
 
@@ -106,6 +110,13 @@ export async function runHost(
       now: () => new Date(),
       warn: (message) => output.error(`${message}\n`),
       editorScript: await files.readEditorScript(),
+      simulate: simulateHandler({
+        environment: options.config.environment,
+        now: () => new Date(),
+        findPlace: (folder) => findProjectPlace(folder, { home: options.config.environment.home }),
+        findSimilarNotes,
+        indexHint: indexHint(values.repo),
+      }),
     }),
   );
   if (!started.ok) {

@@ -1,3 +1,4 @@
+import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import type { HookName } from "@zambil/core/harness";
 import type { Note } from "@zambil/core/note";
@@ -30,11 +31,12 @@ export interface NoteView {
   problems: NoteProblem[];
 }
 
-/** One HTTP request: its method, its path with the query, and its Host header. */
+/** One HTTP request: its method, its path with the query, its Host header, and its Sec-Fetch-Site header. */
 export interface HostRequest {
   method: string;
   url: string;
   host: string | undefined;
+  fetchSite?: string | undefined;
 }
 
 /** The answer to a request. A redirect sets `location`. */
@@ -106,3 +108,55 @@ export type RenameNoteText = (
   note: Note,
   options: RenameNoteOptions,
 ) => Promise<Either<SaveRefused, string>>;
+
+/**
+ * One step of a playground session, as a harness would send it: a session starts, the context is
+ * compacted (the context starts again, with the `compact` source), a subagent starts, or the user sends a
+ * prompt, kept as typed.
+ */
+export type PlaygroundStep =
+  | { kind: "session-start" }
+  | { kind: "compact" }
+  | { kind: "subagent-start" }
+  | { kind: "prompt"; prompt: string };
+
+/** A note that one hook put in the context: its whole content, or only the offer to load it. */
+export interface PlaygroundNote {
+  name: string;
+  form: "content" | "offer";
+}
+
+/** A note similar to a prompt, and its similarity score from the search. */
+export interface PlaygroundMatch {
+  name: string;
+  score: number;
+}
+
+/**
+ * What one step's hook gives: the step; the text it adds to the context, as `answerHook` gives it before a
+ * harness adapter wraps it (`""` adds nothing); the notes that text holds in full or offers (a note that did
+ * not fit and is only listed by name is not among them); the similar notes of a prompt (none for other
+ * steps); and a sentence on why the match is missing or partial (`undefined` when there is none).
+ */
+export interface PlaygroundTurn {
+  step: PlaygroundStep;
+  context: string;
+  notes: PlaygroundNote[];
+  matches: PlaygroundMatch[];
+  problem: string | undefined;
+}
+
+/** The steps to replay, in order, and the folder where the agent works (`undefined`: none). */
+export interface SimulateRequest {
+  steps: PlaygroundStep[];
+  folder: string | undefined;
+}
+
+/**
+ * Replays the steps through the hook engine, as one session would run them, and gives one turn per step,
+ * in order. It writes nothing: no note, no index and no session file.
+ */
+export type SimulateSession = (
+  repo: ConfigurationRepo,
+  request: SimulateRequest,
+) => Promise<PlaygroundTurn[]>;

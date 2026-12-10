@@ -44,7 +44,7 @@ describe("pageShell", () => {
   it("puts a brand link to / in the sidebar, before the given sidebar HTML", () => {
     const html = pageShell("Notes", { body: "", sidebar: "<nav>T</nav>", reload: false });
     expect(html).toMatch(
-      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><nav>T<\/nav><\/aside>/,
+      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><a class="playground-link" href="\/playground">Playground<\/a><nav>T<\/nav><\/aside>/,
     );
   });
 
@@ -140,7 +140,7 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
         `<script>${searchKeyScriptText}</script>`,
         `<script>${reloadScriptText}</script>`,
         "</body>",
@@ -163,7 +163,7 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main></main></div></div>`,
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main></main></div></div>`,
         `<script>${searchKeyScriptText}</script>`,
         "</body>",
         "</html>",

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
+import type { HostRequest, SimulateSession } from "./host-types.ts";
 import { left, right } from "@zambil/core/either";
 import {
   routeFormPage,
   routeFormPost,
+  routePlaygroundRequest,
   routeRequest,
   type RouteRequestOptions,
   routeSaveRequest,
@@ -599,6 +601,198 @@ describe("the form paths reach their routes", () => {
     expect({ created: created.location, renamed: renamed.location }).toStrictEqual({
       created: "/path/ops%2Fnew.md",
       renamed: "/path/ops%2Fshipped.md?saved=1",
+    });
+  });
+});
+
+/** A fake `simulate` that returns no turns and records every call it receives. */
+function fakeSimulate(): {
+  simulate: SimulateSession;
+  calls: { repo: ConfigurationRepo; request: unknown }[];
+} {
+  const calls: { repo: ConfigurationRepo; request: unknown }[] = [];
+  const simulate: SimulateSession = (repo, request) => {
+    calls.push({ repo, request });
+    return Promise.resolve([]);
+  };
+  return { simulate, calls };
+}
+
+/** A request with the given method, Host or Fetch-Site; the default is a same-origin GET of `url`. */
+function requestFor(url: string, overrides: Partial<HostRequest> = {}): HostRequest {
+  return { method: "GET", url, host: validHost, ...overrides };
+}
+
+describe("routePlaygroundRequest", () => {
+  test("a Host that is not 127.0.0.1 or localhost on the port is 403 Forbidden", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { host: "127.0.0.1:9999" }),
+      { ...options, simulate },
+    );
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 403, contentType: plainType, body: "Forbidden" },
+      simulated: 0,
+    });
+  });
+
+  test("a localhost Host on the port is allowed, in any letter case", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { host: `LOCALHOST:${port}` }),
+      { ...options, simulate },
+    );
+    expect(response.status).toEqual(200);
+  });
+
+  test("a missing Host is 403 Forbidden", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/playground", { host: undefined }), {
+      ...options,
+      simulate,
+    });
+    expect(response).toEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("the Host check runs before the method check: a foreign Host POST is 403", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { method: "POST", host: "evil.example:4567" }),
+      { ...options, simulate },
+    );
+    expect(response).toEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("the fetchSite check runs before the method check: cross-site POST is 403", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { method: "POST", fetchSite: "cross-site" }),
+      { ...options, simulate },
+    );
+    expect(response).toEqual({ status: 403, contentType: plainType, body: "Forbidden" });
+  });
+
+  test("a same-site GET is 403 Forbidden and does not reach routePlayground", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(
+      requestFor("/playground", { fetchSite: "same-site" }),
+      {
+        ...options,
+        simulate,
+      },
+    );
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 403, contentType: plainType, body: "Forbidden" },
+      simulated: 0,
+    });
+  });
+
+  test("an unknown path with options.simulate present is 404 and does not reach routePlayground", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/search?q=x"), {
+      ...options,
+      simulate,
+    });
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 404, contentType: plainType, body: "Not Found" },
+      simulated: 0,
+    });
+  });
+
+  test("a HEAD request is 405 Method Not Allowed", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/playground", { method: "HEAD" }), {
+      ...options,
+      simulate,
+    });
+    expect(response).toEqual({ status: 405, contentType: plainType, body: "Method Not Allowed" });
+  });
+
+  test("the path is compared before the query: /playground/?do=start is 404", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/playground/?do=start"), {
+      ...options,
+      simulate,
+    });
+    expect({ response, simulated: calls.length }).toEqual({
+      response: { status: 404, contentType: plainType, body: "Not Found" },
+      simulated: 0,
+    });
+  });
+
+  test("an unknown path with options.simulate absent is 404 and does not reach routePlayground", async () => {
+    const options = await optionsFor(files);
+    const response = await routePlaygroundRequest(requestFor("/search?q=x"), options);
+    expect(response).toEqual({ status: 404, contentType: plainType, body: "Not Found" });
+  });
+
+  test("an undo button redirects to the session without its last step", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/playground?do=start"), {
+      ...options,
+      simulate,
+    });
+    const undo = await routePlaygroundRequest(requestFor("/playground?do=undo&step=start"), {
+      ...options,
+      simulate,
+    });
+    expect({
+      start: response.status,
+      undo: {
+        status: undo.status,
+        contentType: undo.contentType,
+        body: undo.body,
+        location: undo.location,
+      },
+      simulated: calls.length,
+    }).toEqual({
+      start: 303,
+      undo: { status: 303, contentType: plainType, body: "", location: "/playground" },
+      simulated: 0,
+    });
+  });
+
+  test("a page replays the session through simulate with the repo and the parsed steps", async () => {
+    const options = await optionsFor(files);
+    const { simulate, calls } = fakeSimulate();
+    await routePlaygroundRequest(requestFor("/playground?step=start"), { ...options, simulate });
+    expect(calls.map((call) => call.repo)).toEqual([options.repo]);
+    expect(calls.map((call) => call.request)).toEqual([
+      { steps: [{ kind: "session-start" }], folder: undefined },
+    ]);
+  });
+
+  test("a page has its title extracted and the reload script, with an empty search box", async () => {
+    const options = await optionsFor(files);
+    const { simulate } = fakeSimulate();
+    const response = await routePlaygroundRequest(requestFor("/playground"), {
+      ...options,
+      simulate,
+    });
+    const title = /<title>([^<]*)<\/title>/.exec(response.body)?.[1];
+    const searchValue = /<input[^>]*name="q"[^>]*value="([^"]*)"/.exec(response.body)?.[1];
+    expect({
+      status: response.status,
+      contentType: response.contentType,
+      title,
+      searchValue,
+      location: response.location,
+    }).toEqual({
+      status: 200,
+      contentType: htmlType,
+      title: "Playground",
+      searchValue: "",
+      location: undefined,
     });
   });
 });
