@@ -121,8 +121,7 @@ function indexDestinations(text: string): DestinationIndex {
   for (let at = length - 1; at >= 0; at--) {
     const char = text.charAt(at);
     hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
-    const stopsAngle =
-      char === "\n" || ((char === "<" || char === ">") && !isEscaped(text, { at }));
+    const stopsAngle = char === "\n" || char === ">" || (char === "<" && !isEscaped(text, { at }));
     angleEnd[at] = stopsAngle ? at : (angleEnd[at + 1] ?? 0);
   }
   let depth = 0;
