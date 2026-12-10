@@ -74,8 +74,8 @@ describe("the OpenCode files", () => {
       },
     ]);
     const [plugin] = files;
-    expect(plugin?.isZambils(plugin.text)).toBe(true);
-    expect(plugin?.isZambils("export default {};\n")).toBe(false);
+    const ours = plugin?.isZambils(plugin.text);
+    expect([ours, plugin?.isZambils("export default {};\n")]).toEqual([true, false]);
     expect(opencodeHarness.oldFiles(environment)).toEqual([]);
   });
 });

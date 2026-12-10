@@ -22,7 +22,7 @@ describe("the Claude Code files", () => {
       },
     ]);
     const [skill] = oldFiles;
-    expect(skill?.isZambils(saveSkillText({ repoRoot: "/notes" }))).toBe(true);
-    expect(skill?.isZambils("my own skill")).toBe(false);
+    const written = saveSkillText({ repoRoot: "/notes" });
+    expect([skill?.isZambils(written), skill?.isZambils("my own skill")]).toEqual([true, false]);
   });
 });

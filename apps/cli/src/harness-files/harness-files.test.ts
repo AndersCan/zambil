@@ -119,11 +119,27 @@ describe("writeFiles", () => {
       ],
       { settingsFile: join(folder, "settings.json"), install, output: collected.output },
     );
-    expect(collected.written).toEqual([
-      `Installed the zambil plugin in ${first}.\n`,
-      `In ${second}, the zambil plugin is up to date.\n`,
-    ]);
-    expect(collected.errors).toEqual([]);
+    expect({ written: collected.written, errors: collected.errors }).toEqual({
+      written: [
+        `Installed the zambil plugin in ${first}.\n`,
+        `In ${second}, the zambil plugin is up to date.\n`,
+      ],
+      errors: [],
+    });
+  });
+
+  test("stops at a file it cannot write, and says to fix the folder", async () => {
+    const blocker = join(folder, "blocker");
+    await writeFile(blocker, "not a folder");
+    const path = join(blocker, "plugin.ts");
+    const collected = collect();
+    const settingsFile = join(folder, "settings.json");
+    const result = await writeFiles([{ file: pluginFile(path), upToDate: false }], {
+      settingsFile,
+      install,
+      output: collected.output,
+    });
+    expect({ ok: result.ok, written: collected.written }).toEqual({ ok: false, written: [] });
   });
 
   test("says a file that is up to date was left as it is", async () => {

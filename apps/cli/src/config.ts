@@ -19,25 +19,26 @@ function nonEmpty(value: string | undefined): string | undefined {
 
 /**
  * Reads `ZAMBIL_REPO`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `PATH`, the other environment variables, the
- * home folder and the working folder once.
+ * home folder and the working folder once. `variables` is the environment, `process.env` unless a test
+ * passes its own.
  */
-export function readCliConfig(): CliConfig {
+export function readCliConfig(variables: NodeJS.ProcessEnv = process.env): CliConfig {
   const environment: UserEnvironment = { home: homedir(), workingFolder: process.cwd() };
-  const repo = nonEmpty(process.env.ZAMBIL_REPO);
+  const repo = nonEmpty(variables.ZAMBIL_REPO);
   if (repo !== undefined) environment.repo = repo;
-  const configHome = nonEmpty(process.env.XDG_CONFIG_HOME);
+  const configHome = nonEmpty(variables.XDG_CONFIG_HOME);
   if (configHome !== undefined) environment.configHome = configHome;
-  const cacheHome = nonEmpty(process.env.XDG_CACHE_HOME);
+  const cacheHome = nonEmpty(variables.XDG_CACHE_HOME);
   if (cacheHome !== undefined) environment.cacheHome = cacheHome;
   const config: CliConfig = {
     environment,
-    searchPath: (process.env.PATH ?? "").split(delimiter),
+    searchPath: (variables.PATH ?? "").split(delimiter),
   };
-  const variables: Record<string, string> = {};
-  for (const [name, value] of Object.entries(process.env)) {
+  const setVariables: Record<string, string> = {};
+  for (const [name, value] of Object.entries(variables)) {
     const set = nonEmpty(value);
-    if (set !== undefined) variables[name] = set;
+    if (set !== undefined) setVariables[name] = set;
   }
-  config.variables = variables;
+  config.variables = setVariables;
   return config;
 }
