@@ -60,4 +60,29 @@ describe("checkNotesFolder", () => {
     expect(await readFile(`${repo}.mine`, "utf8")).toBe("hi\n");
     expect((await stat(repo)).isDirectory()).toBe(true);
   });
+
+  test("moves the file that blocks an ancestor of a notes path given by --repo, and the printed commands work", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "zambil-notes-ancestor-"));
+    const blocker = join(dir, "notes.md");
+    const repo = join(blocker, "sub");
+    await writeFile(blocker, "hi\n");
+    const config = await configWithRepo(join(dir, "elsewhere"));
+    const { result } = checkNotesFolder(config, { repoFlag: repo });
+    const [move = "", makeFolder = ""] = result.fixes ?? [];
+    expect({ level: result.level, fixes: result.fixes }).toEqual({
+      level: "fail",
+      fixes: [
+        `mv ${quoteArgument(blocker)} ${quoteArgument(`${blocker}.mine`)}   # move the file out of the way, then create the folder`,
+        `mkdir -p ${quoteArgument(repo)}   # or run zambil doctor --repo <the right folder>`,
+      ],
+    });
+    const moved = runShell(move);
+    const madeFolder = runShell(makeFolder);
+    expect({ moveStatus: moved.status, mkdirStatus: madeFolder.status }).toEqual({
+      moveStatus: 0,
+      mkdirStatus: 0,
+    });
+    expect(await readFile(`${blocker}.mine`, "utf8")).toBe("hi\n");
+    expect((await stat(repo)).isDirectory()).toBe(true);
+  });
 });
