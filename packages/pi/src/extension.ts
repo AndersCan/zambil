@@ -87,7 +87,7 @@ async function notesFor(hooks, name, request, cwd) {
 
 export default function zambil(pi) {
   pi.on("before_agent_start", async (event, ctx) => {
-    if (event.messageType !== "user") return undefined;
+    if (typeof event.prompt !== "string") return undefined;
     try {
       const hooks = readHooks();
       if (hooks === undefined) return undefined;

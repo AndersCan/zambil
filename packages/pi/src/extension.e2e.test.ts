@@ -30,6 +30,17 @@ function wire(context: string): string {
   return `echo '${JSON.stringify({ v: 1, context })}'`;
 }
 
+/** The event that Pi 0.73.1 sends to `before_agent_start` for a prompt (runner.js emitBeforeAgentStart). */
+function beforeAgentStart(prompt: string | undefined): unknown {
+  return {
+    type: "before_agent_start",
+    prompt,
+    images: undefined,
+    systemPrompt: "You are Pi.",
+    systemPromptOptions: {},
+  };
+}
+
 /** The hidden message that the extension returns for `content`. */
 function message(content: string): unknown {
   return { message: { customType: "zambil", content, display: false } };
@@ -83,13 +94,48 @@ async function loadExtension(answers: Answers) {
 
   function prompt(sessionId: string, options: PromptOptions = {}): Promise<unknown> {
     const context = { sessionManager: { getSessionId: () => sessionId }, cwd: options.cwd ?? dir };
-    return handle({ messageType: "user", prompt: "hi" }, { context });
+    return handle(beforeAgentStart("hi"), { context });
   }
 
   return { dir, settingsPath, writeSettings, answer, handle, prompt };
 }
 
 describe("the Pi extension, run by Node", () => {
+  /**
+   * Pi 0.73.1 (dist/core/extensions/runner.js, emitBeforeAgentStart) builds the event as
+   * { type, prompt, images, systemPrompt, systemPromptOptions }: it has no `messageType`.
+   */
+  test("the extension answers a before_agent_start event in the shape that Pi sends", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "zambil-pi-review-1-"));
+    mkdirSync(join(dir, "bin"));
+    const program = join(dir, "bin", "zambil");
+    writeFileSync(program, `#!/bin/sh\ncat >/dev/null\necho '{"v":1,"context":"Note A"}'\n`, {
+      mode: 0o755,
+    });
+    const settingsPath = join(dir, "zambil.json");
+    writeFileSync(settingsPath, JSON.stringify({ hooks: { prompt: [`${program} hook`] } }));
+    const file = join(dir, "zambil.mjs");
+    writeFileSync(file, piExtension({ settingsPath }));
+
+    const handlers: Handler[] = [];
+    const loaded = await import(pathToFileURL(file).href);
+    loaded.default({
+      on: (name: string, handler: Handler) => {
+        if (name === "before_agent_start") handlers.push(handler);
+      },
+    });
+    const [handler] = handlers;
+    const event = {
+      type: "before_agent_start",
+      prompt: "hi",
+      images: undefined,
+      systemPrompt: "You are Pi.",
+      systemPromptOptions: {},
+    };
+    const context = { cwd: dir, sessionManager: { getSessionId: () => "s-1" } };
+    expect(await handler?.(event, context)).toEqual(message("Note A"));
+  });
+
   test("parses as JavaScript", () => {
     const dir = mkdtempSync(join(tmpdir(), "zambil-pi-extension-"));
     const file = join(dir, "zambil.mjs");
@@ -142,13 +188,15 @@ describe("the Pi extension, run by Node", () => {
     expect(await loaded.prompt("run-4")).toBeUndefined();
   });
 
-  test("answers nothing for a message that is not the user's", async () => {
+  test("answers nothing when the event has no prompt string", async () => {
     const loaded = await loadExtension({
       "session-start": wire("Start note"),
       prompt: wire("Prompt note"),
     });
     expect(
-      await loaded.handle({ messageType: "assistant", prompt: "hi" }, { context: {} }),
+      await loaded.handle(beforeAgentStart(undefined), {
+        context: { sessionManager: { getSessionId: () => "run-9" }, cwd: loaded.dir },
+      }),
     ).toBeUndefined();
   });
 
@@ -181,9 +229,7 @@ describe("the Pi extension, run by Node", () => {
       "session-start": wire("Start note"),
       prompt: wire("Prompt note"),
     });
-    expect(
-      await loaded.handle({ messageType: "user", prompt: "hi" }, { context: {} }),
-    ).toBeUndefined();
+    expect(await loaded.handle(beforeAgentStart("hi"), { context: {} })).toBeUndefined();
   });
 
   test("stops a hook that does not answer in time and sends the prompt notes", async () => {
