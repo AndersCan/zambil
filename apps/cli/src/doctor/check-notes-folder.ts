@@ -1,6 +1,7 @@
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { dirname } from "node:path";
 import { existsSync } from "node:fs";
 import { freeBackupName } from "./free-backup-name.ts";
 import { isNever } from "@zambil/core/is-never";
@@ -25,6 +26,20 @@ interface SourceFixesOptions {
   exists: (candidate: string) => boolean;
 }
 
+interface BlockingEntryOptions {
+  exists: (candidate: string) => boolean;
+}
+
+/** The path itself, or its nearest ancestor that exists: the entry that blocks a folder from being made. */
+function blockingEntry(path: string, options: BlockingEntryOptions): string {
+  const { exists } = options;
+  let candidate = path;
+  while (!exists(candidate) && dirname(candidate) !== candidate) {
+    candidate = dirname(candidate);
+  }
+  return candidate;
+}
+
 function sourceFixes(location: RepoLocation, options: SourceFixesOptions): string[] {
   const { source } = location;
   switch (source) {
@@ -47,9 +62,11 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
     case "flag": {
       const folder = quoteArgument(location.root);
       if (options.notAFolder) {
-        const backup = quoteArgument(freeBackupName(location.root, { exists: options.exists }));
+        const blocking = blockingEntry(location.root, { exists: options.exists });
+        const moved = quoteArgument(blocking);
+        const backup = quoteArgument(freeBackupName(blocking, { exists: options.exists }));
         return [
-          `mv ${folder} ${backup}   # move the file out of the way, then create the folder`,
+          `mv ${moved} ${backup}   # move the file out of the way, then create the folder`,
           `mkdir -p ${folder}   # or run zambil doctor --repo <the right folder>`,
         ];
       }
