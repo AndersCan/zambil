@@ -45,6 +45,7 @@ describe("createNoteText (contract)", () => {
         reload: () => left("the repo is broken"),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -68,6 +69,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -92,6 +94,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -100,7 +103,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: "---\ndescription: Refresh today.\n---\n\nBody text.\n",
       warnings: [],
     });
@@ -121,6 +124,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -144,6 +148,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -152,7 +157,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: '---\ndescription: "Refresh today."\n---\n\nBody text.\n',
       warnings: [],
     });
@@ -172,6 +177,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -179,7 +185,7 @@ describe("createNoteText (contract)", () => {
       result,
       text: readFileSync(join(root, newNotePath), "utf8"),
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: '---\ndescription: "Refresh today."\n---\n\nBody text.\n',
     });
   });
@@ -198,6 +204,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -205,7 +212,7 @@ describe("createNoteText (contract)", () => {
       result,
       text: readFileSync(join(root, newNotePath), "utf8"),
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: '---\ndescription: "Use \\"quotes\\" and a colon: yes"\n---\n\nBody text.\n',
     });
   });
@@ -218,6 +225,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -225,7 +233,7 @@ describe("createNoteText (contract)", () => {
       result,
       text: readFileSync(join(root, newNotePath), "utf8"),
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: "Body text.\n",
     });
   });
@@ -238,6 +246,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -245,7 +254,7 @@ describe("createNoteText (contract)", () => {
       result,
       text: readFileSync(join(root, "refresh-today.md"), "utf8"),
     }).toStrictEqual({
-      result: right("refresh-today.md"),
+      result: right({ path: "refresh-today.md" }),
       text: "Body text.\n",
     });
   });
@@ -262,11 +271,12 @@ describe("createNoteText (contract)", () => {
           clockReads += 1;
           return fixedNow();
         },
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
     expect({ result, clockRead: clockReads > 0 }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       clockRead: true,
     });
   });
@@ -284,6 +294,7 @@ describe("createNoteText (contract)", () => {
         },
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -292,7 +303,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: "Body text.\n",
       warnings: [
         "cache/refresh-today.md: warning: zambil cannot add the note to the index for similar notes: the repo is broken",
@@ -309,6 +320,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(left("the embedding model is not loaded")),
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -317,7 +329,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: "Body text.\n",
       warnings: [
         "cache/refresh-today.md: warning: zambil cannot add the note to the index for similar notes: the embedding model is not loaded",
@@ -334,6 +346,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.reject("the index file is locked"),
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -342,7 +355,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: "Body text.\n",
       warnings: [
         "cache/refresh-today.md: warning: zambil cannot add the note to the index for similar notes: the index file is locked",
@@ -365,6 +378,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -373,7 +387,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: '---\ndescription: "Refresh today."\nhooks: ["session-start", "subagent-start"]\n---\n\nBody text.\n',
       warnings: [],
     });
@@ -388,6 +402,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -396,7 +411,7 @@ describe("createNoteText (contract)", () => {
       text: readFileSync(join(root, newNotePath), "utf8"),
       warnings,
     }).toStrictEqual({
-      result: right(newNotePath),
+      result: right({ path: newNotePath }),
       text: '---\nhooks: ["session-start"]\n---\n\nBody text.\n',
       warnings: [],
     });
@@ -416,6 +431,7 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -439,6 +455,7 @@ describe("createNoteText (contract)", () => {
         reload: () => left("the repo is broken"),
         index: indexOk,
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );

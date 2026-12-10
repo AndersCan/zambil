@@ -433,7 +433,7 @@ describe("routeFormPost", () => {
 
   test("a create redirects to the new note and passes the folder and fields to create", async () => {
     const options = await optionsFor(files);
-    const fakes = formFakes({ create: right("cache/trip-plan.md") });
+    const fakes = formFakes({ create: right({ path: "cache/trip-plan.md" }) });
     const answer = await routeFormPost(
       postOf("/new/cache?x=1", { fields: { ...createFields, token: "test-token" } }),
       { ...options, ...fakes },
@@ -471,7 +471,7 @@ describe("routeFormPost", () => {
 
   test("a create without a name gets 400 and creates nothing", async () => {
     const options = await optionsFor(files);
-    const fakes = formFakes({ create: right("cache/x.md") });
+    const fakes = formFakes({ create: right({ path: "cache/x.md" }) });
     const answer = await routeFormPost(
       postOf("/new/cache", { fields: { description: "d", body: "b", token: "test-token" } }),
       { ...options, ...fakes },
@@ -484,7 +484,7 @@ describe("routeFormPost", () => {
 
   test("a create with a wrong token gets 403, and a create in an unknown folder gets 404", async () => {
     const options = await optionsFor(files);
-    const fakes = formFakes({ create: right("cache/x.md") });
+    const fakes = formFakes({ create: right({ path: "cache/x.md" }) });
     const wrongToken = await routeFormPost(
       postOf("/new/cache", { fields: { ...createFields, token: "nope" } }),
       { ...options, ...fakes },
@@ -578,7 +578,10 @@ describe("the form paths reach their routes", () => {
   });
 
   test("a POST to a new-note or rename path goes to the form routes", async () => {
-    const fakes = formFakes({ create: right("ops/new.md"), rename: right("ops/shipped.md") });
+    const fakes = formFakes({
+      create: right({ path: "ops/new.md" }),
+      rename: right("ops/shipped.md"),
+    });
     const options = { ...(await optionsFor(files)), ...fakes };
     const deployText = files["ops/deploy.md"] ?? "";
     const created = await routeSaveRequest(

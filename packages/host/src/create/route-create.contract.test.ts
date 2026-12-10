@@ -158,7 +158,7 @@ describe("routeNewPage contract", () => {
 
 describe("routeCreate contract", () => {
   test("step 1: a body without the token field gives 403 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       postNew("/new/ops", postedFields),
       createOptionsFor(fakes.create),
@@ -168,7 +168,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 1: a body missing name, description or body, or empty, gives 400 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const bodies = [
       formBody({ description: "About it.", body: "Text\n", token }),
       formBody({ name: "Plan", body: "Text\n", token }),
@@ -185,7 +185,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 1: a missing name with no token gives 400, since the first absent field decides", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       postNew("/new/ops", { description: "About it.", body: "Text\n" }),
       createOptionsFor(fakes.create),
@@ -195,7 +195,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 2: an empty options.token gives 403 for every posted token, even an empty one", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const options: RouteCreateOptions = { ...createOptionsFor(fakes.create), token: "" };
     const result = await routeCreate(postNew("/new/ops", { ...postedFields, token: "" }), options);
     expect(result).toStrictEqual({ kind: "error", status: 403 });
@@ -203,7 +203,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 2: a posted token other than options.token gives 403, and the comparison is exact", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const options = createOptionsFor(fakes.create);
     const postedTokens = ["", "Test-Token", "test-token ", "test-token-x"];
     const results = await Promise.all(
@@ -216,7 +216,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 3: a path not under /new/ gives 400 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const paths = ["/new", "/NEW/ops", "/folder/ops", "/edit/ops"];
     const results = await Promise.all(
       paths.map((requestPath) =>
@@ -231,7 +231,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 3: a rest after /new/ that does not decode gives 400 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       postNew("/new/%E0%A4%A", { ...postedFields, token }),
       createOptionsFor(fakes.create),
@@ -241,7 +241,7 @@ describe("routeCreate contract", () => {
   });
 
   test("step 4: a folder that findFolder does not find gives 404 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const paths = ["/new/nope", "/new/OPS", "/new/ops/", "/new/ops%2Fdeploy.md"];
     const results = await Promise.all(
       paths.map((requestPath) =>
@@ -256,7 +256,7 @@ describe("routeCreate contract", () => {
   });
 
   test("earlier checks win: a wrong token gives 403 before a bad path, an unknown folder or a bad escape", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const requestPaths = ["/folder/ops", "/new/nope", "/new/%E0%A4%A"];
     const results = await Promise.all(
       requestPaths.map((requestPath) =>
@@ -271,7 +271,7 @@ describe("routeCreate contract", () => {
   });
 
   test("earlier checks win: a refused body gives 400 before the token is compared", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       postNew("/new/ops", { description: "About it.", body: "Text\n", token: "wrong" }),
       createOptionsFor(fakes.create),
@@ -281,7 +281,7 @@ describe("routeCreate contract", () => {
   });
 
   test("created: create gets the folder path, name, description and body as posted, and the location is the note's encoded path", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       postNew("/new/ops", { ...postedFields, token }),
       createOptionsFor(fakes.create),
@@ -299,7 +299,7 @@ describe("routeCreate contract", () => {
   });
 
   test("created: the root is passed to create as the empty string", async () => {
-    const fakes = formFakes({ create: right("top-note.md") });
+    const fakes = formFakes({ create: right({ path: "top-note.md" }) });
     const result = await routeCreate(
       postNew("/new/", { ...postedFields, token }),
       createOptionsFor(fakes.create),
@@ -317,7 +317,7 @@ describe("routeCreate contract", () => {
   });
 
   test("created: a folder path is passed to create decoded, and the location encodes the note path as one component", async () => {
-    const fakes = formFakes({ create: right("my notes/a b.md") });
+    const fakes = formFakes({ create: right({ path: "my notes/a b.md" }) });
     const result = await routeCreate(
       postNew("/new/my%20notes", { ...postedFields, token }),
       createOptionsFor(fakes.create),
@@ -335,7 +335,7 @@ describe("routeCreate contract", () => {
   });
 
   test("created: empty name, description and body are passed to create as posted, not refused here", async () => {
-    const fakes = formFakes({ create: right("ops/x.md") });
+    const fakes = formFakes({ create: right({ path: "ops/x.md" }) });
     const result = await routeCreate(
       postNew("/new/ops", { ...emptyFields, token }),
       createOptionsFor(fakes.create),
@@ -417,7 +417,7 @@ describe("hook rules of the new-note form", () => {
   });
 
   test("a posted unknown hook with a valid token gives 400 and create is not called", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       {
         requestPath: "/new/ops",
@@ -430,7 +430,7 @@ describe("hook rules of the new-note form", () => {
   });
 
   test("posted hooks in hookNames order reach create as posted", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       {
         requestPath: "/new/ops",
@@ -451,7 +451,7 @@ describe("hook rules of the new-note form", () => {
   });
 
   test("posted hooks out of hookNames order reach create in hookNames order", async () => {
-    const fakes = formFakes({ create: right("ops/plan.md") });
+    const fakes = formFakes({ create: right({ path: "ops/plan.md" }) });
     const result = await routeCreate(
       {
         requestPath: "/new/ops",

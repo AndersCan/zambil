@@ -106,7 +106,7 @@ describe("routeCreate", () => {
   });
 
   test("a successful create passes the folder path of a nested folder", async () => {
-    const fakes = formFakes({ create: right("ops/inner/y.md") });
+    const fakes = formFakes({ create: right({ path: "ops/inner/y.md" }) });
     const result = await routeCreate(
       { requestPath: "/new/ops%2Finner", body: bodyOf("Text\n") },
       { tree, token, create: fakes.create },
@@ -117,8 +117,21 @@ describe("routeCreate", () => {
     ]);
   });
 
+  test("a create with a hook hint goes to the note page with the hint after saved=1", async () => {
+    const hint = "zambil install claude-code\n";
+    const fakes = formFakes({ create: right({ path: "top2.md", hint }) });
+    const result = await routeCreate(
+      { requestPath: "/new/", body: bodyOf("Text\n") },
+      { tree, token, create: fakes.create },
+    );
+    expect(result).toStrictEqual({
+      kind: "created",
+      location: `/path/top2.md?saved=1&hint=${encodeURIComponent(hint)}`,
+    });
+  });
+
   test("a body with CRLF line ends is passed to create with LF", async () => {
-    const fakes = formFakes({ create: right("top2.md") });
+    const fakes = formFakes({ create: right({ path: "top2.md" }) });
     const result = await routeCreate(
       { requestPath: "/new/", body: bodyOf("a\r\nb\r\n") },
       { tree, token, create: fakes.create },

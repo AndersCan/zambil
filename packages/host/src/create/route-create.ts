@@ -1,8 +1,8 @@
+import type { CreatedNote, CreateNoteText } from "../server/host-types.ts";
 import { type Either, left, right } from "@zambil/core/either";
 import { findFolder, type NoteFolder } from "../nav/note-tree.ts";
 import { folderPath, newNotePath } from "../server/route-notes.ts";
 import { type NewNoteFields, newNotePage, parseNewNoteForm } from "./new-note-form.ts";
-import type { CreateNoteText } from "../server/host-types.ts";
 import { tokenAccepted } from "../server/route-edit.ts";
 
 const newPrefix = "/new/";
@@ -86,15 +86,20 @@ export async function routeCreate(
     hooks: form.value.hooks,
   };
   const outcome = await options.create({ folder: folder.path, ...fields });
-  if (outcome.ok) {
-    return { kind: "created", location: `/path/${encodeURIComponent(outcome.value)}` };
-  }
+  if (outcome.ok) return { kind: "created", location: createdLocation(outcome.value) };
   return {
     kind: "page",
     status: 422,
     folder,
     body: formPageFor(folder, { fields, message: outcome.error, token: options.token }),
   };
+}
+
+/** The new note's page. A hint goes with `saved=1`, so the page shows it once and drops it on the next change. */
+function createdLocation(created: CreatedNote): string {
+  const page = `/path/${encodeURIComponent(created.path)}`;
+  if (created.hint === undefined) return page;
+  return `${page}?saved=1&hint=${encodeURIComponent(created.hint)}`;
 }
 
 function decodeFolderPath(requestPath: string): Either<string, string> {

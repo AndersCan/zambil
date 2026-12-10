@@ -6,7 +6,7 @@ describe("pageShell reload branch", () => {
   it("writes the reload script as one exact inline script element when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     expect(html).toMatch(
-      /<\/script>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>\n<\/body>/,
+      /<\/script>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else \{ url\.searchParams\.delete\("saved"\); url\.searchParams\.delete\("hint"\); \} location\.replace\(url\); \};<\/script>\n<\/body>/,
     );
   });
 
@@ -59,7 +59,7 @@ describe("reloadPolicy exact value", () => {
     expect(reloadPolicy()).toStrictEqual(
       "default-src 'none'; script-src 'self' 'sha256-" +
         "wBX8LU8rG5Cbhllo0PzyR5UDiVhcWbvWX/AlFuQZlq8=' 'sha256-" +
-        "GJ+2R/ILwHjPMpCA6Oe9H8QDl2M/rAhic+dCZAUKnsg=" +
+        "MSd9KdEOzHRqhocU6A27gdYlQtNV56DFAqBJhEX5PKs=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
   });
