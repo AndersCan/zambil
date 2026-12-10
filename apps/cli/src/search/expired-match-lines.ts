@@ -2,6 +2,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { isExpired } from "@zambil/core/is-expired";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import type { NoteSearch } from "@zambil/embed/open-note-search";
+import { quoteArgument } from "@zambil/core/quote-argument";
 
 /** Searches the repo's notes for the text, as the note search does. */
 export type SearchNotes = NoteSearch["search"];
@@ -26,7 +27,7 @@ export function expiredMatchLines(matches: NoteScore[]): string[] {
     const name = note.name;
     const scoreText = score.toFixed(2);
     const expired = formatDate(note.expiry.time);
-    const load = `zambil load ${name}`;
+    const load = `zambil load ${quoteArgument(name)}`;
     lines.push(
       `${name} also matches (${scoreText}), but it expired on ${expired}. Run \`${load}\` to see how to update it.`,
     );
