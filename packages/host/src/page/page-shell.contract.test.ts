@@ -119,7 +119,7 @@ const searchFormHtml =
   '<form class="search" role="search" method="get" action="/search"><label class="visually-hidden" for="search-box">Search notes</label><span class="search-field"><input id="search-box" type="search" name="q" value="" placeholder="Search notes" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd class="search-key" hidden>/</kbd></span><button type="submit">Search</button></form>';
 
 const reloadScriptText =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
+  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else { url.searchParams.delete("saved"); url.searchParams.delete("hint"); } location.replace(url); };';
 
 describe("pageShell whole result", () => {
   it("joins the head, layout and reload script lines when reload is true", () => {

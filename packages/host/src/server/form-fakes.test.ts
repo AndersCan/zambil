@@ -19,12 +19,12 @@ const note: Note = {
 
 describe("formFakes", () => {
   test("record each call and give the fixed answers", async () => {
-    const fakes = formFakes({ create: right("b.md"), rename: left({ kind: "stale" }) });
+    const fakes = formFakes({ create: right({ path: "b.md" }), rename: left({ kind: "stale" }) });
     const request = { folder: "", name: "b", description: "", body: "x", hooks: [] };
     const created = await fakes.create(request);
     const renamed = await fakes.rename(note, { newName: "c", expectedHash: "h" });
     expect({ created, renamed, creates: fakes.creates, renames: fakes.renames }).toStrictEqual({
-      created: right("b.md"),
+      created: right({ path: "b.md" }),
       renamed: left({ kind: "stale" }),
       creates: [request],
       renames: [{ note, options: { newName: "c", expectedHash: "h" } }],

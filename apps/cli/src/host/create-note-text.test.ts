@@ -33,11 +33,12 @@ describe("createNoteText", () => {
           return Promise.resolve(right("skipped"));
         },
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
     expect({ result, seen: seen.includes("cache/refresh-today.md") }).toStrictEqual({
-      result: right("cache/refresh-today.md"),
+      result: right({ path: "cache/refresh-today.md" }),
       seen: true,
     });
   });
@@ -51,6 +52,7 @@ describe("createNoteText", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -71,6 +73,7 @@ describe("createNoteText", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -78,7 +81,7 @@ describe("createNoteText", () => {
       result,
       text: readFileSync(join(root, "cache/refresh-today.md"), "utf8"),
     }).toStrictEqual({
-      result: right("cache/refresh-today.md"),
+      result: right({ path: "cache/refresh-today.md" }),
       text: "Body text.\n",
     });
   });
@@ -101,6 +104,7 @@ describe("createNoteText", () => {
           clockReads += 1;
           return fixedNow();
         },
+        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -123,11 +127,12 @@ describe("createNoteText", () => {
         },
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
+        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
     expect({ result, warnings }).toStrictEqual({
-      result: right("refresh-today.md"),
+      result: right({ path: "refresh-today.md" }),
       warnings: [
         "refresh-today.md: warning: zambil cannot add the note to the index for similar notes: the repo is broken",
       ],

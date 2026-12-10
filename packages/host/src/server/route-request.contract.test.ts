@@ -1,8 +1,8 @@
 import { buildNoteTree, type NoteFolder } from "../nav/note-tree.ts";
+import type { CreatedNote, HostRequest, ReadNoteFile, SaveRefused } from "./host-types.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { type Either, left, right } from "@zambil/core/either";
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import type { HostRequest, ReadNoteFile, SaveRefused } from "./host-types.ts";
 import { renameStaleMessage, routeRename, routeRenamePage } from "../rename/route-rename.ts";
 import { routeCreate, routeNewPage } from "../create/route-create.ts";
 import {
@@ -42,7 +42,7 @@ const sampleFiles: Record<string, string> = {
 const plainType = "text/plain; charset=utf-8";
 const htmlType = "text/html; charset=utf-8";
 const reloadScriptLine =
-  /<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>/;
+  /<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else \{ url\.searchParams\.delete\("saved"\); url\.searchParams\.delete\("hint"\); \} location\.replace\(url\); \};<\/script>/;
 
 function loadOrFail(root: string): ConfigurationRepo {
   const loaded = loadRepo(root);
@@ -1060,7 +1060,7 @@ function bodyOf(routed: Either<string, { body: string } | undefined>): string {
 
 interface ExpectedCreatePageOptions {
   route: RouteRequestOptions;
-  answer: Either<string, string>;
+  answer: Either<string, CreatedNote>;
   requestPath: string;
   fields: Record<string, string>;
 }
@@ -1342,7 +1342,7 @@ describe("routeFormPost (contract)", () => {
 
   test("a create answers 303 to the new note's page, with an empty plain text body", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(saveRequestFor(newFolderUrl, tripWithToken), {
       ...options,
       ...fakes,
@@ -1357,7 +1357,7 @@ describe("routeFormPost (contract)", () => {
 
   test("the query is cut off the path, so a create with a query is the same create", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(saveRequestFor("/new/cache?x=1", tripWithToken), {
       ...options,
       ...fakes,
@@ -1373,7 +1373,7 @@ describe("routeFormPost (contract)", () => {
 
   test("a create passes the folder's path and the posted fields to create", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     await routeFormPost(saveRequestFor(newFolderUrl, tripWithToken), { ...options, ...fakes });
     expect(fakes.creates).toStrictEqual([
       {
@@ -1388,21 +1388,21 @@ describe("routeFormPost (contract)", () => {
 
   test("a create in the root passes the empty folder path", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("new-note.md") });
+    const fakes = formFakes({ create: right({ path: "new-note.md" }) });
     await routeFormPost(saveRequestFor("/new/", tripWithToken), { ...options, ...fakes });
     expect(fakes.creates.map((request) => request.folder)).toStrictEqual([""]);
   });
 
   test("a create in a nested folder passes the decoded folder path", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("a/b/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "a/b/new-note.md" }) });
     await routeFormPost(saveRequestFor("/new/a%2Fb", tripWithToken), { ...options, ...fakes });
     expect(fakes.creates.map((request) => request.folder)).toStrictEqual(["a/b"]);
   });
 
   test("a create whose form has no token gets 403 Forbidden and creates nothing", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(saveRequestFor(newFolderUrl, trip), {
       ...options,
       ...fakes,
@@ -1413,7 +1413,7 @@ describe("routeFormPost (contract)", () => {
 
   test("a create whose form has no name gets 400 Bad Request and creates nothing", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(
       saveRequestFor(newFolderUrl, {
         description: trip.description,
@@ -1441,7 +1441,7 @@ describe("routeFormPost (contract)", () => {
 
   test("a posted token other than the run's token gets 403 Forbidden and creates nothing", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(
       saveRequestFor(newFolderUrl, { ...trip, token: "wrong-token" }),
       { ...options, ...fakes },
@@ -1452,7 +1452,7 @@ describe("routeFormPost (contract)", () => {
 
   test("an empty run token gets 403 Forbidden even when the posted token is empty", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("cache/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "cache/new-note.md" }) });
     const response = await routeFormPost(saveRequestFor(newFolderUrl, { ...trip, token: "" }), {
       ...options,
       ...fakes,
@@ -1479,7 +1479,7 @@ describe("routeFormPost (contract)", () => {
 
   test("a create in a folder that does not exist gets 404 Not Found and creates nothing", async () => {
     const { options } = await sampleSetup();
-    const fakes = formFakes({ create: right("nope/new-note.md") });
+    const fakes = formFakes({ create: right({ path: "nope/new-note.md" }) });
     const response = await routeFormPost(saveRequestFor("/new/nope", tripWithToken), {
       ...options,
       ...fakes,

@@ -75,5 +75,5 @@ export async function createNoteText(
   } else if (!indexed.value.ok) {
     warnIndexFailure(options.warn, { path, reason: indexed.value.error });
   }
-  return right({ path, hint });
+  return right(hint === undefined ? { path } : { path, hint });
 }
