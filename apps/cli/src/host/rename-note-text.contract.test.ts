@@ -22,7 +22,7 @@ const linkingPath = "cache/linking.md";
 const linkingText =
   "See [[ops/old-name.md#Steps|see it]] and ![[ old-name ]]. Also [see](ops/old-name.md).\n";
 const linkingAfter =
-  "See [[ops/new-name.md#Steps|see it]] and ![[ new-name ]]. Also [see](ops/old-name.md).\n";
+  "See [[ops/new-name.md#Steps|see it]] and ![[ new-name ]]. Also [see](ops/new-name.md).\n";
 const unrelatedPath = "cache/unrelated.md";
 const unrelatedText = "---\ndescription: Unrelated.\n---\nNothing here.\n";
 
