@@ -31,7 +31,7 @@ interface BlockingEntryOptions {
 }
 
 /** The path itself, or its nearest ancestor that exists: the entry that blocks a folder from being made. */
-function blockingEntry(path: string, options: BlockingEntryOptions): string {
+export function blockingEntry(path: string, options: BlockingEntryOptions): string {
   const { exists } = options;
   let candidate = path;
   while (!exists(candidate) && dirname(candidate) !== candidate) {
