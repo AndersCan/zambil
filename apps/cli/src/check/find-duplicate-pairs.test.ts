@@ -87,7 +87,8 @@ describe("findDuplicatePairs", () => {
       "Other text.": { same: 0.95 },
     });
     const pairs = await findDuplicatePairs(repoOf([sameA, sameB, other]), { score: scorer });
-    expect(pairs.map((pair) => [pair.first.path, pair.second.path]).toSorted()).toEqual([
+    const paths = pairs.map((pair) => [pair.first.path, pair.second.path]);
+    expect(paths.toSorted()).toEqual([
       ["a/same.md", "b/same.md"],
       ["other.md", "a/same.md"],
       ["other.md", "b/same.md"],
