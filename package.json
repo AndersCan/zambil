@@ -11,9 +11,11 @@
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "catalog:",
     "@types/node": "catalog:",
     "@varlock/bumpy": "catalog:",
     "js-yaml": "catalog:",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
