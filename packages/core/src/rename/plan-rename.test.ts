@@ -133,6 +133,18 @@ describe("planRename unit", () => {
     });
   });
 
+  test("an agent error that was already there before the rename does not block it", async () => {
+    const text = "---\nname: other\nagent: true\ndescription: Old.\n---\nDo it.\n";
+    const result = await planAt(
+      { "agents/old.md": text },
+      { path: "agents/old.md", newName: "new" },
+    );
+    expect(result).toStrictEqual({
+      ok: true,
+      value: { from: "agents/old.md", to: "agents/new.md", text, rewrites: [] },
+    });
+  });
+
   test("a rename that leaves an agent's `name` naming the old file is refused, not planned", async () => {
     const files: Record<string, string> = {
       "agents/reviewer.md":
