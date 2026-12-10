@@ -289,6 +289,9 @@ importers:
       '@zambil/opencode':
         specifier: workspace:*
         version: link:../../packages/opencode
+      '@zambil/pi':
+        specifier: workspace:*
+        version: link:../../packages/pi
 
   packages/claude-code:
     dependencies:
@@ -340,6 +343,12 @@ importers:
         version: 21.0.4
 
   packages/opencode:
+    dependencies:
+      '@zambil/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/pi:
     dependencies:
       '@zambil/core':
         specifier: workspace:*

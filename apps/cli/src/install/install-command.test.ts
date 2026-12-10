@@ -409,7 +409,7 @@ describe("zambil install --harness with an unknown name", () => {
     const lines = result.stderr.split("\n");
     expect({ code: result.code, first: lines[0], usage: lines[1] }).toEqual({
       code: 2,
-      first: '--harness takes claude-code or opencode, not "foo".',
+      first: '--harness takes claude-code or opencode or pi, not "foo".',
       usage: installCommand.usage,
     });
   });

@@ -319,7 +319,7 @@ describe("zambil hook --harness", () => {
     }).toEqual({
       code: 0,
       stdout: "",
-      stderr: 'zambil hook: --harness takes claude-code or opencode, not "foo".',
+      stderr: 'zambil hook: --harness takes claude-code or opencode or pi, not "foo".',
     });
   });
 

@@ -3,6 +3,7 @@ import { harnessFlag, harnessHelp, harnessUsage, parseHarness, settingsPath } fr
 import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import { opencodeHarness } from "@zambil/opencode/harness";
+import { piHarness } from "@zambil/pi/harness";
 
 interface ConfigOptions {
   configHome?: string;
@@ -25,12 +26,14 @@ describe("parseHarness", () => {
       none: parseHarness(undefined),
       opencode: parseHarness("opencode"),
       claude: parseHarness("claude-code"),
+      pi: parseHarness("pi"),
       unknown: parseHarness("foo"),
     }).toEqual({
       none: { ok: true, value: claudeCodeHarness },
       opencode: { ok: true, value: opencodeHarness },
       claude: { ok: true, value: claudeCodeHarness },
-      unknown: { ok: false, error: '--harness takes claude-code or opencode, not "foo".' },
+      pi: { ok: true, value: piHarness },
+      unknown: { ok: false, error: '--harness takes claude-code or opencode or pi, not "foo".' },
     });
   });
 });
@@ -47,8 +50,8 @@ describe("harnessFlag", () => {
 describe("harness help and usage", () => {
   test("list the harnesses, with the default one marked", () => {
     expect({ help: harnessHelp, usage: harnessUsage }).toEqual({
-      help: "The harness: claude-code (default) or opencode.",
-      usage: "[--harness claude-code|opencode]",
+      help: "The harness: claude-code (default) or opencode or pi.",
+      usage: "[--harness claude-code|opencode|pi]",
     });
   });
 });

@@ -1,6 +1,6 @@
 # zambil
 
-zambil has five packages: `packages/core` reads a configuration repo of notes, `packages/embed` is the similarity search, `packages/core/src/harness.ts` is the contract between zambil and a harness (an agent program), `packages/claude-code` and `packages/opencode` are the adapters for two harnesses, and `apps/cli` is the `zambil` command. The engine that picks the notes for a hook is in `apps/cli/src/hook-engine`, and `apps/cli/src/harness.ts` is the only file in the CLI that names a harness. `docs/notes.md` is the contract for the note format. This file tells you how to set up, test and change the repo. It is written for a task that has no other context.
+zambil has six packages: `packages/core` reads a configuration repo of notes, `packages/embed` is the similarity search, `packages/core/src/harness.ts` is the contract between zambil and a harness (an agent program), `packages/claude-code`, `packages/opencode` and `packages/pi` are the adapters for three harnesses, and `apps/cli` is the `zambil` command. The engine that picks the notes for a hook is in `apps/cli/src/hook-engine`, and `apps/cli/src/harness.ts` is the only file in the CLI that names a harness. `docs/notes.md` is the contract for the note format. This file tells you how to set up, test and change the repo. It is written for a task that has no other context.
 
 `vision.md` says what zambil is for and how to make trade-offs. Read it before you make a design decision. If a section of it is still empty, the maintainer did not decide that part yet.
 

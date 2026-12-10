@@ -55,6 +55,22 @@ zambil install --harness opencode
 
 It writes the plugin `plugins/zambil.ts` and the hooks in `zambil.json`, in the OpenCode config folder: `OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`. It never overwrites a plugin that zambil did not write. Start a new OpenCode session, then type `z:zambil-welcome` in a prompt as in step 3. `zambil doctor` checks the OpenCode hooks and the plugin.
 
+## Use Pi
+
+For Pi, use `--harness pi` in the same way:
+
+```sh
+zambil init --harness pi
+```
+
+or, to add Pi to a setup that already works:
+
+```sh
+zambil install --harness pi
+```
+
+It writes the extension `extensions/zambil.ts` and the hooks in `zambil.json`, in the Pi agent folder: `PI_CODING_AGENT_DIR`, else `~/.pi/agent`. It never overwrites an extension that zambil did not write. Pi has no hook that runs before the first prompt, so the session's start notes come with the first prompt. `zambil doctor` checks the Pi hooks and the extension.
+
 ## Write your first note
 
 A note is a Markdown file in the notes folder. The filename without `.md` is the name of the note.
@@ -214,6 +230,6 @@ Other programs can share the files of ONNX Runtime, so these commands keep them.
 
 ## Work on zambil
 
-The repo is a pnpm workspace with five packages. `packages/core` reads the notes folder, `packages/embed` finds notes with a similar description, `packages/claude-code` connects zambil to Claude Code, `packages/opencode` connects it to OpenCode, and `apps/cli` is the `zambil` command.
+The repo is a pnpm workspace with five packages. `packages/core` reads the notes folder, `packages/embed` finds notes with a similar description, `packages/claude-code` connects zambil to Claude Code, `packages/opencode` connects it to OpenCode, `packages/pi` connects it to Pi, and `apps/cli` is the `zambil` command.
 
 Run `pnpm install` and then `pnpm test` in the root of the repo. Run `pnpm run ready` before you push. [`AGENTS.md`](AGENTS.md) tells you how to set up, test and change the repo.

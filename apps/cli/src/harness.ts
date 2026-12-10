@@ -5,9 +5,10 @@ import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import type { Either } from "@zambil/core/either";
 import { opencodeHarness } from "@zambil/opencode/harness";
+import { piHarness } from "@zambil/pi/harness";
 
 /** The harnesses that zambil connects. The first one is the default. */
-export const harnesses: readonly Harness[] = [claudeCodeHarness, opencodeHarness];
+export const harnesses: readonly Harness[] = [claudeCodeHarness, opencodeHarness, piHarness];
 
 /** The harness that the commands use without `--harness`. */
 export const harness: Harness = claudeCodeHarness;
