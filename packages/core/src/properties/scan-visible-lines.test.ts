@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { scanVisibleLines } from "./scan-visible-lines.ts";
+import { hasUnclosedComment, scanVisibleLines } from "./scan-visible-lines.ts";
 
 describe("scanVisibleLines", () => {
   test("an indented code line right after a heading does not open a comment", () => {
@@ -48,6 +48,22 @@ describe("scanVisibleLines", () => {
       { kind: "text", text: "" },
       { kind: "text", text: "Visible after" },
     ]);
+  });
+
+  test("zambil#288: an === line under a list item is lazy text, so the indented line after it is text", () => {
+    expect(scanVisibleLines("- item\n===\n    %% open\nbody")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "text", text: "===" },
+      { kind: "text", text: "    " },
+      { kind: "text", text: "" },
+    ]);
+    expect(hasUnclosedComment("- item\n===\n    %% open\nbody")).toBe(true);
+  });
+
+  test("an === line under a quote is lazy text, and one under a plain paragraph still ends it", () => {
+    expect(hasUnclosedComment("> quote\n==\n    %% open\nbody")).toBe(true);
+    expect(hasUnclosedComment("- item\n\nTitle\n===\n    %% code")).toBe(false);
+    expect(hasUnclosedComment("- item\n---\n    %% code")).toBe(false);
   });
 
   test("an indented code line after a thematic break does not open a comment", () => {
