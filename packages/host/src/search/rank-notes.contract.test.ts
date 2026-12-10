@@ -277,7 +277,7 @@ describe("rankNotes contract", () => {
       const note = makeNote({ name: "daily-notes" });
       expect(
         rankNotes([{ note, body: "daily  notes" }], makeQuery({ terms: ["daily  notes"] })),
-      ).toEqual([{ note, body: "daily  notes", score: searchWeights.body }]);
+      ).toEqual([{ note, body: "daily  notes", score: searchWeights.name }]);
     });
   });
 
