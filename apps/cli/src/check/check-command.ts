@@ -1,8 +1,12 @@
 import type { Command, CommandRunOptions, ExitCode, OptionHelp } from "../command.ts";
 import { duplicateProblems, findDuplicatePairs } from "./find-duplicate-pairs.ts";
-import { harnessOf, parseHarnessId } from "../harness.ts";
+import { harnessOf, parseHarnessId, settingsPath } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
+import type { CliConfig } from "../config.ts";
+import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { checkHookNames } from "./check-hook-names.ts";
+import { checkHooks } from "../doctor/check-hooks.ts";
+import { findOnPath } from "../install/find-on-path.ts";
 import { checkNoteWidgets } from "./check-note-widgets.ts";
 import { checkRepo } from "@zambil/core/check-repo";
 import { firstNoteHint } from "../save/first-note-hint.ts";
@@ -51,6 +55,26 @@ const checkOptions = {
 const modelNoticeText =
   "The model for similar notes is not ready, so duplicates were not checked. Run `zambil index` first.";
 
+/**
+ * Warnings for OpenCode when zambil's hooks cannot reach zambil: the `zambil.json`, the plugin, or the
+ * zambil command is missing or no longer matches what `zambil install --harness opencode` writes.
+ */
+interface OpenCodeHookOptions {
+  config: CliConfig;
+  repo: ConfigurationRepo;
+  repoFlag: string | undefined;
+}
+
+async function openCodeHookWarnings(options: OpenCodeHookOptions): Promise<NoteProblem[]> {
+  const { config, repo, repoFlag } = options;
+  const zambilPath = findOnPath("zambil", { searchPath: config.searchPath ?? [] });
+  const result = await checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "opencode" });
+  if (result.level !== "fail") return [];
+  const path = settingsPath(config, "opencode");
+  const messages = [result.text, ...(result.details ?? [])];
+  return messages.map((message) => ({ severity: "warning", path, message }));
+}
+
 async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
   const parsed = parseCommandArgs({ args: options.args, options: checkOptions });
@@ -70,7 +94,20 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
   }
   const hookProblems = checkHookNames(repo.value.notes, harnessOf(harnessId.value));
   const widgetProblems = checkNoteWidgets(repo.value.notes, { root: repo.value.root });
-  const sorted = [...checkRepo(repo.value), ...hookProblems, ...widgetProblems].toSorted(byPath);
+  const reachProblems =
+    harnessId.value === "opencode"
+      ? await openCodeHookWarnings({
+          config: options.config,
+          repo: repo.value,
+          repoFlag: parsed.value.values.repo,
+        })
+      : [];
+  const sorted = [
+    ...checkRepo(repo.value),
+    ...hookProblems,
+    ...widgetProblems,
+    ...reachProblems,
+  ].toSorted(byPath);
   let duplicates: NoteProblem[] = [];
   let modelNotice: string | undefined;
   if (parsed.value.values.duplicates === true) {
