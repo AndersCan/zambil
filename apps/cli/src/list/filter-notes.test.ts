@@ -64,4 +64,21 @@ describe("filterNotes", () => {
     const notes = [note("router", { description: "ルーターwifi" })];
     expect(filterNotes(notes, { text: "wifi", tags: [] })).toEqual(notes);
   });
+
+  test("keeps a Latin word from matching when a digit touches it, even a digit of an unspaced script", () => {
+    for (const description of [
+      "wifi1",
+      "wifi٣",
+      "wifi๑",
+      "wifi〇",
+      "wifi໑",
+      "wifi១",
+      "wifi၁",
+      "๑wifi",
+    ]) {
+      expect(filterNotes([note("router", { description })], { text: "wifi", tags: [] })).toEqual(
+        [],
+      );
+    }
+  });
 });
