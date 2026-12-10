@@ -59,7 +59,7 @@ function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string 
   const tail = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)$/.exec(link.raw);
   const destEnd = tail?.index ?? link.raw.length;
   const dest = link.raw.slice(destStart, destEnd);
-  const isAngle = dest.startsWith("<") && dest.endsWith(">");
+  const isAngle = dest.startsWith("<");
   const inner = isAngle ? dest.slice(1, -1) : dest;
   const hash = inner.indexOf("#");
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);

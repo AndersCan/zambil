@@ -121,6 +121,12 @@ describe("rewriteLinks: Markdown links", () => {
     expect(await rewriteMarkdown("[md](old.md)", { to: "My plan" })).toBe("[md](My%20plan.md)");
   });
 
+  test("a new name with parentheses is percent-encoded, so they do not end a bare destination", async () => {
+    expect(await rewriteMarkdown("[md](old.md)", { to: "Plan (v2)" })).toBe(
+      "[md](Plan%20%28v2%29.md)",
+    );
+  });
+
   test("a new name with a space is written as is in an angle-bracket destination", async () => {
     expect(await rewriteMarkdown("[md](<old.md>)", { to: "My plan" })).toBe("[md](<My plan.md>)");
   });
