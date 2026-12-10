@@ -21,6 +21,22 @@ describe("the OpenCode output", () => {
     ).toBe('{"v":1,"context":"","systemMessage":"Setup"}');
   });
 
+  test("reads the plugin input, and names the OpenCode install command when the wire version differs", () => {
+    expect(
+      opencodeHarness.readInput(JSON.stringify({ v: 1, hook: "prompt", prompt: "hi" })),
+    ).toEqual({
+      ok: true,
+      value: { input: { kind: "prompt", hook: "prompt", prompt: "hi" } },
+    });
+    expect(
+      opencodeHarness.readInput(JSON.stringify({ v: 2, hook: "prompt", prompt: "hi" })),
+    ).toEqual({
+      ok: false,
+      error:
+        "the plugin sends wire version 2, and this zambil reads 1. Run zambil install --harness opencode.",
+    });
+  });
+
   test("names zambil's own hook events and no others", () => {
     expect(opencodeHarness.zambilNameOf("prompt")).toBe("prompt");
     expect(opencodeHarness.zambilNameOf("stop")).toBeUndefined();

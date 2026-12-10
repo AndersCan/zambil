@@ -1,10 +1,13 @@
-import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
-import { left, right } from "@zambil/core/either";
-import { asRecord } from "@zambil/core/as-record";
-import type { Either } from "@zambil/core/either";
-import { isHookName } from "@zambil/core/is-hook-name";
+import type { HookInput, HookName, HookRequest, WriteOutputOptions } from "./harness.ts";
+import { left, right } from "./either.ts";
+import { asRecord } from "./as-record.ts";
+import type { Either } from "./either.ts";
+import { isHookName } from "./is-hook-name.ts";
 
-/** The version of the JSON that the plugin sends to `zambil hook` and that `zambil hook` writes back. */
+/**
+ * The version of the JSON that a plugin sends to `zambil hook` and that `zambil hook` writes back. The
+ * OpenCode and Pi plugins share it.
+ */
 export const wireVersion = 1;
 
 function parseJson(text: string): Either<string, unknown> {
@@ -34,18 +37,27 @@ function readSession(record: Record<string, unknown>): HookRequest["session"] {
   return session;
 }
 
+/** The options of `readPluginInput`. `installHint` is the command that the message names when the plugin is older than this zambil. */
+export interface ReadPluginInputOptions {
+  installHint: string;
+}
+
 /**
- * Reads the JSON that the plugin sends on standard input, in zambil's terms. A `hook` that zambil does
+ * Reads the JSON that a plugin sends on standard input, in zambil's terms. A `hook` that zambil does
  * not connect gives `undefined`.
  */
-export function readInput(text: string): Either<string, HookRequest | undefined> {
+export function readPluginInput(
+  text: string,
+  options: ReadPluginInputOptions,
+): Either<string, HookRequest | undefined> {
+  const { installHint } = options;
   const parsed = parseJson(text);
   if (!parsed.ok) return parsed;
   const record = asRecord(parsed.value);
   if (record === undefined) return left("the input is not a JSON object");
   if (record.v !== wireVersion) {
     return left(
-      `the plugin sends wire version ${String(record.v)}, and this zambil reads ${wireVersion}. Run zambil install --harness opencode.`,
+      `the plugin sends wire version ${String(record.v)}, and this zambil reads ${wireVersion}. Run ${installHint}.`,
     );
   }
   const { hook } = record;
@@ -57,4 +69,13 @@ export function readInput(text: string): Either<string, HookRequest | undefined>
   if (session !== undefined) request.session = session;
   if (typeof record.cwd === "string" && record.cwd !== "") request.folder = record.cwd;
   return right(request);
+}
+
+/** The JSON that a plugin reads back. It is empty when there is nothing to say. */
+export function writeWireOutput(options: WriteOutputOptions): string {
+  const { context, systemMessage = "" } = options.result;
+  if (context === "" && systemMessage === "") return "";
+  const output: Record<string, unknown> = { v: wireVersion, context };
+  if (systemMessage !== "") output.systemMessage = systemMessage;
+  return JSON.stringify(output);
 }

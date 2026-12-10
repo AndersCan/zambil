@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import { readInput } from "./read-input.ts";
+import { readPluginInput, writeWireOutput } from "./plugin-wire.ts";
+import type { HookResult } from "./harness.ts";
+
+function readInput(text: string) {
+  return readPluginInput(text, { installHint: "zambil install --harness opencode" });
+}
 
 const folder = "/home/u/proj";
 const session = { sessionId: "ses_A" };
@@ -112,5 +117,52 @@ describe("readInput", () => {
       ok: true,
       value: { input: { kind: "prompt", hook: "prompt", prompt: "hi" }, session },
     });
+  });
+});
+
+describe("readPluginInput install hint", () => {
+  test("names the install hint that the caller passes", () => {
+    expect(
+      readPluginInput(JSON.stringify({ v: 2, hook: "prompt" }), {
+        installHint: "zambil install --harness pi",
+      }),
+    ).toEqual({
+      ok: false,
+      error:
+        "the plugin sends wire version 2, and this zambil reads 1. Run zambil install --harness pi.",
+    });
+  });
+});
+
+describe("writeWireOutput", () => {
+  function write(result: HookResult): string {
+    return writeWireOutput({ result, input: { kind: "plain", hook: "session-start" } });
+  }
+
+  test("writes nothing when there is no context and no system message", () => {
+    expect(write({ context: "" })).toBe("");
+    expect(write({ context: "", systemMessage: "" })).toBe("");
+  });
+
+  test("omits a missing system message from the output", () => {
+    expect(write({ context: "note" })).toBe(JSON.stringify({ v: 1, context: "note" }));
+  });
+
+  test("writes context alone without a system message key", () => {
+    expect(write({ context: "note", systemMessage: "" })).toBe(
+      JSON.stringify({ v: 1, context: "note" }),
+    );
+  });
+
+  test("writes a system message with an empty context", () => {
+    expect(write({ context: "", systemMessage: "heads up" })).toBe(
+      JSON.stringify({ v: 1, context: "", systemMessage: "heads up" }),
+    );
+  });
+
+  test("writes both context and system message", () => {
+    expect(write({ context: "note", systemMessage: "heads up" })).toBe(
+      JSON.stringify({ v: 1, context: "note", systemMessage: "heads up" }),
+    );
   });
 });

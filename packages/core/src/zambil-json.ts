@@ -1,8 +1,8 @@
-import type { ConnectedHooks, HarnessSettings, HookName } from "@zambil/core/harness";
-import { left, right } from "@zambil/core/either";
-import { asRecord } from "@zambil/core/as-record";
-import type { Either } from "@zambil/core/either";
-import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
+import type { ConnectedHooks, HarnessSettings, HookName } from "./harness.ts";
+import { left, right } from "./either.ts";
+import { asRecord } from "./as-record.ts";
+import type { Either } from "./either.ts";
+import { zambilCommandPattern } from "./zambil-command-pattern.ts";
 
 /** Whether a command line runs `zambil hook`, by any path. The user's own commands never match. */
 function isZambilCommand(command: string): boolean {

@@ -1,4 +1,4 @@
-import { connectHooks, disconnectHooks, reportHooks } from "./hooks-file.ts";
+import { connectHooks, disconnectHooks, reportHooks } from "./zambil-json.ts";
 import { describe, expect, test } from "vite-plus/test";
 
 const command = "zambil hook --harness opencode --repo /home/u/proj";
