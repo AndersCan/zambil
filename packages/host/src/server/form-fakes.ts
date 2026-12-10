@@ -1,4 +1,5 @@
 import type {
+  CreatedNote,
   CreateNoteText,
   NewNoteRequest,
   RenameNoteOptions,
@@ -10,7 +11,7 @@ import type { Note } from "@zambil/core/note";
 
 /** What the fakes answer. Left out, a create is refused and a rename is refused, each with a message that says the test did not expect it. */
 export interface FormFakesOptions {
-  create?: Either<string, string>;
+  create?: Either<string, CreatedNote>;
   rename?: Either<SaveRefused, string>;
 }
 
