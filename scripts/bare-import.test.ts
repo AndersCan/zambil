@@ -23,6 +23,10 @@ describe("importsBarePackage", () => {
     expect(importsBarePackage(source)).toBe(false);
   });
 
+  test("finds a named import from a package that spans several lines", () => {
+    expect(importsBarePackage('import {\n  useState,\n  useEffect,\n} from "react";\n')).toBe(true);
+  });
+
   test("keeps a method call named from or import", () => {
     expect(importsBarePackage('const a = Array.from("abc"); loader.import("x");')).toBe(false);
   });
