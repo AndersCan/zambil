@@ -10,11 +10,26 @@ import { repoFiles } from "@zambil/core/repo-files";
 
 function unsafeReadText(absolutePath: string): string | undefined {
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-      readFileSync(absolutePath),
-    );
+    return readFileSync(absolutePath, "utf8");
   } catch {
     return undefined;
+  }
+}
+
+function unsafeReadBytes(absolutePath: string): Buffer | undefined {
+  try {
+    return readFileSync(absolutePath);
+  } catch {
+    return undefined;
+  }
+}
+
+function isValidUtf8(bytes: Buffer): boolean {
+  try {
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -46,6 +61,10 @@ async function runRename(options: CommandRunOptions): Promise<ExitCode> {
     name,
     newName,
     read: (path) => unsafeReadText(join(root, path)),
+    isUtf8: (path) => {
+      const bytes = unsafeReadBytes(join(root, path));
+      return bytes !== undefined && isValidUtf8(bytes);
+    },
     files: repoFiles(root),
   });
   if (!renamed.ok) {
