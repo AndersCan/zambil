@@ -33,6 +33,13 @@ describe("the Pi output", () => {
       error: "its `hooks` value is not an object",
     });
   });
+
+  test("disconnect removes only zambil's hook commands", () => {
+    const command = "zambil hook --harness pi";
+    expect(
+      piHarness.disconnect({ other: true, hooks: { prompt: [command, "echo mine"] } }),
+    ).toEqual({ ok: true, value: { other: true, hooks: { prompt: ["echo mine"] } } });
+  });
 });
 
 describe("the Pi files", () => {

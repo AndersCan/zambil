@@ -3,6 +3,7 @@ import { harnessFlag, harnessHelp, harnessUsage, parseHarness, settingsPath } fr
 import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import { opencodeHarness } from "@zambil/opencode/harness";
+import { piHarness } from "@zambil/pi/harness";
 
 interface ConfigOptions {
   configHome?: string;
@@ -25,11 +26,13 @@ describe("parseHarness", () => {
       none: parseHarness(undefined),
       opencode: parseHarness("opencode"),
       claude: parseHarness("claude-code"),
+      pi: parseHarness("pi"),
       unknown: parseHarness("foo"),
     }).toEqual({
       none: { ok: true, value: claudeCodeHarness },
       opencode: { ok: true, value: opencodeHarness },
       claude: { ok: true, value: claudeCodeHarness },
+      pi: { ok: true, value: piHarness },
       unknown: { ok: false, error: '--harness takes claude-code or opencode or pi, not "foo".' },
     });
   });
