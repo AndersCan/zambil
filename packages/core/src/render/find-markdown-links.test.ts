@@ -62,6 +62,19 @@ describe("findMarkdownLinks with parentheses in the destination", () => {
     expect(links.map((link) => link.raw)).toEqual([String.raw`[a](<Sub/oth\\\<er.md>)`]);
   });
 
+  test("keeps a < escaped by one backslash inside the destination", async () => {
+    const links = await linksIn(String.raw`[a](<Sub/oth\<er.md>) [b](<Sub/other.md>)`);
+    expect(links.map((link) => link.raw)).toEqual([
+      String.raw`[a](<Sub/oth\<er.md>)`,
+      "[b](<Sub/other.md>)",
+    ]);
+  });
+
+  test("ends an angle destination at a > even after an escaped backslash", async () => {
+    const links = await linksIn(String.raw`[a](<Sub/host.md\>) [b](<Sub/other.md>)`);
+    expect(links.map((link) => link.raw)).toEqual(["[b](<Sub/other.md>)"]);
+  });
+
   test("keeps a stray angle opener from hiding a later valid link", async () => {
     const text = "[a](<x) [b](<Sub/other.md>)";
     const links = await linksIn(text);
