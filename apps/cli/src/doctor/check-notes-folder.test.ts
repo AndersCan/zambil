@@ -1,6 +1,6 @@
+import { blockingEntry, checkNotesFolder } from "./check-notes-folder.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
-import { checkNotesFolder } from "./check-notes-folder.ts";
 import type { CliConfig } from "../config.ts";
 import { join } from "node:path";
 import { quoteArgument } from "@zambil/core/quote-argument";
@@ -84,5 +84,17 @@ describe("checkNotesFolder", () => {
     });
     expect(await readFile(`${blocker}.mine`, "utf8")).toBe("hi\n");
     expect((await stat(repo)).isDirectory()).toBe(true);
+  });
+});
+
+describe("blockingEntry", () => {
+  test("walks up to the root and returns it when nothing on the path exists", () => {
+    expect(blockingEntry("/a/b/c", { exists: () => false })).toBe("/");
+  });
+
+  test("returns the path itself when it exists", () => {
+    expect(blockingEntry("/a/b/c", { exists: (candidate) => candidate === "/a/b/c" })).toBe(
+      "/a/b/c",
+    );
   });
 });
