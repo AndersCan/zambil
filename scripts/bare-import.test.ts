@@ -27,6 +27,11 @@ describe("importsBarePackage", () => {
     expect(importsBarePackage('const a = Array.from("abc"); loader.import("x");')).toBe(false);
   });
 
+  test("keeps import code inside a string, as an editor's snippets hold", () => {
+    expect(importsBarePackage(`X('import {\${names}} from "\${module}"');`)).toBe(false);
+    expect(importsBarePackage('const keywords = { "@import": 204, "@media": 216 };')).toBe(false);
+  });
+
   test("keeps a string that only contains the word import", () => {
     expect(importsBarePackage('const s = "import from here";')).toBe(false);
   });
