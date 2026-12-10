@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+<sub>2026-12-10</sub>
+
+- _(patch)_
+  `zambil check --harness opencode` warns when the OpenCode hooks cannot run: the `zambil.json`, the plugin, or the zambil command is missing or no longer matches `zambil install --harness opencode`.
+
 ## 0.6.0
 
 <sub>2026-12-09</sub>
