@@ -355,6 +355,25 @@ describe("zambil doctor", () => {
     );
   });
 
+  test("leaves out the OpenCode check when its folder cannot be read and zambil never wrote there", async () => {
+    const setup = await installedSetup();
+    const notAFolder = join(setup.home, "opencode-file");
+    await writeFile(notAFolder, "not a folder");
+    const variables = { ...setup.config.variables, OPENCODE_CONFIG_DIR: notAFolder };
+    const results = await runChecks(
+      { ...setup.config, variables },
+      { repoFlag: undefined, nodeVersion: "24.1.0" },
+    );
+    const mentions = results.filter((result) => result.text.includes(notAFolder));
+    expect({
+      mentions,
+      defaultChecked: results.some((r) => r.text.includes(setup.settings)),
+    }).toEqual({
+      mentions: [],
+      defaultChecked: true,
+    });
+  });
+
   test("reports a missing, edited or foreign OpenCode plugin, each with the OpenCode install command", async () => {
     const setup = await openCodeSetup();
     const plugin = join(setup.opencode, "plugins", "zambil.ts");
