@@ -39,7 +39,9 @@ export function renameNote(
   }
   const planned = planRename(lookup.note, { repo, newName: options.newName, read: options.read });
   if (!planned.ok) return left(planned.error);
+  const isSelfChanged = options.read(planned.value.from) !== planned.value.text;
   const applied = applyRename(planned.value, { files: options.files });
   if (!applied.ok) return left(applied.error);
-  return right({ to: planned.value.to, updatedNotes: planned.value.rewrites.length });
+  const updatedNotes = planned.value.rewrites.length + (isSelfChanged ? 1 : 0);
+  return right({ to: planned.value.to, updatedNotes });
 }
