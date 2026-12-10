@@ -70,6 +70,8 @@ interface PullRequestRepoOptions {
   forkHasOtherBumpFile?: boolean;
   /** Adds the version's section to the changelog, as `bumpy version` does. */
   prAddsChangelogSection?: boolean;
+  /** Edits the source file on the pull request. A release pull request edits none. Defaults to true. */
+  prEditsSource?: boolean;
 }
 
 interface PullRequestRepo {
@@ -99,7 +101,9 @@ function repoWithPullRequest(options: PullRequestRepoOptions): PullRequestRepo {
 
   git(dir, "checkout", "-q", "-b", "pr");
   writePackage(dir, { version: options.prVersion });
-  writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 2;\n");
+  if (options.prEditsSource ?? true) {
+    writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 2;\n");
+  }
   if (options.prAddsChangelogSection) {
     writeFileSync(
       join(dir, "apps/cli/CHANGELOG.md"),
@@ -196,9 +200,22 @@ test("a release pull request that changes the version, adds the changelog sectio
     prVersion: "0.3.0",
     prDeletesBumpFile: true,
     prAddsChangelogSection: true,
+    prEditsSource: false,
   });
   const result = runBumpCheck(repo, { bumpyExitCode: 1 });
   expect(result).toEqual({ status: 0, bumpyRan: false });
+});
+
+test("a release pull request that also changes apps/cli source with no bump file fails without the bump check", () => {
+  const repo = repoWithPullRequest({
+    forkVersion: "0.2.0",
+    mainVersion: "0.2.0",
+    prVersion: "0.3.0",
+    prDeletesBumpFile: true,
+    prAddsChangelogSection: true,
+  });
+  const result = runBumpCheck(repo, { bumpyExitCode: 1 });
+  expect(result).toEqual({ status: 1, bumpyRan: false });
 });
 
 test("a pull request that changes the version but deletes only one of two bump files runs the bump check", () => {
