@@ -73,6 +73,29 @@ describe("renameNote", () => {
     });
   });
 
+  test("counts the renamed note when its own link to itself is rewritten", async () => {
+    const root = await writeRepo({
+      "notes/draft.md": note("A draft.", { body: "I am [[draft]]" }),
+    });
+    const result = renameIn(root, { name: "draft", newName: "plan" });
+    expect({
+      result,
+      text: await readFile(join(root, "notes/plan.md"), "utf8"),
+    }).toStrictEqual({
+      result: { ok: true, value: { to: "notes/plan.md", updatedNotes: 1 } },
+      text: note("A draft.", { body: "I am [[plan]]" }),
+    });
+  });
+
+  test("does not count a note whose text did not change", async () => {
+    const root = await writeRepo({
+      "notes/draft.md": note("A draft.", { body: "# Draft" }),
+      "notes/roadmap.md": note("The roadmap.", { body: "Hello." }),
+    });
+    const result = renameIn(root, { name: "draft", newName: "plan" });
+    expect(result).toStrictEqual({ ok: true, value: { to: "notes/plan.md", updatedNotes: 0 } });
+  });
+
   test("gives an error and writes nothing for an unknown note", async () => {
     const root = await writeRepo({ "notes/roadmap.md": note("The roadmap.", { body: "Hello." }) });
     const result = renameIn(root, { name: "missing", newName: "plan" });
