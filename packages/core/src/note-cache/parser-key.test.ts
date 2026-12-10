@@ -7,9 +7,9 @@ import { left } from "../either.ts";
 import { nodeNoteFilesIo } from "./note-files-io.ts";
 const here = dirname(fileURLToPath(import.meta.url));
 const folders = ["../note/", "../properties/", "../expiry/", "../scope/"];
-// Quoted import targets; a template literal with `${` is left out, since its target is not known.
+// Quoted import targets. A template literal with `${` is reported as written, since its target is not known; it is not read.
 const importPattern =
-  /\b(?:from|import)\s*\(?\s*(?:"(?<double>\.\.?\/[^"]+)"|'(?<single>\.\.?\/[^']+)'|`(?<template>\.\.?\/(?:[^`$]|\$(?!\{))+)`)/g;
+  /\b(?:from|import)\s*\(?\s*(?:"(?<double>\.\.?\/[^"]+)"|'(?<single>\.\.?\/[^']+)'|`(?<template>\.\.?\/(?:\\[\s\S]|[^`\\])+)`)/g;
 
 /** The folder listing and file reading the scan uses; tests pass their own. */
 type ScanIo = { list: (folder: string) => string[]; read: (file: string) => string };
@@ -19,19 +19,19 @@ const fsScanIo: ScanIo = {
   read: (file) => readFileSync(join(here, file), "utf8"),
 };
 
-/** The relative imports of a source file, as paths relative to this folder. */
-function importsOf(file: string, io: ScanIo): string[] {
+/** The relative imports of a source file, as paths relative to this folder; `readable` is false for an interpolated path. */
+function importsOf(file: string, io: ScanIo): { target: string; readable: boolean }[] {
   const source = io.read(file);
-  return [...source.matchAll(importPattern)].map((match) =>
-    relative(
-      here,
-      join(
-        here,
-        dirname(file),
-        match.groups?.double ?? match.groups?.single ?? match.groups?.template ?? "",
-      ),
-    ),
-  );
+  return [...source.matchAll(importPattern)].map((match) => {
+    const template = match.groups?.template ?? "";
+    const written =
+      match.groups?.double ?? match.groups?.single ?? template.replace(/\\([\s\S])/g, "$1");
+    const interpolated = template.replace(/\\[\s\S]/g, "").includes("${");
+    return {
+      target: relative(here, join(here, dirname(file), written)),
+      readable: !interpolated,
+    };
+  });
 }
 
 /** Every file outside the parser folders that the parser reaches through its imports. */
@@ -45,10 +45,10 @@ function outsideImports(io: ScanIo = fsScanIo): string[] {
   const seen = new Set<string>(queue);
   const found = new Set<string>();
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
-    for (const target of importsOf(file, io)) {
+    for (const { target, readable } of importsOf(file, io)) {
       if (seen.has(target)) continue;
       seen.add(target);
-      queue.push(target);
+      if (readable) queue.push(target);
       if (!folders.some((folder) => target.startsWith(folder))) found.add(target);
     }
   }
@@ -113,11 +113,20 @@ describe("parserKey", () => {
     expect(outsideImports(io)).toEqual(["../repo/$cache.ts"]);
   });
 
-  test("leaves out a template-literal import with an interpolation", () => {
+  test("reports a template-literal import with an interpolation as written", () => {
     const io: ScanIo = {
       list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
       read: (file) =>
         file === "../note/parse-note.ts" ? "const load = (n) => import(`../repo/${n}.ts`);\n" : "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/${n}.ts"]);
+  });
+
+  test("does not report an interpolated import that stays in the parser folders", () => {
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) =>
+        file === "../note/parse-note.ts" ? "const load = (n) => import(`./${n}.ts`);\n" : "",
     };
     expect(outsideImports(io)).toEqual([]);
   });
@@ -131,6 +140,17 @@ describe("parserKey", () => {
       read: (file) => files[file] ?? "",
     };
     expect(outsideImports(io)).toEqual(["../repo/read-folder.ts"]);
+  });
+
+  test("keeps a backslash-escaped backtick in a template-literal import path", () => {
+    const files: Record<string, string> = {
+      "../note/parse-note.ts": "const load = () => import(`../repo/a\\`b.ts`);\n",
+    };
+    const io: ScanIo = {
+      list: (folder) => (folder === "../note/" ? ["parse-note.ts"] : []),
+      read: (file) => files[file] ?? "",
+    };
+    expect(outsideImports(io)).toEqual(["../repo/a`b.ts"]);
   });
 
   test("follows dynamic imports", () => {
