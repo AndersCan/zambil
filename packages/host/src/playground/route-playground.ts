@@ -55,7 +55,9 @@ interface AddStepOptions {
 
 /**
  * Redirects to the session with the step added. Otherwise gives the page without it: the full notice when the
- * session has `maxSteps` steps, the long-prompt notice when the new address would be longer than `maxHrefLength`.
+ * session has `maxSteps` steps, the long-prompt notice when the new session, as the page's form re-sends it
+ * (every line break of a prompt as CRLF, which is twice as long as LF once encoded), would make an address
+ * longer than `maxHrefLength`. The redirect itself is a plain `playgroundHref`.
  */
 function addStep(step: PlaygroundStep, options: AddStepOptions): Promise<PlaygroundAnswer> {
   const { state } = options;
@@ -64,10 +66,19 @@ function addStep(step: PlaygroundStep, options: AddStepOptions): Promise<Playgro
     return pageFor(options.options, { state, draft, notice: fullNotice });
   }
   const next: PlaygroundState = { steps: [...state.steps, step], folder: state.folder };
-  if (playgroundHref(next).length <= maxHrefLength) {
+  if (formHref(next).length <= maxHrefLength) {
     return Promise.resolve(redirectTo(next));
   }
   return pageFor(options.options, { state, draft, notice: longNotice });
+}
+
+/** The address of the state as the page's form sends it back: each line break of a prompt is CRLF. */
+function formHref(state: PlaygroundState): string {
+  const steps = state.steps.map((step): PlaygroundStep => {
+    if (step.kind !== "prompt") return step;
+    return { kind: "prompt", prompt: step.prompt.replace(/\r\n|\r|\n/g, "\r\n") };
+  });
+  return playgroundHref({ steps, folder: state.folder });
 }
 
 function redirectTo(state: PlaygroundState): PlaygroundAnswer {

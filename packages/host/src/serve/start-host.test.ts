@@ -530,3 +530,103 @@ describe("playground", () => {
     }
   });
 });
+
+function decodeHtml(text: string): string {
+  return text
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
+}
+
+/** As a browser submits a GET form: every line break of a value is sent as CRLF (HTML form entry list). */
+function crlf(text: string): string {
+  return text.replace(/\r\n|\r|\n/g, "\r\n");
+}
+
+interface FormAnswer {
+  status: number;
+  location: string | undefined;
+}
+
+function answerOf(url: URL, headers: Record<string, string>): Promise<FormAnswer> {
+  return new Promise((resolve, reject) => {
+    const outgoing = httpRequest(url, { headers }, (response) => {
+      resolve({ status: response.statusCode ?? 0, location: response.headers.location });
+      response.resume();
+    });
+    outgoing.on("error", reject);
+    outgoing.end();
+  });
+}
+
+interface SendFormOptions {
+  href: string;
+  prompt: string;
+}
+
+/** Sends the page's own form at `href` as a browser does: its hidden steps and the prompt, line breaks as CRLF. */
+async function sendForm(base: string, options: SendFormOptions): Promise<FormAnswer> {
+  const page = await (await fetch(new URL(options.href, base))).text();
+  const form = new URLSearchParams();
+  for (const match of page.matchAll(/<input type="hidden" name="step" value="([^"]*)">/g)) {
+    form.append("step", crlf(decodeHtml(match[1] ?? "")));
+  }
+  form.append("prompt", crlf(options.prompt));
+  form.append("cwd", "");
+  form.append("do", "prompt");
+  const query = form.toString();
+  return answerOf(new URL(`/playground?${query}`, base), {
+    "sec-fetch-site": "same-origin",
+    accept: "text/html",
+  });
+}
+
+test("the page's own form, sent as a browser sends it, stays under the host's header limit", async () => {
+  const echoSimulate: SimulateSession = (...[, request]) =>
+    Promise.resolve(
+      request.steps.map((step) => ({
+        step,
+        context: "",
+        notes: [],
+        matches: [],
+        problem: undefined,
+      })),
+    );
+  const root = await writeTestRepo({ "a.md": "---\ndescription: A.\n---\nBody.\n" });
+  const loaded = loadRepo(root);
+  if (!loaded.ok) throw new Error(loaded.error.message);
+  const host = await startHost(loaded.value, {
+    port: 0,
+    token: "t",
+    save: () => Promise.resolve(right(undefined)),
+    ...formFakes(),
+    wording: {
+      openNote: (target) => `Open ${target}.`,
+      openExpired: (target) => `${target} has expired.`,
+      loadCommand: (target) => `zambil load ${target}`,
+    },
+    simulate: echoSimulate,
+    reload: () => ({ ok: true, value: loaded.value }),
+    now: () => new Date("2026-01-01T00:00:00Z"),
+    warn: () => {},
+  });
+  try {
+    // The user sends prompts of 800 characters, mostly line breaks, until the host says no more fits.
+    const lineBreaks = "\n".repeat(799);
+    const prompt = `x${lineBreaks}`;
+    let href = "/playground";
+    let answer = await sendForm(host.url, { href, prompt });
+    while (answer.status === 303 && answer.location !== undefined) {
+      href = answer.location;
+      answer = await sendForm(host.url, { href, prompt });
+    }
+    expect(answer.status).toBe(200);
+    // On the last session the host took, a full prompt box of CJK still gets an answer, not 431.
+    const last = await sendForm(host.url, { href, prompt: "中".repeat(800) });
+    expect(last.status).not.toBe(431);
+  } finally {
+    await host.close();
+  }
+});

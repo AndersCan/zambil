@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { maxHrefLength, maxSteps } from "./playground-query.ts";
-import type { PlaygroundTurn, SimulateRequest, SimulateSession } from "../server/host-types.ts";
+import { maxHrefLength, maxSteps, playgroundHref } from "./playground-query.ts";
+import type {
+  PlaygroundStep,
+  PlaygroundTurn,
+  SimulateRequest,
+  SimulateSession,
+} from "../server/host-types.ts";
 import { routePlayground, type RoutePlaygroundOptions } from "./route-playground.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Note } from "@zambil/core/note";
@@ -190,6 +195,25 @@ describe("routePlayground: long prompt notice", () => {
       notice: "This prompt does not fit in the address. Shorten it to go on.",
       draft: prompt,
     });
+  });
+
+  test("an add whose plain address fits but whose CRLF form does not gets the long-prompt notice", async () => {
+    const { options } = fakeOptions();
+    // Three prompts, each with 799 line breaks: plain, the address is under maxHrefLength; sent as CRLF by the form, it is over.
+    const prompt = `x${"\n".repeat(799)}`;
+    const steps: PlaygroundStep[] = [
+      { kind: "prompt", prompt },
+      { kind: "prompt", prompt },
+      { kind: "prompt", prompt },
+    ];
+    const plainHref = playgroundHref({ steps, folder: undefined });
+    expect(plainHref.length).toBeLessThan(maxHrefLength);
+    const encoded = encodeURIComponent(`prompt:${prompt}`);
+    const query = `step=${encoded}&step=${encoded}&step=${encoded}&do=prompt&prompt=hello`;
+    const body = bodyOf(await routePlayground(query, options));
+    expect(body.match(/<p class="playground-notice">([^<]*)<\/p>/)?.[1]).toBe(
+      "This prompt does not fit in the address. Shorten it to go on.",
+    );
   });
 
   test("an add refused for a full session keeps the full notice and the prompt as the draft", async () => {
