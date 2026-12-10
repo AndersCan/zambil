@@ -45,7 +45,6 @@ describe("createNoteText (contract)", () => {
         reload: () => left("the repo is broken"),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -69,7 +68,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -94,7 +92,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -124,7 +121,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -148,7 +144,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -177,7 +172,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -204,7 +198,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -225,7 +218,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -246,7 +238,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -271,7 +262,6 @@ describe("createNoteText (contract)", () => {
           clockReads += 1;
           return fixedNow();
         },
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -294,7 +284,6 @@ describe("createNoteText (contract)", () => {
         },
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -320,7 +309,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(left("the embedding model is not loaded")),
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -346,7 +334,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.reject("the index file is locked"),
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -378,7 +365,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -402,7 +388,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -431,7 +416,6 @@ describe("createNoteText (contract)", () => {
         reload: () => reloadFrom(root),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -455,7 +439,6 @@ describe("createNoteText (contract)", () => {
         reload: () => left("the repo is broken"),
         index: indexOk,
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
