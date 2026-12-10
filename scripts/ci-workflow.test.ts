@@ -54,11 +54,15 @@ function git(dir: string, ...args: string[]): string {
 
 interface WritePackageOptions {
   version: string;
+  /** Adds a runtime dependency, a change to the package beyond its version. */
+  addsDependency?: boolean;
 }
 
 function writePackage(dir: string, options: WritePackageOptions): void {
   mkdirSync(join(dir, "apps/cli/src"), { recursive: true });
-  writeFileSync(join(dir, "apps/cli/package.json"), `{\n  "version": "${options.version}"\n}\n`);
+  const dependency = options.addsDependency ? `,\n  "dependencies": { "left-pad": "1.3.0" }` : "";
+  const text = `{\n  "version": "${options.version}"${dependency}\n}\n`;
+  writeFileSync(join(dir, "apps/cli/package.json"), text);
 }
 
 interface PullRequestRepoOptions {
@@ -72,6 +76,8 @@ interface PullRequestRepoOptions {
   prAddsChangelogSection?: boolean;
   /** Edits the source file on the pull request. A release pull request edits none. Defaults to true. */
   prEditsSource?: boolean;
+  /** Adds a runtime dependency to apps/cli/package.json on the pull request. */
+  prAddsDependency?: boolean;
 }
 
 interface PullRequestRepo {
@@ -100,7 +106,10 @@ function repoWithPullRequest(options: PullRequestRepoOptions): PullRequestRepo {
   git(dir, "commit", "-q", "-m", "Fork point");
 
   git(dir, "checkout", "-q", "-b", "pr");
-  writePackage(dir, { version: options.prVersion });
+  writePackage(dir, {
+    version: options.prVersion,
+    addsDependency: options.prAddsDependency ?? false,
+  });
   if (options.prEditsSource ?? true) {
     writeFileSync(join(dir, "apps/cli/src/cli.ts"), "export const v = 2;\n");
   }
@@ -213,6 +222,20 @@ test("a release pull request that also changes apps/cli source with no bump file
     prVersion: "0.3.0",
     prDeletesBumpFile: true,
     prAddsChangelogSection: true,
+  });
+  const result = runBumpCheck(repo, { bumpyExitCode: 1 });
+  expect(result).toEqual({ status: 1, bumpyRan: false });
+});
+
+test("a release pull request that also adds a dependency to apps/cli/package.json fails without the bump check", () => {
+  const repo = repoWithPullRequest({
+    forkVersion: "0.2.0",
+    mainVersion: "0.2.0",
+    prVersion: "0.3.0",
+    prDeletesBumpFile: true,
+    prAddsChangelogSection: true,
+    prEditsSource: false,
+    prAddsDependency: true,
   });
   const result = runBumpCheck(repo, { bumpyExitCode: 1 });
   expect(result).toEqual({ status: 1, bumpyRan: false });
