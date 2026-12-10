@@ -78,6 +78,23 @@ describe("findDuplicatePairs", () => {
     ]);
   });
 
+  test("keeps each pair of two notes that share a name with a third note", async () => {
+    const sameA = { ...note("same", { description: "Same text." }), path: "a/same.md" };
+    const sameB = { ...note("same", { description: "Same text." }), path: "b/same.md" };
+    const other = note("other", { description: "Other text." });
+    const { scorer } = tableScorer({
+      "Same text.": { same: 0.95, other: 0.95 },
+      "Other text.": { same: 0.95 },
+    });
+    const pairs = await findDuplicatePairs(repoOf([sameA, sameB, other]), { score: scorer });
+    const paths = pairs.map((pair) => [pair.first.path, pair.second.path]);
+    expect(paths.toSorted((first, second) => String(first).localeCompare(String(second)))).toEqual([
+      ["a/same.md", "b/same.md"],
+      ["other.md", "a/same.md"],
+      ["other.md", "b/same.md"],
+    ]);
+  });
+
   test("keeps a pair scoring exactly 0.8, and drops one just below", async () => {
     const a = note("alpha", { description: "A." });
     const b = note("beta", { description: "B." });

@@ -25,9 +25,9 @@ export interface FindDuplicatePairsOptions {
   score: DescriptionScorer;
 }
 
-/** Score descending, then first name, then second name. Two pairs never share both names, so the last check always decides. */
+/** By name, then by path for two notes that share a name. */
 function byName(first: Note, second: Note): number {
-  return first.name.localeCompare(second.name);
+  return first.name.localeCompare(second.name) || first.path.localeCompare(second.path);
 }
 
 function bestFirst(first: DuplicatePair, second: DuplicatePair): number {
@@ -57,7 +57,7 @@ export async function findDuplicatePairs(
       if (match.note.path === note.path || match.score < duplicateScore) continue;
       const pair: [Note, Note] = [note, match.note];
       const [first, second] = pair.sort(byName);
-      const key = `${first.name}\n${second.name}`;
+      const key = `${first.path}\n${second.path}`;
       const score = Math.max(match.score, pairs.get(key)?.score ?? 0);
       pairs.set(key, { first, second, score });
     }
