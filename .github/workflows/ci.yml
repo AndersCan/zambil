@@ -52,6 +52,13 @@ jobs:
           # Bump files left on the pull request. README.md is not a bump file.
           left=$(git ls-tree -r --name-only "$HEAD_SHA" -- .bumpy | grep -E '^\.bumpy/.+\.md$' | grep -vx '\.bumpy/README\.md' || true)
           if [ "$base" != "$head" ] && [ -n "$deleted" ] && [ -z "$left" ] && [ "$section" -gt 0 ]; then
+            # The deleted bump files covered changes already merged. A source change here has no bump file.
+            source=$(git diff --name-only "$fork" "$HEAD_SHA" -- apps/cli ':!apps/cli/package.json' ':!apps/cli/CHANGELOG.md' ':!apps/cli/README.md')
+            if [ -n "$source" ]; then
+              echo "This release changes apps/cli source with no bump file:"
+              echo "$source"
+              exit 1
+            fi
             echo "This pull request releases $head."
             exit 0
           fi
