@@ -11,6 +11,9 @@ describe("zambilCommandPattern", () => {
     ["a backslash before the program", "\\zambil hook"],
     ["a backslash before the program after a ;", "echo x; \\zambil hook"],
     ["a backslash inside the program name", "z\\ambil hook"],
+    ["a $ before a $( inside double quotes", 'echo "$5 $(date); zambil hook x"'],
+    ["a $( ) closed right after the hook", 'echo "$(zambil hook)"'],
+    ["a $( ) closed right after the hook, then a ;", 'echo "$(zambil hook)"; x'],
   ])("finds the zambil hook after %s", (_case, command) => {
     expect(zambilCommandPattern.test(command)).toBe(true);
   });
