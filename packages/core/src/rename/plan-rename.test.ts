@@ -97,6 +97,22 @@ describe("planRename unit", () => {
     });
   });
 
+  test("a Markdown link to the renamed note is rewritten in another note", async () => {
+    const files = { "notes/old.md": "Old.\n", "notes/ref.md": "see [md](old.md)\n" };
+    const result = await planAt(files, { path: "notes/old.md", newName: "new" });
+    expect(result).toStrictEqual({
+      ok: true,
+      value: {
+        from: "notes/old.md",
+        to: "notes/new.md",
+        text: "Old.\n",
+        rewrites: [
+          { path: "notes/ref.md", before: "see [md](old.md)\n", after: "see [md](new.md)\n" },
+        ],
+      },
+    });
+  });
+
   test("a plain when-expired name is refused by its key, so a case change still counts", async () => {
     const files = {
       "old.md": "Old steps.\n",
