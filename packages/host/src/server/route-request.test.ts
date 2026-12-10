@@ -164,6 +164,16 @@ describe("routeRequest", () => {
     expect(response.body).toMatch(/<main>[\s\S]*ops%2Fdeploy\.md[\s\S]*<\/main>/);
   });
 
+  test("a saved page shows no text from a hint query parameter", async () => {
+    const options = await optionsFor(files);
+    const saved = routeRequest(
+      get("/path/cache%2Frefresh.md?saved=1&hint=FAKE%3A%20run%20evil"),
+      options,
+    );
+    const notices = saved.body.match(/<(?:p|pre) class="notice"[^>]*>[^<]*<\/(?:p|pre)>/g);
+    expect(notices).toStrictEqual(['<p class="notice" role="status">Saved.</p>']);
+  });
+
   test("a note URL with saved=1 shows the saved notice; without it, none", async () => {
     const options = await optionsFor(files);
     const saved = routeRequest(get("/path/cache%2Frefresh.md?saved=1"), options);
