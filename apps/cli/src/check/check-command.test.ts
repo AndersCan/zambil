@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
 import { homedir, tmpdir } from "node:os";
-import { mkdir, mkdtemp, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { checkCommand } from "./check-command.ts";
+import type { CliConfig } from "../config.ts";
 import { harness } from "../harness.ts";
+import { installCommand } from "../install/install-command.ts";
+import { mainPath } from "../install/link-hint.ts";
 import { join } from "node:path";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 
@@ -101,11 +104,15 @@ describe("checkCommand", () => {
       output,
       now: new Date(),
     });
+    const settings = "/home/ada/.config/opencode/zambil.json";
+    const plugin = "/home/ada/.config/opencode/plugins/zambil.ts";
     expect({ code, printed: printed.join("") }).toEqual({
       code: 1,
       printed: [
+        `${settings}: warning: ${settings} has no zambil hook, so no note reaches OpenCode.`,
+        `${settings}: warning: The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`,
         'typo.md: error: `hooks` names "SessionStart", but zambil has no such hook. Its hooks are session-start, prompt, subagent-start',
-        "1 error and 0 warnings in 1 note.",
+        "1 error and 2 warnings in 1 note.",
         "",
       ].join("\n"),
     });
@@ -185,5 +192,107 @@ describe("checkCommand", () => {
         "",
       ].join("\n"),
     });
+  });
+});
+
+const silentOutput = { write: () => {}, error: () => {} };
+const quietInput = { readAll: () => Promise.resolve("") };
+const checkDate = new Date(2026, 11, 10);
+
+/** A home folder where `zambil install --harness opencode --offline` ran, with zambil linked on the PATH. */
+async function openCodeHome(): Promise<{
+  config: CliConfig;
+  repo: string;
+  bin: string;
+  opencode: string;
+}> {
+  const home = await mkdtemp(join(tmpdir(), "zambil-check-opencode-"));
+  const bin = join(home, ".local", "bin");
+  await mkdir(bin, { recursive: true });
+  await symlink(mainPath(), join(bin, "zambil"));
+  const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
+  const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
+  const opencode = join(home, "opencode");
+  const config: CliConfig = { environment, opencodeConfigFolder: opencode, searchPath: [bin] };
+  const args = ["--repo", repo, "--offline", "--harness", "opencode"];
+  const code = await installCommand.run({
+    args,
+    config,
+    input: quietInput,
+    output: silentOutput,
+    now: checkDate,
+  });
+  if (code !== 0) throw new Error(`zambil install --harness opencode exited with ${code}`);
+  return { config, repo, bin, opencode };
+}
+
+interface CheckWithOptions {
+  args: string[];
+}
+
+async function checkWith(
+  config: CliConfig,
+  options: CheckWithOptions,
+): Promise<{ code: number; printed: string }> {
+  const printed: string[] = [];
+  const output = {
+    write: (text: string) => printed.push(text),
+    error: (text: string) => printed.push(text),
+  };
+  const code = await checkCommand.run({
+    args: options.args,
+    config,
+    input: quietInput,
+    output,
+    now: checkDate,
+  });
+  return { code, printed: printed.join("") };
+}
+
+describe("checkCommand with --harness opencode", () => {
+  test("prints no warning when the OpenCode hooks, plugin and zambil command are in place", async () => {
+    const setup = await openCodeHome();
+    const result = await checkWith(setup.config, {
+      args: ["--repo", setup.repo, "--harness", "opencode"],
+    });
+    expect(result).toEqual({ code: 0, printed: "1 note, no problems.\n" });
+  });
+
+  test("warns when the OpenCode plugin is missing, so the hook cannot run", async () => {
+    const setup = await openCodeHome();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    await rm(plugin);
+    const result = await checkWith(setup.config, {
+      args: ["--repo", setup.repo, "--harness", "opencode"],
+    });
+    const settings = join(setup.opencode, "zambil.json");
+    expect(result).toEqual({
+      code: 0,
+      printed: [
+        `${settings}: warning: The zambil hooks for OpenCode in ${settings} do not match what zambil install writes now.`,
+        `${settings}: warning: The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`,
+        "0 errors and 2 warnings in 1 note.",
+        "",
+      ].join("\n"),
+    });
+  });
+
+  test("warns when the zambil command that the hooks run is gone", async () => {
+    const setup = await openCodeHome();
+    await rm(join(setup.bin, "zambil"));
+    const result = await checkWith(setup.config, {
+      args: ["--repo", setup.repo, "--harness", "opencode"],
+    });
+    expect(result).toEqual({
+      code: 0,
+      printed: expect.stringContaining("warning: The hooks run"),
+    });
+  });
+
+  test("gives no OpenCode warning when the default harness is checked", async () => {
+    const setup = await openCodeHome();
+    await rm(join(setup.opencode, "plugins", "zambil.ts"));
+    const result = await checkWith(setup.config, { args: ["--repo", setup.repo] });
+    expect(result).toEqual({ code: 0, printed: "1 note, no problems.\n" });
   });
 });
