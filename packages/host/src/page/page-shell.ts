@@ -66,10 +66,10 @@ function scriptSource(script: string): string {
 }
 
 /**
- * The content security policy: `default-src 'none'`, scripts from this host or the search key and reload scripts by their sha256,
- * by their sha256, `'self'` for the editor script served at `/assets/editor.js`, inline styles, images from this host, `https:` and `data:`, `connect-src 'self'`,
- * and `base-uri`, `frame-ancestors` set to `'none'`, and `form-action 'self'`, so the search form can
- * submit.
+ * The content security policy: `default-src 'none'`, scripts from this host (`'self'`, for the editor
+ * script served at `/assets/editor.js`) or the search key and reload scripts by their sha256, inline
+ * styles, images from this host, `https:` and `data:`, `connect-src 'self'`, `base-uri` and
+ * `frame-ancestors` set to `'none'`, and `form-action 'self'`, so the search form can submit.
  */
 export function reloadPolicy(): string {
   const searchKeyHash = scriptSource(searchKeyScript);
