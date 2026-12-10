@@ -166,4 +166,18 @@ describe("simulateSession", () => {
     });
     expect(turns[1]?.notes).toEqual([{ name: "both", form: "content" }]);
   });
+
+  test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
+    const repo = await repoOf({
+      "Deploy.md":
+        "---\ndescription: How to deploy.\naliases: [ship]\n---\n## Steps\nRun the deploy.\n",
+    });
+    const turns = await simulateSession(repo, {
+      steps: [{ kind: "prompt", prompt: "Do z:ship#Steps now" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]?.notes).toEqual([{ name: "Deploy", form: "content" }]);
+  });
 });

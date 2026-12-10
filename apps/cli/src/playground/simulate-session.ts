@@ -60,11 +60,17 @@ function runHook(repo: ConfigurationRepo, run: HookRun): HookAnswer {
   return answerHook(repo, hook);
 }
 
+/** Every note's filename and alias, by `nameKey`, to the note's filename. A filename wins over an alias. */
 function noteNames(repo: ConfigurationRepo): Map<string, string> {
   const names = new Map<string, string>();
   for (const note of repo.notes) {
-    const key = nameKey(note.name);
-    names.set(key, note.name);
+    names.set(nameKey(note.name), note.name);
+  }
+  for (const note of repo.notes) {
+    for (const alias of note.aliases) {
+      const key = nameKey(alias);
+      if (!names.has(key)) names.set(key, note.name);
+    }
   }
   return names;
 }
