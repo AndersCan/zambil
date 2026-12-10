@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
-import { readInput } from "./read-input.ts";
+import { readPluginInput } from "./plugin-wire.ts";
+
+function readInput(text: string) {
+  return readPluginInput(text, { installHint: "zambil install --harness opencode" });
+}
 
 const folder = "/home/u/proj";
 const session = { sessionId: "ses_A" };

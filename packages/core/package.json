@@ -32,6 +32,7 @@
     "./parse-link-target": "./src/properties/parse-link-target.ts",
     "./parse-note": "./src/note/parse-note.ts",
     "./parse-questions": "./src/widgets/parse-questions.ts",
+    "./plugin-wire": "./src/plugin-wire.ts",
     "./plan-rename": "./src/rename/plan-rename.ts",
     "./project-place": "./src/scope/project-place.ts",
     "./question": "./src/widgets/question.ts",
@@ -46,7 +47,8 @@
     "./set-answer": "./src/widgets/set-answer.ts",
     "./split-frontmatter": "./src/properties/split-frontmatter.ts",
     "./write-test-repo": "./src/repo/write-test-repo.ts",
-    "./zambil-command-pattern": "./src/zambil-command-pattern.ts"
+    "./zambil-command-pattern": "./src/zambil-command-pattern.ts",
+    "./zambil-json": "./src/zambil-json.ts"
   },
   "dependencies": {
     "js-yaml": "catalog:"

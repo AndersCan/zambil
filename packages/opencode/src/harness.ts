@@ -1,9 +1,13 @@
-import { connectHooks, type ConnectOptions, disconnectHooks, reportHooks } from "./hooks-file.ts";
-import { type Harness, hookNames, type WriteOutputOptions } from "@zambil/core/harness";
+import {
+  connectHooks,
+  type ConnectOptions,
+  disconnectHooks,
+  reportHooks,
+} from "@zambil/core/zambil-json";
+import { type Harness, type HarnessEnvironment, hookNames } from "@zambil/core/harness";
+import { readPluginInput, writeWireOutput } from "@zambil/core/plugin-wire";
 import { isZambilPlugin, opencodePlugin } from "./plugin.ts";
-import { readInput, wireVersion } from "./read-input.ts";
 import { configFolder } from "./config-folder.ts";
-import type { HarnessEnvironment } from "@zambil/core/harness";
 import { isHookName } from "@zambil/core/is-hook-name";
 import { join } from "node:path";
 import { right } from "@zambil/core/either";
@@ -11,15 +15,6 @@ import { right } from "@zambil/core/either";
 /** zambil's own settings file, `zambil.json`, which the plugin reads. */
 function settingsPath(environment: HarnessEnvironment): string {
   return join(configFolder(environment), "zambil.json");
-}
-
-/** The standard output that the plugin reads. It is empty when there is nothing to say. */
-function writeOutput(options: WriteOutputOptions): string {
-  const { context, systemMessage = "" } = options.result;
-  if (context === "" && systemMessage === "") return "";
-  const output: Record<string, unknown> = { v: wireVersion, context };
-  if (systemMessage !== "") output.systemMessage = systemMessage;
-  return JSON.stringify(output);
 }
 
 /**
@@ -43,8 +38,8 @@ export const opencodeHarness: Harness = {
   showsMessage: false,
   startsAtFirstPrompt: true,
   hooks: hookNames,
-  readInput,
-  writeOutput,
+  readInput: (raw) => readPluginInput(raw, { installHint: "zambil install --harness opencode" }),
+  writeOutput: writeWireOutput,
   zambilNameOf: (hookEvent) => (isHookName(hookEvent) ? hookEvent : undefined),
   connect: (settings, options: ConnectOptions) => right(connectHooks(settings, options)),
   disconnect: disconnectHooks,
