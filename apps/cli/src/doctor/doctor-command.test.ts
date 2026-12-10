@@ -55,7 +55,7 @@ async function installedSetup(): Promise<Setup> {
   const claude = join(home, ".claude");
   const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
-  const config = { environment, claudeConfigFolder: claude, searchPath: [bin] };
+  const config = { environment, variables: { CLAUDE_CONFIG_DIR: claude }, searchPath: [bin] };
   const args = ["--repo", repo, "--offline"];
   const code = await installCommand.run({ args, config, input, output: silent, now });
   if (code !== 0) throw new Error(`zambil install exited with ${code}`);
@@ -72,7 +72,7 @@ async function openCodeSetup(): Promise<OpenCodeSetup> {
   const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
   const opencode = join(home, "opencode");
-  const config = { environment, opencodeConfigFolder: opencode, searchPath: [bin] };
+  const config = { environment, variables: { OPENCODE_CONFIG_DIR: opencode }, searchPath: [bin] };
   const args = ["--repo", repo, "--offline", "--harness", "opencode"];
   const code = await installCommand.run({ args, config, input, output: silent, now });
   if (code !== 0) throw new Error(`zambil install --harness opencode exited with ${code}`);
@@ -355,6 +355,25 @@ describe("zambil doctor", () => {
     );
   });
 
+  test("leaves out the OpenCode check when its folder cannot be read and zambil never wrote there", async () => {
+    const setup = await installedSetup();
+    const notAFolder = join(setup.home, "opencode-file");
+    await writeFile(notAFolder, "not a folder");
+    const variables = { ...setup.config.variables, OPENCODE_CONFIG_DIR: notAFolder };
+    const results = await runChecks(
+      { ...setup.config, variables },
+      { repoFlag: undefined, nodeVersion: "24.1.0" },
+    );
+    const mentions = results.filter((result) => result.text.includes(notAFolder));
+    expect({
+      mentions,
+      defaultChecked: results.some((r) => r.text.includes(setup.settings)),
+    }).toEqual({
+      mentions: [],
+      defaultChecked: true,
+    });
+  });
+
   test("reports a missing, edited or foreign OpenCode plugin, each with the OpenCode install command", async () => {
     const setup = await openCodeSetup();
     const plugin = join(setup.opencode, "plugins", "zambil.ts");
@@ -405,7 +424,7 @@ describe("zambil doctor", () => {
     const setup = await installedSetup();
     const opencode = join(setup.home, "opencode");
     const args = ["--repo", setup.repo, "--offline", "--harness", "opencode"];
-    const config = { ...setup.config, opencodeConfigFolder: opencode };
+    const config = { ...setup.config, variables: { OPENCODE_CONFIG_DIR: opencode } };
     await installCommand.run({ args, config, input, output: silent, now });
     const results = await runChecks(config, { repoFlag: undefined, nodeVersion: "24.1.0" });
     expect({

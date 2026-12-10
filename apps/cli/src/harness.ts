@@ -1,76 +1,60 @@
 // The only file in apps/cli that names a harness. Every other file takes the harness from here.
+import type { Harness, HarnessEnvironment } from "@zambil/core/harness";
 import { left, right } from "@zambil/core/either";
 import { claudeCodeHarness } from "@zambil/claude-code/harness";
 import type { CliConfig } from "./config.ts";
 import type { Either } from "@zambil/core/either";
-import type { Harness } from "@zambil/core/harness";
-import { join } from "node:path";
 import { opencodeHarness } from "@zambil/opencode/harness";
-import { saveSkillName } from "@zambil/claude-code/save-skill";
-export { isZambilPlugin, opencodePlugin } from "@zambil/opencode/plugin";
 
-/** The harnesses that zambil connects. */
-export type HarnessId = "claude-code" | "opencode";
-
-export const harnessIds: readonly HarnessId[] = ["claude-code", "opencode"];
+/** The harnesses that zambil connects. The first one is the default. */
+export const harnesses: readonly Harness[] = [claudeCodeHarness, opencodeHarness];
 
 /** The harness that the commands use without `--harness`. */
-export const defaultHarnessId: HarnessId = "claude-code";
-
-export function isClaudeCode(id: HarnessId): boolean {
-  return id === "claude-code";
-}
-
-export function isOpenCode(id: HarnessId): boolean {
-  return id === "opencode";
-}
-
-/** The harness that zambil connects to by default, and the one that the commands without `--harness` use. */
 export const harness: Harness = claudeCodeHarness;
 
-/** The adapter of a harness. */
-export function harnessOf(id: HarnessId): Harness {
-  return id === "opencode" ? opencodeHarness : claudeCodeHarness;
+/** The `--harness` value of each harness. */
+const harnessIds: readonly string[] = harnesses.map((each) => each.id);
+
+const idChoices = harnessIds.join("|");
+
+/** `--harness` in a usage line, with every harness that it takes. */
+export const harnessUsage = `[--harness ${idChoices}]`;
+
+/** The `--harness` value of a harness, with `(default)` after the default one. */
+function describeId(adapter: Harness): string {
+  return adapter === harness ? `${adapter.id} (default)` : adapter.id;
 }
 
-/** Reads `--harness`. Without it, the harness is Claude Code. */
-export function parseHarnessId(value: string | undefined): Either<string, HarnessId> {
-  if (value === undefined) return right(defaultHarnessId);
-  const found = harnessIds.find((id) => id === value);
-  if (found === undefined) {
-    const names = harnessIds.join(" or ");
-    return left(`--harness takes ${names}, not "${value}".`);
-  }
+const describedIds = harnesses.map((each) => describeId(each));
+
+const describedChoices = describedIds.join(" or ");
+
+/** The help text of `--harness`. */
+export const harnessHelp = `The harness: ${describedChoices}.`;
+
+const idNames = harnessIds.join(" or ");
+
+/** Reads `--harness`. Without it, the harness is the default one. */
+export function parseHarness(value: string | undefined): Either<string, Harness> {
+  if (value === undefined) return right(harness);
+  const found = harnesses.find((each) => each.id === value);
+  if (found === undefined) return left(`--harness takes ${idNames}, not "${value}".`);
   return right(found);
 }
 
-/** The harness folder: `CLAUDE_CONFIG_DIR`, or `~/.claude`, the same as Claude Code reads. */
-function harnessFolder(config: CliConfig): string {
-  return config.claudeConfigFolder ?? join(config.environment.home, ".claude");
+/** The `--harness` flag that picks a harness, with a space before it. Empty for the default harness. */
+export function harnessFlag(adapter: Harness): string {
+  return adapter === harness ? "" : ` --harness ${adapter.id}`;
 }
 
-/** The OpenCode folder: `OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`. */
-function opencodeFolder(config: CliConfig): string {
-  return (
-    config.opencodeConfigFolder ??
-    join(config.environment.configHome ?? join(config.environment.home, ".config"), "opencode")
-  );
+/** What a harness reads to find its files. */
+export function harnessEnvironment(config: CliConfig): HarnessEnvironment {
+  const { home, configHome } = config.environment;
+  const variables = config.variables ?? {};
+  return configHome === undefined ? { home, variables } : { home, configHome, variables };
 }
 
-/** The settings of the harness, where its hooks go: Claude Code's `settings.json`, or zambil's `zambil.json` for OpenCode. */
-export function settingsPath(config: CliConfig, id: HarnessId = "claude-code"): string {
-  if (id === "opencode") return join(opencodeFolder(config), "zambil.json");
-  return join(harnessFolder(config), "settings.json");
+/** The settings file of a harness, where its hooks go. */
+export function settingsPath(config: CliConfig, adapter: Harness = harness): string {
+  return adapter.settingsPath(harnessEnvironment(config));
 }
-
-/** The OpenCode plugin that zambil writes, which runs the hooks in `zambil.json`. */
-export function pluginPath(config: CliConfig): string {
-  return join(opencodeFolder(config), "plugins", "zambil.ts");
-}
-
-/** The `SKILL.md` of the skill that earlier versions of zambil wrote. */
-export function saveSkillPath(config: CliConfig): string {
-  return join(harnessFolder(config), "skills", saveSkillName, "SKILL.md");
-}
-
-export { isWrittenSaveSkill, saveSkillName, saveSkillText } from "@zambil/claude-code/save-skill";

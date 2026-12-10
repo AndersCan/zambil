@@ -1,7 +1,7 @@
 import { checkRepoCanBeSaved, rememberRepo } from "../user-config/remember-repo.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { createNotesFolder, folderState } from "./notes-folder.ts";
-import { harness, harnessOf, parseHarnessId } from "../harness.ts";
+import { harness, harnessUsage, parseHarness } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import { join, relative } from "node:path";
 import type { CliConfig } from "../config.ts";
@@ -161,9 +161,9 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const { values, positionals } = parsed.value;
-  const harnessId = parseHarnessId(values.harness);
-  if (!harnessId.ok) {
-    output.error(`${harnessId.error}\n${initCommand.usage}\n`);
+  const picked = parseHarness(values.harness);
+  if (!picked.ok) {
+    output.error(`${picked.error}\n${initCommand.usage}\n`);
     return 2;
   }
   const given = givenFolder(positionals, { repo: values.repo });
@@ -215,7 +215,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   const setUp = await setUpHarness(repo.value, {
     zambilPath,
     network,
-    harness: harnessId.value,
+    harness: picked.value,
     run: options,
   });
   if (!setUp.ok) {
@@ -224,7 +224,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
   }
   const level = reportProblems(repo.value, { output });
   const vault = await findObsidianVault(root);
-  const harnessName = harnessOf(harnessId.value).name;
+  const harnessName = picked.value.name;
   output.write(nextSteps({ outcome, folder: folder.value, level, vault, harnessName }));
   return level === "errors" ? 1 : 0;
 }
@@ -232,8 +232,7 @@ async function runInit(options: CommandRunOptions): Promise<ExitCode> {
 /** `zambil init`: sets up zambil for a new user in one run. */
 export const initCommand: Command = {
   summary: `Set up zambil: a notes folder, the user config file and the ${harness.name} hooks.`,
-  usage:
-    "Usage: zambil init [<folder>] [--repo <folder>] [--offline] [--harness claude-code|opencode]",
+  usage: `Usage: zambil init [<folder>] [--repo <folder>] [--offline] ${harnessUsage}`,
   details: [
     "It uses <folder>, or the repo that zambil already knows, or ~/zambil-notes. It creates the folder if it is missing.",
     `In a new or empty folder, it writes one starter note that shows up in the next ${harness.name} session. Hidden entries such as .obsidian do not count.`,

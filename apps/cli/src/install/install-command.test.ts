@@ -7,7 +7,7 @@ import type { Command } from "../command.ts";
 import { existsSync } from "node:fs";
 import { hookCommandLine } from "./hook-line/hook-command-line.ts";
 import { installCommand } from "./install-command.ts";
-import { saveSkillText } from "../harness.ts";
+import { saveSkillText } from "@zambil/claude-code/save-skill";
 import { tmpdir } from "node:os";
 import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -63,7 +63,7 @@ async function testMachine(): Promise<Machine> {
   const nodeFolders = await writeNode(home);
   const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
   const searchPath = ["relative/bin", bin, nodeFolders[0] ?? ""];
-  const config = { environment, claudeConfigFolder: claude, searchPath };
+  const config = { environment, variables: { CLAUDE_CONFIG_DIR: claude }, searchPath };
   const skill = join(claude, "skills", "zambil-save", "SKILL.md");
   const userConfig = join(home, ".config", "zambil", "config.json");
   return { config, repo, settings, skill, zambil, userConfig, nodeFolders };

@@ -9,7 +9,10 @@ import {
 import { eventOf, nameOf } from "./hook-names/hook-names.ts";
 import { formatHookOutput, formatSystemMessage } from "./format-hook-output.ts";
 import { installHooks, listZambilHooks, uninstallHooks } from "./install/settings-hooks.ts";
+import { isWrittenSaveSkill, saveSkillName } from "./install/save-skill.ts";
 import { left, right } from "@zambil/core/either";
+import { configFolder } from "./install/config-folder.ts";
+import { join } from "node:path";
 import { parseHookInput } from "./hook-input/parse-hook-input.ts";
 /** The standard output of one Claude Code hook. It is empty when there is nothing to say. */
 function writeOutput(options: WriteOutputOptions): string {
@@ -32,7 +35,20 @@ interface ConnectOptions {
  * and connects `zambil hook` to the Claude Code hook events in the user settings.
  */
 export const claudeCodeHarness: Harness = {
+  id: "claude-code",
   name: "Claude Code",
+  settingsPath: (environment) => join(configFolder(environment), "settings.json"),
+  ownsSettingsFile: false,
+  files: () => [],
+  oldFiles: (environment) => [
+    {
+      name: "the zambil-save skill",
+      path: join(configFolder(environment), "skills", saveSkillName, "SKILL.md"),
+      isZambils: isWrittenSaveSkill,
+    },
+  ],
+  showsMessage: true,
+  startsAtFirstPrompt: false,
   hooks: hookNames,
   readInput: parseHookInput,
   writeOutput,

@@ -5,7 +5,7 @@ import type { Command } from "../command.ts";
 import { existsSync } from "node:fs";
 import { installCommand } from "./install-command.ts";
 import { join } from "node:path";
-import { saveSkillPath, saveSkillText } from "../harness.ts";
+import { saveSkillText } from "@zambil/claude-code/save-skill";
 import { tmpdir } from "node:os";
 import { uninstallCommand } from "./uninstall-command.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -43,7 +43,7 @@ describe("harness choices in install and uninstall", () => {
     await run(installCommand, config, ["--repo", repo, "--offline"]);
     const claudeSettings = await readFile(join(home, ".claude", "settings.json"), "utf8");
     const opencode = await mkdtemp(join(tmpdir(), "zambil-choices-oc-"));
-    await run(installCommand, { ...config, opencodeConfigFolder: opencode }, [
+    await run(installCommand, { ...config, variables: { OPENCODE_CONFIG_DIR: opencode } }, [
       "--repo",
       repo,
       "--offline",
@@ -59,11 +59,11 @@ describe("harness choices in install and uninstall", () => {
 
   test("install for OpenCode keeps the zambil-save skill, and install for the default harness removes it", async () => {
     const { config, repo, home } = await testMachine();
-    const skill = saveSkillPath({ ...config, claudeConfigFolder: join(home, ".claude") });
+    const skill = join(home, ".claude", "skills", "zambil-save", "SKILL.md");
     await mkdir(join(skill, ".."), { recursive: true });
     await writeFile(skill, saveSkillText({ repoRoot: repo }));
     const opencode = await mkdtemp(join(tmpdir(), "zambil-choices-oc-"));
-    await run(installCommand, { ...config, opencodeConfigFolder: opencode }, [
+    await run(installCommand, { ...config, variables: { OPENCODE_CONFIG_DIR: opencode } }, [
       "--repo",
       repo,
       "--offline",
@@ -82,7 +82,7 @@ describe("harness choices in install and uninstall", () => {
   test("uninstall for OpenCode keeps zambil.json when it still holds other settings", async () => {
     const { config, repo } = await testMachine();
     const opencode = await mkdtemp(join(tmpdir(), "zambil-choices-oc-"));
-    const openCodeConfig = { ...config, opencodeConfigFolder: opencode };
+    const openCodeConfig = { ...config, variables: { OPENCODE_CONFIG_DIR: opencode } };
     const hooks = join(opencode, "zambil.json");
     await run(installCommand, openCodeConfig, [
       "--repo",

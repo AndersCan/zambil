@@ -1,6 +1,6 @@
 import type { CheckLevel, CheckResult } from "./check-result.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, pluginPath, settingsPath } from "../harness.ts";
+import { harness, harnessEnvironment, harnesses, settingsPath } from "../harness.ts";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { checkHooks } from "./check-hooks.ts";
 import { checkNode } from "./check-node.ts";
@@ -10,6 +10,7 @@ import { checkSimilar } from "./check-similar.ts";
 import { checkUserConfig } from "./check-user-config.ts";
 import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
+import type { Harness } from "@zambil/core/harness";
 import { existsSync } from "node:fs";
 import { findOnPath } from "../install/find-on-path.ts";
 import { readSettings } from "../install/settings-file.ts";
@@ -38,20 +39,15 @@ export async function runChecks(
     repo === undefined
       ? Promise.resolve(needsRepo("Similar notes"))
       : checkSimilar(repo, { environment: config.environment, repoFlag });
-  const openCode = openCodeInstalled(config);
-  // With OpenCode and no hooks of the default harness, its check would only report that it is not set up.
-  const claudeCode = !openCode || (await claudeCodeHooksInstalled(config));
-  const [link, claudeHooks, openCodeHooks, similar] = await Promise.all([
+  const checked = await checkedHarnesses(config);
+  const [link, hooks, similar] = await Promise.all([
     checkZambilLink(zambilPath, {
       searchPath: config.searchPath ?? [],
       home: config.environment.home,
     }),
-    claudeCode
-      ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "claude-code" })
-      : undefined,
-    openCode
-      ? checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "opencode" })
-      : undefined,
+    Promise.all(
+      checked.map((each) => checkHooks({ config, repo, zambilPath, repoFlag, harness: each })),
+    ),
     similarCheck,
   ]);
   return [
@@ -60,23 +56,50 @@ export async function runChecks(
     checkUserConfig(config, { repoFlag }),
     folder.result,
     notes,
-    ...(claudeHooks === undefined ? [] : [claudeHooks]),
-    ...(openCodeHooks === undefined ? [] : [openCodeHooks]),
+    ...hooks,
     similar,
   ];
 }
 
-/** Whether OpenCode has zambil's plugin or hooks file, which `zambil install --harness opencode` writes. */
-function openCodeInstalled(config: CliConfig): boolean {
-  return existsSync(pluginPath(config)) || existsSync(settingsPath(config, "opencode"));
+function unsafeExists(path: string): boolean {
+  return existsSync(path);
 }
 
-/** Whether the default harness's settings hold a zambil hook. A file that cannot be read counts as yes, so its check reports why. */
-async function claudeCodeHooksInstalled(config: CliConfig): Promise<boolean> {
-  const settings = await readSettings(settingsPath(config, "claude-code"));
+/** The CLI config, and the function that tells whether a path exists. */
+interface HarnessInstalledOptions {
+  config: CliConfig;
+  exists?: (path: string) => boolean;
+}
+
+/** Whether a harness is set up: one of its files exists, zambil's own settings file exists, or its settings hold a zambil hook. */
+async function harnessInstalled(
+  adapter: Harness,
+  options: HarnessInstalledOptions,
+): Promise<boolean> {
+  const { config } = options;
+  const exists = options.exists ?? unsafeExists;
+  const files = adapter.files(harnessEnvironment(config));
+  if (files.some((file) => exists(file.path))) return true;
+  const path = settingsPath(config, adapter);
+  // zambil's own settings file exists only after an install, so it is enough to look for it.
+  if (adapter.ownsSettingsFile) return exists(path);
+  // A settings file that cannot be read counts as installed, so its check reports why.
+  const settings = await readSettings(path);
   if (!settings.ok) return true;
-  const hooks = harness.report(settings.value);
+  const hooks = adapter.report(settings.value);
   return !hooks.ok || Object.keys(hooks.value).length > 0;
+}
+
+/**
+ * The harnesses that the hook checks cover, in the order of `harnesses`: each one that is installed,
+ * and the default harness when no harness is installed, so that its check says it is not set up.
+ */
+async function checkedHarnesses(config: CliConfig): Promise<Harness[]> {
+  const installed = await Promise.all(harnesses.map((each) => harnessInstalled(each, { config })));
+  const anyInstalled = installed.some((each) => each);
+  return harnesses.filter(
+    (each, index) => installed[index] || (each.id === harness.id && !anyInstalled),
+  );
 }
 
 const labelWidth = 6;
@@ -145,7 +168,7 @@ export const doctorCommand: Command = {
   usage: "Usage: zambil doctor [--repo <path>]",
   options: [repoOptionHelp],
   details: [
-    `It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the ${harness.name} hooks and, when OpenCode is installed, the OpenCode hooks and plugin, and the model and the index for similar notes.`,
+    "It checks Node, zambil on your PATH, the user config file, the notes folder and the notes, the hooks of each harness that zambil is installed in, with their files, and the model and the index for similar notes.",
     "It compares the hooks with what zambil install writes now, so it finds a note that names a new hook, or a notes folder or an install that moved.",
     "It changes nothing and needs no network. It exits with 1 when something needs a fix.",
   ].join("\n"),

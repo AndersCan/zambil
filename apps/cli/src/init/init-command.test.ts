@@ -1,6 +1,7 @@
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
-import { harness, harnessOf } from "../harness.ts";
+import { harness } from "../harness.ts";
+import { opencodeHarness } from "@zambil/opencode/harness";
 import type { CliConfig } from "../config.ts";
 import { existsSync } from "node:fs";
 import { initCommand } from "./init-command.ts";
@@ -24,7 +25,7 @@ async function testMachine(): Promise<Machine> {
   await chmod(join(bin, "zambil"), 0o755);
   const claude = join(home, "claude");
   const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
-  const config = { environment, claudeConfigFolder: claude, searchPath: [bin] };
+  const config = { environment, variables: { CLAUDE_CONFIG_DIR: claude }, searchPath: [bin] };
   const userConfig = join(home, ".config", "zambil", "config.json");
   return { config, home, userConfig, settings: join(claude, "settings.json") };
 }
@@ -238,7 +239,7 @@ describe("zambil init", () => {
       config: machine.config,
       args: ["--offline", "--harness", "opencode"],
     });
-    const opencode = harnessOf("opencode").name;
+    const opencode = opencodeHarness.name;
     expect({
       code: result.code,
       stderr: result.stderr,
@@ -267,7 +268,7 @@ describe("zambil init", () => {
       config: machine.config,
       args: ["vault", "--offline", "--harness", "opencode"],
     });
-    const opencode = harnessOf("opencode").name;
+    const opencode = opencodeHarness.name;
     expect({
       code: result.code,
       stderr: result.stderr,

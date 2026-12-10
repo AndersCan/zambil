@@ -213,7 +213,8 @@ async function openCodeHome(): Promise<{
   const repo = await writeTestRepo({ "welcome.md": "---\nhooks: session-start\n---\nHello.\n" });
   const environment = { home, workingFolder: home, cacheHome: join(home, ".cache") };
   const opencode = join(home, "opencode");
-  const config: CliConfig = { environment, opencodeConfigFolder: opencode, searchPath: [bin] };
+  const variables = { OPENCODE_CONFIG_DIR: opencode };
+  const config: CliConfig = { environment, variables, searchPath: [bin] };
   const args = ["--repo", repo, "--offline", "--harness", "opencode"];
   const code = await installCommand.run({
     args,

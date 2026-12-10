@@ -1,14 +1,14 @@
-import { type HarnessId, harnessOf, isOpenCode, settingsPath } from "../harness.ts";
+import { harnessFlag, settingsPath } from "../harness.ts";
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { existsSync } from "node:fs";
 import type { Harness } from "@zambil/core/harness";
+import { harnessFileProblems } from "./check-harness-files.ts";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "../install/install-hook-command.ts";
 import { isAbsolute } from "node:path";
 import { parseHookCommand } from "./parse-hook-command.ts";
-import { pluginProblems } from "./check-plugin.ts";
 import { readSettings } from "../install/settings-file.ts";
 import { zambilCommand } from "./zambil-command.ts";
 /** What the hooks must match: the repo and `zambil` on the `PATH`, when they are known. */
@@ -18,7 +18,7 @@ export interface CheckHooksOptions {
   zambilPath: string | undefined;
   repoFlag: string | undefined;
   /** The harness whose hooks are checked. */
-  harnessId: HarnessId;
+  harness: Harness;
 }
 
 interface EventProblemsOptions {
@@ -74,25 +74,25 @@ function commandProblems(command: string, options: CommandProblemsOptions): stri
   ];
 }
 
-function expectedCommand(options: CheckHooksOptions, id: HarnessId): Promise<string | undefined> {
+function expectedCommand(
+  options: CheckHooksOptions,
+  adapter: Harness,
+): Promise<string | undefined> {
   const { repo, zambilPath, config } = options;
   if (repo === undefined || zambilPath === undefined) return Promise.resolve(undefined);
-  return installHookCommand(repo.root, { config, zambilPath, harness: id });
+  return installHookCommand(repo.root, { config, zambilPath, harness: adapter });
 }
 
-/** The command that fixes the hooks of a harness: `zambil install`, or `zambil install --harness opencode`. */
-function installFix(options: CheckHooksOptions, id: HarnessId): string {
-  const flag = id === "opencode" ? " --harness opencode" : "";
-  return zambilCommand(`install${flag}`, options);
+/** The command that fixes the hooks of a harness: `zambil install`, or `zambil install --harness <id>`. */
+function installFix(options: CheckHooksOptions, adapter: Harness): string {
+  return zambilCommand(`install${harnessFlag(adapter)}`, options);
 }
 
 /** Whether the zambil hooks in the harness settings point at paths that exist and match what install writes now. */
 export async function checkHooks(options: CheckHooksOptions): Promise<CheckResult> {
-  const { config, repo } = options;
-  const id = options.harnessId;
-  const adapter = harnessOf(id);
-  const path = settingsPath(config, id);
-  const install = installFix(options, id);
+  const { config, repo, harness: adapter } = options;
+  const path = settingsPath(config, adapter);
+  const install = installFix(options, adapter);
   const settings = await readSettings(path);
   const hooks = settings.ok ? adapter.report(settings.value) : settings;
   if (!hooks.ok) {
@@ -101,44 +101,37 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
       text: `zambil cannot read the ${adapter.name} settings ${path}: ${hooks.error}.`,
     };
   }
+  const files = await harnessFileProblems(adapter, { config });
   const events = Object.keys(hooks.value);
   if (events.length === 0) {
     const text = `${path} has no zambil hook, so no note reaches ${adapter.name}.`;
-    const plugin = isOpenCode(id) ? await pluginProblems(config) : { problems: [], fixes: [] };
-    if (plugin.problems.length > 0) {
-      return { level: "fail", text, details: plugin.problems, fixes: [...plugin.fixes, install] };
+    if (files.problems.length > 0) {
+      return { level: "fail", text, details: files.problems, fixes: [...files.fixes, install] };
     }
     return { level: "fail", text, fixes: [install] };
   }
-  const expected = await expectedCommand(options, id);
+  const expected = await expectedCommand(options, adapter);
   const problems = new Set(
     repo === undefined ? [] : eventProblems(events, { repo, harness: adapter }),
   );
   for (const command of new Set(Object.values(hooks.value).flat())) {
     for (const problem of commandProblems(command, { repo, expected })) problems.add(problem);
   }
-  const pluginFixes: string[] = [];
-  const pluginIssues: string[] = [];
-  if (id === "opencode") {
-    const plugin = await pluginProblems(config);
-    pluginIssues.push(...plugin.problems);
-    pluginFixes.push(...plugin.fixes);
-  }
   const eventText = events.join(", ");
   if (problems.size > 0) {
     return {
       level: "fail",
       text: `The zambil hooks for ${adapter.name} in ${path} do not match what zambil install writes now.`,
-      details: [...problems, ...pluginIssues],
-      fixes: [...pluginFixes, install],
+      details: [...problems, ...files.problems],
+      fixes: [...files.fixes, install],
     };
   }
-  if (pluginIssues.length > 0) {
+  if (files.problems.length > 0) {
     return {
       level: "fail",
       text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, but the plugin cannot run them.`,
-      details: pluginIssues,
-      fixes: [...pluginFixes, install],
+      details: files.problems,
+      fixes: [...files.fixes, install],
     };
   }
   if (repo === undefined || options.zambilPath === undefined) {

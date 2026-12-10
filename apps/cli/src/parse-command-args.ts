@@ -1,5 +1,6 @@
 import { left, right } from "@zambil/core/either";
 import { argumentProblem } from "./argument-problem.ts";
+import { harnessHelp } from "./harness.ts";
 import type { Either } from "@zambil/core/either";
 import type { OptionHelp } from "./command.ts";
 import { parseArgs } from "node:util";
@@ -23,7 +24,7 @@ export const harnessOption = { harness: { type: "string" } } as const;
 /** The help line of `--harness`, for each command that takes it. */
 export const harnessOptionHelp: OptionHelp = {
   flag: "--harness <name>",
-  text: "The harness: claude-code (default) or opencode.",
+  text: harnessHelp,
 };
 
 type ParsedArgs<Config extends ParseArgsConfig> = ReturnType<typeof parseArgs<Config>>;

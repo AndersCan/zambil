@@ -33,7 +33,7 @@ async function testMachine(): Promise<Machine> {
   const repo = await writeTestRepo(notes);
   const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
   const searchPath = [bin];
-  const config = { environment, opencodeConfigFolder: opencode, searchPath };
+  const config = { environment, variables: { OPENCODE_CONFIG_DIR: opencode }, searchPath };
   return {
     config,
     repo,

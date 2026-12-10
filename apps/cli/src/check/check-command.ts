@@ -1,6 +1,7 @@
 import type { Command, CommandRunOptions, ExitCode, OptionHelp } from "../command.ts";
+import type { Harness } from "@zambil/core/harness";
 import { duplicateProblems, findDuplicatePairs } from "./find-duplicate-pairs.ts";
-import { harnessOf, parseHarnessId, settingsPath } from "../harness.ts";
+import { harnessUsage, parseHarness, settingsPath } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -56,21 +57,22 @@ const modelNoticeText =
   "The model for similar notes is not ready, so duplicates were not checked. Run `zambil index` first.";
 
 /**
- * Warnings for OpenCode when zambil's hooks cannot reach zambil: the `zambil.json`, the plugin, or the
- * zambil command is missing or no longer matches what `zambil install --harness opencode` writes.
+ * Warnings for a harness that shows no message when zambil's hooks cannot reach zambil: its settings,
+ * its files, or the zambil command is missing or no longer matches what `zambil install` writes.
  */
-interface OpenCodeHookOptions {
+interface HookWarningOptions {
   config: CliConfig;
   repo: ConfigurationRepo;
   repoFlag: string | undefined;
+  harness: Harness;
 }
 
-async function openCodeHookWarnings(options: OpenCodeHookOptions): Promise<NoteProblem[]> {
-  const { config, repo, repoFlag } = options;
+async function hookWarnings(options: HookWarningOptions): Promise<NoteProblem[]> {
+  const { config, repo, repoFlag, harness } = options;
   const zambilPath = findOnPath("zambil", { searchPath: config.searchPath ?? [] });
-  const result = await checkHooks({ config, repo, zambilPath, repoFlag, harnessId: "opencode" });
+  const result = await checkHooks({ config, repo, zambilPath, repoFlag, harness });
   if (result.level !== "fail") return [];
-  const path = settingsPath(config, "opencode");
+  const path = settingsPath(config, harness);
   const messages = [result.text, ...(result.details ?? [])];
   return messages.map((message) => ({ severity: "warning", path, message }));
 }
@@ -82,9 +84,9 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${parsed.error}\n${checkCommand.usage}\n`);
     return 2;
   }
-  const harnessId = parseHarnessId(parsed.value.values.harness);
-  if (!harnessId.ok) {
-    output.error(`${harnessId.error}\n${checkCommand.usage}\n`);
+  const harness = parseHarness(parsed.value.values.harness);
+  if (!harness.ok) {
+    output.error(`${harness.error}\n${checkCommand.usage}\n`);
     return 2;
   }
   const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
@@ -92,16 +94,17 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${repo.error}\n`);
     return 2;
   }
-  const hookProblems = checkHookNames(repo.value.notes, harnessOf(harnessId.value));
+  const hookProblems = checkHookNames(repo.value.notes, harness.value);
   const widgetProblems = checkNoteWidgets(repo.value.notes, { root: repo.value.root });
-  const reachProblems =
-    harnessId.value === "opencode"
-      ? await openCodeHookWarnings({
-          config: options.config,
-          repo: repo.value,
-          repoFlag: parsed.value.values.repo,
-        })
-      : [];
+  // A harness that shows no message gets its hook warnings here, since no session start shows them.
+  const reachProblems = harness.value.showsMessage
+    ? []
+    : await hookWarnings({
+        config: options.config,
+        repo: repo.value,
+        repoFlag: parsed.value.values.repo,
+        harness: harness.value,
+      });
   const sorted = [
     ...checkRepo(repo.value),
     ...hookProblems,
@@ -146,7 +149,7 @@ export const checkCommand: Command = {
   summary: "Report invalid notes and hook names that zambil never answers.",
   details:
     "It prints one line for each problem, with the path of the note. An error, such as two notes with the same name, sets the exit code to 1. A warning does not. With --duplicates, it also warns about pairs of notes with near-identical descriptions.",
-  usage: "Usage: zambil check [--repo <path>] [--harness claude-code|opencode] [--duplicates]",
+  usage: `Usage: zambil check [--repo <path>] ${harnessUsage} [--duplicates]`,
   options: [repoOptionHelp, harnessOptionHelp, duplicatesOptionHelp],
   run: runCheck,
 };

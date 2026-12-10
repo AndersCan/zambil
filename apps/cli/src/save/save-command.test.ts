@@ -154,7 +154,7 @@ const welcome = "---\ndescription: Shows that zambil works.\nhooks: [session-sta
 async function testMachine(): Promise<CliConfig> {
   const home = await mkdtemp(join(tmpdir(), "zambil-home-"));
   const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
-  return { environment, claudeConfigFolder: join(home, "claude") };
+  return { environment, variables: { CLAUDE_CONFIG_DIR: join(home, "claude") } };
 }
 
 /** A machine whose cache links to the model in the shared cache, so that a save can load it. */
@@ -368,7 +368,7 @@ describe("saveCommand and the name of another note", () => {
 describe("saveCommand and zambil install", () => {
   test("says to run zambil install only for a hook of this repo that has no zambil hook yet", async () => {
     const config = await testMachine();
-    const claude = config.claudeConfigFolder ?? "";
+    const claude = config.variables?.CLAUDE_CONFIG_DIR ?? "";
     const settings = join(claude, "settings.json");
     const root = await writeTestRepo({});
     const otherRoot = await writeTestRepo({});
@@ -418,7 +418,7 @@ describe("saveCommand and zambil install", () => {
 
   test("gives no install hint for a note that names an old hook name", async () => {
     const config = await testMachine();
-    const claude = config.claudeConfigFolder ?? "";
+    const claude = config.variables?.CLAUDE_CONFIG_DIR ?? "";
     const root = await writeTestRepo({});
     await mkdir(claude, { recursive: true });
     await writeFile(join(claude, "settings.json"), "{}");

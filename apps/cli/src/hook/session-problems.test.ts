@@ -18,7 +18,10 @@ async function setup(settings: unknown) {
   await mkdir(claudeConfigFolder, { recursive: true });
   await writeFile(join(claudeConfigFolder, "settings.json"), JSON.stringify(settings));
   const cacheHome = join(home, "cache");
-  const config = { environment: { home, workingFolder: home, cacheHome }, claudeConfigFolder };
+  const config = {
+    environment: { home, workingFolder: home, cacheHome },
+    variables: { CLAUDE_CONFIG_DIR: claudeConfigFolder },
+  };
   const repo = loadRepo(await writeTestRepo(notes));
   if (!repo.ok) throw new Error("no repo");
   return { config, repo: repo.value };
@@ -58,7 +61,7 @@ describe("findSessionProblems", () => {
     const { config, repo } = await setup({ hooks: 1 });
     const problems = await findSessionProblems(repo, { config, hook: "prompt" });
     expect(problems.filter((problem) => problem.includes("cannot be read"))).toEqual([
-      `The ${harness.name} settings ${config.claudeConfigFolder}/settings.json cannot be read.`,
+      `The ${harness.name} settings ${config.variables.CLAUDE_CONFIG_DIR}/settings.json cannot be read.`,
     ]);
   });
 });

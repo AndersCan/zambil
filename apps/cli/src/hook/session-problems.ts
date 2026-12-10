@@ -1,8 +1,8 @@
 import { harness, settingsPath } from "../harness.ts";
+import type { Harness, HookName } from "@zambil/core/harness";
 import { checkModel } from "@zambil/embed/check-search-files";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import type { HookName } from "@zambil/core/harness";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import type { ModelState } from "@zambil/embed/check-search-files";
 import { readSettings } from "../install/settings-file.ts";
@@ -11,6 +11,8 @@ import { searchTextsOf } from "@zambil/core/search-texts";
 export interface SessionProblemsOptions {
   config: CliConfig;
   hook: HookName;
+  /** The harness whose settings are read. The default harness when none is given. */
+  harness?: Harness;
 }
 
 function needsModel(repo: ConfigurationRepo, options: SessionProblemsOptions): Promise<ModelState> {
@@ -35,14 +37,15 @@ export async function findSessionProblems(
   repo: ConfigurationRepo,
   options: SessionProblemsOptions,
 ): Promise<string[]> {
-  const path = settingsPath(options.config);
+  const adapter = options.harness ?? harness;
+  const path = settingsPath(options.config, adapter);
   const [settings, model] = await Promise.all([readSettings(path), needsModel(repo, options)]);
   const problems: string[] = [];
-  const hooks = settings.ok ? harness.report(settings.value) : settings;
-  if (!hooks.ok) problems.push(`The ${harness.name} settings ${path} cannot be read.`);
+  const hooks = settings.ok ? adapter.report(settings.value) : settings;
+  if (!hooks.ok) problems.push(`The ${adapter.name} settings ${path} cannot be read.`);
   const isInstalledHere = hooks.ok && Object.keys(hooks.value).length > 0;
   if (hooks.ok && isInstalledHere) {
-    const expected = hooksToInstall(repo.notes, harness);
+    const expected = hooksToInstall(repo.notes, adapter);
     const missing = expected.filter(
       (hook) => hook !== options.hook && hooks.value[hook] === undefined,
     );

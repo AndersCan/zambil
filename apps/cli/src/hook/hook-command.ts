@@ -1,7 +1,7 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, harnessOf, isClaudeCode, parseHarnessId } from "../harness.ts";
+import { harness, harnessUsage, parseHarness } from "../harness.ts";
+import type { Harness, HookInput, HookName, HookRequest } from "@zambil/core/harness";
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
-import type { HookInput, HookName, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
 import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
@@ -88,6 +88,7 @@ function sessionWarning(problems: string[]): string {
 interface SetupWarningOptions {
   config: CliConfig;
   hook: HookName;
+  harness: Harness;
 }
 
 /**
@@ -120,12 +121,12 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`zambil hook: ${parsed.error}\n${hookCommand.usage}\n`);
     return 0;
   }
-  const harnessId = parseHarnessId(parsed.value.values.harness);
-  if (!harnessId.ok) {
-    output.error(`zambil hook: ${harnessId.error}\n${hookCommand.usage}\n`);
+  const parsedHarness = parseHarness(parsed.value.values.harness);
+  if (!parsedHarness.ok) {
+    output.error(`zambil hook: ${parsedHarness.error}\n${hookCommand.usage}\n`);
     return 0;
   }
-  const adapter = harnessOf(harnessId.value);
+  const adapter = parsedHarness.value;
   const read = adapter.readInput(await options.input.readAll());
   if (!read.ok) {
     output.error(`zambil hook: ${read.error}\n`);
@@ -143,7 +144,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     const [problem = repo.error] = repo.error.split("\n");
     const warning = sessionWarning([`${problem} No note reaches this session.`]);
     if (isStart) {
-      const result = isClaudeCode(harnessId.value)
+      const result = adapter.showsMessage
         ? { context: "", systemMessage: warning }
         : { context: "" };
       output.write(adapter.writeOutput({ result, input }));
@@ -165,10 +166,10 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
           place,
         })
       : [];
-  // The warning checks the settings of the default harness, so it stays with that harness. The OpenCode plugin shows no message.
-  const warns = isStart && isClaudeCode(harnessId.value);
+  // A harness that shows no message gets no warning, so only a harness that shows one reads its settings here.
+  const warns = isStart && adapter.showsMessage;
   const systemMessage = warns
-    ? await setupWarning(repo.value, { config: options.config, hook: input.hook })
+    ? await setupWarning(repo.value, { config: options.config, hook: input.hook, harness: adapter })
     : undefined;
   const answerOptions: AnswerHookOptions = { input, now: options.now, similarNotes, shown: before };
   if (systemMessage !== undefined) answerOptions.systemMessage = systemMessage;
@@ -187,7 +188,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
 /** `zambil hook`: the command that a harness hook runs. It reads the hook JSON on standard input. */
 export const hookCommand: Command = {
   summary: `Add the matching notes to ${harness.name}'s context. A ${harness.name} hook runs it.`,
-  usage: "Usage: zambil hook [--repo <path>] [--harness claude-code|opencode] < hook-input.json",
+  usage: `Usage: zambil hook [--repo <path>] ${harnessUsage} < hook-input.json`,
   audience: "agent",
   options: [repoOptionHelp, harnessOptionHelp],
   details: [

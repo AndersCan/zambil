@@ -1,5 +1,5 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harnessOf, parseHarnessId } from "../harness.ts";
+import { harnessUsage, parseHarness } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { findOnPath } from "./find-on-path.ts";
 import { linkHint } from "./link-hint.ts";
@@ -23,12 +23,12 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${parsed.error}\n${installCommand.usage}\n`);
     return 2;
   }
-  const harnessId = parseHarnessId(parsed.value.values.harness);
-  if (!harnessId.ok) {
-    output.error(`${harnessId.error}\n${installCommand.usage}\n`);
+  const picked = parseHarness(parsed.value.values.harness);
+  if (!picked.ok) {
+    output.error(`${picked.error}\n${installCommand.usage}\n`);
     return 2;
   }
-  const harness = harnessOf(harnessId.value);
+  const { value: harness } = picked;
   const flag = parsed.value.values.repo;
   const repo = openRepo({ flag, config });
   if (!repo.ok) {
@@ -44,7 +44,7 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
   const setUp = await setUpHarness(repo.value, {
     zambilPath,
     network,
-    harness: harnessId.value,
+    harness,
     run: options,
   });
   if (!setUp.ok) {
@@ -64,13 +64,13 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
 /** `zambil install`: adds the hooks that the notes name to the harness settings. */
 export const installCommand: Command = {
   summary: "Install the hooks that your notes name in the harness.",
-  usage: "Usage: zambil install [--repo <path>] [--offline] [--harness claude-code|opencode]",
+  usage: `Usage: zambil install [--repo <path>] [--offline] ${harnessUsage}`,
   details: [
     "It adds `zambil hook` at `session-start`, `prompt` and `subagent-start`, and removes it from every other hook. It always adds `prompt`, which is silent when no note matches the prompt. It keeps every other setting and hook.",
-    "With `--harness opencode`, it writes the OpenCode plugin `plugins/zambil.ts` and the hooks in `zambil.json`, in the OpenCode config folder. It never overwrites a plugin that zambil did not write.",
+    "With `--harness`, it also writes the files that harness needs, such as a plugin, next to its settings. It never overwrites such a file that zambil did not write.",
     "It indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
-    "It also removes the zambil-save skill of an earlier version, unless someone edited it.",
+    "It also removes the files that an earlier version wrote for that harness, unless someone edited them.",
     "It never changes a note. Run it again after a note names a new hook. `zambil uninstall` removes it.",
   ].join("\n"),
   options: [

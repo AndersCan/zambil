@@ -4,13 +4,12 @@ import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /**
  * Everything the CLI reads from the process at startup. Commands read this, never `process.env`.
- * `claudeConfigFolder` is `CLAUDE_CONFIG_DIR`, `opencodeConfigFolder` is `OPENCODE_CONFIG_DIR`, and
- * `searchPath` holds the folders of `PATH`.
+ * `variables` holds the environment variables that are set and not empty, from which a harness finds
+ * its folder, and `searchPath` holds the folders of `PATH`.
  */
 export interface CliConfig {
   environment: UserEnvironment;
-  claudeConfigFolder?: string;
-  opencodeConfigFolder?: string;
+  variables?: Readonly<Record<string, string>>;
   searchPath?: string[];
 }
 
@@ -19,24 +18,27 @@ function nonEmpty(value: string | undefined): string | undefined {
 }
 
 /**
- * Reads `ZAMBIL_REPO`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `CLAUDE_CONFIG_DIR`, `PATH`, the home folder
- * and the working folder once.
+ * Reads `ZAMBIL_REPO`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `PATH`, the other environment variables, the
+ * home folder and the working folder once. `variables` is the environment, `process.env` unless a test
+ * passes its own.
  */
-export function readCliConfig(): CliConfig {
+export function readCliConfig(variables: NodeJS.ProcessEnv = process.env): CliConfig {
   const environment: UserEnvironment = { home: homedir(), workingFolder: process.cwd() };
-  const repo = nonEmpty(process.env.ZAMBIL_REPO);
+  const repo = nonEmpty(variables.ZAMBIL_REPO);
   if (repo !== undefined) environment.repo = repo;
-  const configHome = nonEmpty(process.env.XDG_CONFIG_HOME);
+  const configHome = nonEmpty(variables.XDG_CONFIG_HOME);
   if (configHome !== undefined) environment.configHome = configHome;
-  const cacheHome = nonEmpty(process.env.XDG_CACHE_HOME);
+  const cacheHome = nonEmpty(variables.XDG_CACHE_HOME);
   if (cacheHome !== undefined) environment.cacheHome = cacheHome;
   const config: CliConfig = {
     environment,
-    searchPath: (process.env.PATH ?? "").split(delimiter),
+    searchPath: (variables.PATH ?? "").split(delimiter),
   };
-  const claudeConfigFolder = nonEmpty(process.env.CLAUDE_CONFIG_DIR);
-  if (claudeConfigFolder !== undefined) config.claudeConfigFolder = claudeConfigFolder;
-  const opencodeConfigFolder = nonEmpty(process.env.OPENCODE_CONFIG_DIR);
-  if (opencodeConfigFolder !== undefined) config.opencodeConfigFolder = opencodeConfigFolder;
+  const setVariables: Record<string, string> = {};
+  for (const [name, value] of Object.entries(variables)) {
+    const set = nonEmpty(value);
+    if (set !== undefined) setVariables[name] = set;
+  }
+  config.variables = setVariables;
   return config;
 }

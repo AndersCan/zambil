@@ -35,7 +35,7 @@ async function runHook(args: string[], options: HookRunOptions) {
     options.repo === undefined ? environment : { ...environment, repo: options.repo };
   const config: CliConfig = { environment: withRepo };
   if (options.claudeConfigFolder !== undefined) {
-    config.claudeConfigFolder = options.claudeConfigFolder;
+    config.variables = { CLAUDE_CONFIG_DIR: options.claudeConfigFolder };
   }
   const code = await hookCommand.run({
     args,
