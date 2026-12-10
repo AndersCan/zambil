@@ -270,7 +270,7 @@ describe("checkCommand with --harness opencode", () => {
     expect(result).toEqual({
       code: 0,
       printed: [
-        `${settings}: warning: The zambil hooks for OpenCode in ${settings} are the ones zambil install writes, but the files that run them have problems.`,
+        `${settings}: warning: The zambil hooks for OpenCode in ${settings} are the ones zambil install writes, but the plugin cannot run them.`,
         `${settings}: warning: The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`,
         "0 errors and 2 warnings in 1 note.",
         "",

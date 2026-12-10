@@ -6,7 +6,7 @@ const source = join(import.meta.dirname, "..", "apps", "cli", "src");
 
 /** Words that name one harness, or a file that only one harness has. */
 const harnessWord =
-  /isOpenCode|isClaudeCode|"opencode"|"claude-code"|pluginPath|saveSkillPath|opencodePlugin|isZambilPlugin|isWrittenSaveSkill|@zambil\/(?:claude-code|opencode)\//;
+  /isOpenCode|isClaudeCode|['"`](?:opencode|claude-code)['"`]|pluginPath|saveSkillPath|opencodePlugin|isZambilPlugin|isWrittenSaveSkill|@zambil\/(?:claude-code|opencode)\//;
 
 function sourceFiles(): string[] {
   const entries = readdirSync(source, { recursive: true, encoding: "utf8" });
