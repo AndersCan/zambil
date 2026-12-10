@@ -214,7 +214,7 @@ function connectOutcome(
   });
 }
 
-test("the host takes no connection on another address, such as 127.0.0.2", async () => {
+test("the host takes no connection on another address, such as 127.0.0.2", async ({ skip }) => {
   const root = await writeTestRepo({
     "cache/refresh-today.md": noteText("Refresh today."),
   });
@@ -225,6 +225,12 @@ test("the host takes no connection on another address, such as 127.0.0.2", async
     const outcomes = await Promise.all(
       addresses.map((address) => connectOutcome(port, { host: address, waitMs: 1000 })),
     );
+    // An unanswered probe proves nothing; with no probe answered, a pass would show nothing.
+    if (outcomes.every((outcome) => outcome === "unanswered")) {
+      skip(
+        "no address on this machine answers a connect, so nothing can show where the host listens",
+      );
+    }
     const taken = addresses.filter((_address, index) => outcomes[index] === "connected");
     expect(taken).toStrictEqual([]);
   } finally {
