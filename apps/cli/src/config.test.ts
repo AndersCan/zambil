@@ -32,7 +32,9 @@ describe("readCliConfig", () => {
     const config = readConfigWith({
       OPENCODE_CONFIG_DIR: "",
       CLAUDE_CONFIG_DIR: "   ",
+      KEEP_ME: "/k",
     });
+    expect(config.variables).toEqual({ KEEP_ME: "/k" });
     expect(config.variables).not.toHaveProperty("OPENCODE_CONFIG_DIR");
     expect(config.variables).not.toHaveProperty("CLAUDE_CONFIG_DIR");
   });

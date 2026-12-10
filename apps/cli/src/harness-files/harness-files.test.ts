@@ -108,6 +108,24 @@ describe("writeFiles", () => {
     });
   });
 
+  test("says each file in the order it was given, written or up to date", async () => {
+    const first = join(folder, "first.ts");
+    const second = join(folder, "second.ts");
+    const collected = collect();
+    await writeFiles(
+      [
+        { file: pluginFile(first), upToDate: false },
+        { file: pluginFile(second), upToDate: true },
+      ],
+      { settingsFile: join(folder, "settings.json"), install, output: collected.output },
+    );
+    expect(collected.written).toEqual([
+      `Installed the zambil plugin in ${first}.\n`,
+      `In ${second}, the zambil plugin is up to date.\n`,
+    ]);
+    expect(collected.errors).toEqual([]);
+  });
+
   test("says a file that is up to date was left as it is", async () => {
     const path = join(folder, "plugin.ts");
     const collected = collect();
@@ -162,6 +180,19 @@ describe("removeFiles", () => {
     });
     expect(collected.errors).toEqual([`zambil cannot remove ${path}\n`]);
   });
+
+  test("reports a file that cannot be read, and keeps it", async () => {
+    const path = join(folder, "plugin.ts");
+    await mkdir(path);
+    const collected = collect();
+    await removeFiles([pluginFile(path)], { output: collected.output });
+    expect({ errors: collected.errors, written: collected.written }).toEqual({
+      errors: [
+        `zambil cannot read ${path}: cannot read ${path}: EISDIR: illegal operation on a directory, read\n`,
+      ],
+      written: [],
+    });
+  });
 });
 
 describe("removeOldFiles", () => {
@@ -209,6 +240,45 @@ describe("removeOldFiles", () => {
     expect({ exists: existsSync(path), written: collected.written }).toEqual({
       exists: true,
       written: [`Kept ${path}, because it is not the text that zambil wrote.\n`],
+    });
+  });
+  test("prints nothing for a missing old file", async () => {
+    const collected = collect();
+    await removeOldFiles([oldFile(join(folder, "old-skill", "SKILL.md"))], {
+      output: collected.output,
+    });
+    expect({ written: collected.written, errors: collected.errors }).toEqual({
+      written: [],
+      errors: [],
+    });
+  });
+
+  test("reports a file that cannot be read, and keeps it", async () => {
+    const path = join(folder, "SKILL.md");
+    await mkdir(path);
+    const collected = collect();
+    await removeOldFiles([oldFile(path)], { output: collected.output });
+    expect({ errors: collected.errors, written: collected.written }).toEqual({
+      errors: [
+        `zambil kept the old skill: cannot read ${path}: EISDIR: illegal operation on a directory, read\n`,
+      ],
+      written: [],
+    });
+  });
+
+  test("reports an error when the file cannot be removed", async () => {
+    const dir = join(folder, "old-skill");
+    const path = join(dir, "SKILL.md");
+    await mkdir(dir);
+    await writeFile(path, zambilText);
+    const collected = collect();
+    await removeOldFiles([oldFile(path)], {
+      output: collected.output,
+      removeFile: () => Promise.reject(new Error("denied")),
+    });
+    expect({ errors: collected.errors, written: collected.written }).toEqual({
+      errors: [`zambil cannot remove ${path}: Error: denied\n`],
+      written: [],
     });
   });
 });

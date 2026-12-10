@@ -13,8 +13,15 @@ describe("the Claude Code files", () => {
 
   test("are only the settings, and the save skill of an earlier version is removed", () => {
     expect(claudeCodeHarness.files(environment)).toEqual([]);
-    const [skill] = claudeCodeHarness.oldFiles(environment);
-    expect(skill?.path).toBe("/home/u/.claude/skills/zambil-save/SKILL.md");
+    const oldFiles = claudeCodeHarness.oldFiles(environment);
+    expect(oldFiles).toEqual([
+      {
+        name: "the zambil-save skill",
+        path: "/home/u/.claude/skills/zambil-save/SKILL.md",
+        isZambils: expect.any(Function),
+      },
+    ]);
+    const [skill] = oldFiles;
     expect(skill?.isZambils(saveSkillText({ repoRoot: "/notes" }))).toBe(true);
     expect(skill?.isZambils("my own skill")).toBe(false);
   });

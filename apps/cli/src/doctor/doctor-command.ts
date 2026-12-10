@@ -1,6 +1,6 @@
 import type { CheckLevel, CheckResult } from "./check-result.ts";
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
-import { harness, harnesses, harnessEnvironment, settingsPath } from "../harness.ts";
+import { harness, harnessEnvironment, harnesses, settingsPath } from "../harness.ts";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { checkHooks } from "./check-hooks.ts";
 import { checkNode } from "./check-node.ts";
@@ -61,12 +61,27 @@ export async function runChecks(
   ];
 }
 
+function unsafeExists(path: string): boolean {
+  return existsSync(path);
+}
+
+/** The CLI config, and the function that tells whether a path exists. */
+interface HarnessInstalledOptions {
+  config: CliConfig;
+  exists?: (path: string) => boolean;
+}
+
 /** Whether a harness is set up: one of its files exists, or its settings hold a zambil hook. */
-async function harnessInstalled(adapter: Harness, config: CliConfig): Promise<boolean> {
+async function harnessInstalled(
+  adapter: Harness,
+  options: HarnessInstalledOptions,
+): Promise<boolean> {
+  const { config } = options;
+  const exists = options.exists ?? unsafeExists;
   const files = adapter.files(harnessEnvironment(config));
-  if (files.some((file) => existsSync(file.path))) return true;
+  if (files.some((file) => exists(file.path))) return true;
   const path = settingsPath(config, adapter);
-  if (adapter.ownsSettingsFile && existsSync(path)) return true;
+  if (adapter.ownsSettingsFile && exists(path)) return true;
   // A settings file that cannot be read counts as installed, so its check reports why.
   const settings = await readSettings(path);
   if (!settings.ok) return true;
@@ -79,7 +94,7 @@ async function harnessInstalled(adapter: Harness, config: CliConfig): Promise<bo
  * and the default harness when no harness is installed, so that its check says it is not set up.
  */
 async function checkedHarnesses(config: CliConfig): Promise<Harness[]> {
-  const installed = await Promise.all(harnesses.map((each) => harnessInstalled(each, config)));
+  const installed = await Promise.all(harnesses.map((each) => harnessInstalled(each, { config })));
   const anyInstalled = installed.some((each) => each);
   return harnesses.filter(
     (each, index) => installed[index] || (each.id === harness.id && !anyInstalled),

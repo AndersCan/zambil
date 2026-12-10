@@ -1,13 +1,13 @@
+import { checkFiles, removeOldFiles, writeFiles } from "../harness-files/harness-files.ts";
 import { harnessEnvironment, harnessFlag, settingsPath } from "../harness.ts";
 import { left, right, wrap } from "@zambil/core/either";
-import { checkFiles, removeOldFiles, writeFiles } from "../harness-files/harness-files.ts";
 import { changeSettings } from "./settings-file.ts";
 import type { CommandRunOptions } from "../command.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { countSearchTexts } from "../index/count-search-texts.ts";
 import type { Either } from "@zambil/core/either";
 import type { FileChange } from "../harness-files/harness-files.ts";
 import type { Harness } from "@zambil/core/harness";
-import { countSearchTexts } from "../index/count-search-texts.ts";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import { installHookCommand } from "./install-hook-command.ts";
 import { isNever } from "@zambil/core/is-never";

@@ -1,8 +1,8 @@
 import { harness, settingsPath } from "../harness.ts";
+import type { Harness, HookName } from "@zambil/core/harness";
 import { checkModel } from "@zambil/embed/check-search-files";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import type { Harness, HookName } from "@zambil/core/harness";
 import { hooksToInstall } from "../hook-engine/hooks-to-install.ts";
 import type { ModelState } from "@zambil/embed/check-search-files";
 import { readSettings } from "../install/settings-file.ts";

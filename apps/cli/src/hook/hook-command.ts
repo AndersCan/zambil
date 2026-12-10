@@ -1,7 +1,7 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { harness, harnessUsage, parseHarness } from "../harness.ts";
-import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import type { Harness, HookInput, HookName, HookRequest } from "@zambil/core/harness";
+import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
 import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";

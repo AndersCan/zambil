@@ -65,13 +65,18 @@ async function fileProblems(input: FileProblemsInput): Promise<HarnessFileCheck>
   return none;
 }
 
+/** The CLI config that says where the harness files are. */
+export interface HarnessFileProblemsOptions {
+  config: CliConfig;
+}
+
 /**
  * Why the files that a harness needs next to its settings, such as a plugin that runs the hooks, are
  * not the ones that zambil install writes now. Empty when they are.
  */
 export async function harnessFileProblems(
   adapter: Harness,
-  options: { config: CliConfig },
+  options: HarnessFileProblemsOptions,
 ): Promise<HarnessFileCheck> {
   const files = adapter.files(harnessEnvironment(options.config));
   const checks = await Promise.all(

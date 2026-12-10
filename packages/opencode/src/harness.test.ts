@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { opencodeHarness } from "./harness.ts";
+import { opencodePlugin } from "./plugin.ts";
 
 const input = { kind: "prompt", hook: "prompt", prompt: "hi" } as const;
 
@@ -63,9 +64,16 @@ describe("the OpenCode files", () => {
   });
 
   test("hold the plugin, which reads the zambil.json beside it", () => {
-    const [plugin] = opencodeHarness.files(environment);
-    expect(plugin?.path).toBe("/home/u/.config/opencode/plugins/zambil.ts");
-    expect(plugin?.text).toContain('"/home/u/.config/opencode/zambil.json"');
+    const files = opencodeHarness.files(environment);
+    expect(files).toEqual([
+      {
+        noun: "plugin",
+        path: "/home/u/.config/opencode/plugins/zambil.ts",
+        text: opencodePlugin({ settingsPath: "/home/u/.config/opencode/zambil.json" }),
+        isZambils: expect.any(Function),
+      },
+    ]);
+    const [plugin] = files;
     expect(plugin?.isZambils(plugin.text)).toBe(true);
     expect(plugin?.isZambils("export default {};\n")).toBe(false);
     expect(opencodeHarness.oldFiles(environment)).toEqual([]);
