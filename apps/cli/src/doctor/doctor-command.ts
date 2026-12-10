@@ -71,7 +71,7 @@ interface HarnessInstalledOptions {
   exists?: (path: string) => boolean;
 }
 
-/** Whether a harness is set up: one of its files exists, or its settings hold a zambil hook. */
+/** Whether a harness is set up: one of its files exists, zambil's own settings file exists, or its settings hold a zambil hook. */
 async function harnessInstalled(
   adapter: Harness,
   options: HarnessInstalledOptions,
@@ -81,7 +81,8 @@ async function harnessInstalled(
   const files = adapter.files(harnessEnvironment(config));
   if (files.some((file) => exists(file.path))) return true;
   const path = settingsPath(config, adapter);
-  if (adapter.ownsSettingsFile && exists(path)) return true;
+  // zambil's own settings file exists only after an install, so it is enough to look for it.
+  if (adapter.ownsSettingsFile) return exists(path);
   // A settings file that cannot be read counts as installed, so its check reports why.
   const settings = await readSettings(path);
   if (!settings.ok) return true;

@@ -70,7 +70,7 @@ export const installCommand: Command = {
     "With `--harness`, it also writes the files that harness needs, such as a plugin, next to its settings. It never overwrites such a file that zambil did not write.",
     "It indexes the notes, which downloads the model the first time.",
     "It reports the problems that `zambil check` finds, and exits with 1 for an error.",
-    "It also removes the zambil-save skill of an earlier version, unless someone edited it.",
+    "It also removes the files that an earlier version wrote for that harness, unless someone edited them.",
     "It never changes a note. Run it again after a note names a new hook. `zambil uninstall` removes it.",
   ].join("\n"),
   options: [
