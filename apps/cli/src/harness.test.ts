@@ -30,7 +30,7 @@ describe("parseHarness", () => {
       none: { ok: true, value: claudeCodeHarness },
       opencode: { ok: true, value: opencodeHarness },
       claude: { ok: true, value: claudeCodeHarness },
-      unknown: { ok: false, error: '--harness takes claude-code or opencode, not "foo".' },
+      unknown: { ok: false, error: '--harness takes claude-code or opencode or pi, not "foo".' },
     });
   });
 });
@@ -47,8 +47,8 @@ describe("harnessFlag", () => {
 describe("harness help and usage", () => {
   test("list the harnesses, with the default one marked", () => {
     expect({ help: harnessHelp, usage: harnessUsage }).toEqual({
-      help: "The harness: claude-code (default) or opencode.",
-      usage: "[--harness claude-code|opencode]",
+      help: "The harness: claude-code (default) or opencode or pi.",
+      usage: "[--harness claude-code|opencode|pi]",
     });
   });
 });

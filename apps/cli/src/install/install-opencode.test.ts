@@ -237,7 +237,7 @@ describe("zambil install --harness opencode", () => {
     const uninstallResult = await run(uninstallCommand, { config, args: ["--harness", "foo"] });
     expect([installResult.code, uninstallResult.code]).toEqual([2, 2]);
     expect(installResult.stderr.split("\n")[0]).toBe(
-      '--harness takes claude-code or opencode, not "foo".',
+      '--harness takes claude-code or opencode or pi, not "foo".',
     );
   });
   test.each(['{"theme":"dark"}', '{"theme":"dark","hooks":{"stop":[]}}'])(

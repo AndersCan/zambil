@@ -295,7 +295,7 @@ describe("zambil init", () => {
       notes: existsSync(join(machine.home, "zambil-notes")),
     }).toEqual({
       code: 2,
-      first: '--harness takes claude-code or opencode, not "foo".',
+      first: '--harness takes claude-code or opencode or pi, not "foo".',
       usage: initCommand.usage,
       notes: false,
     });

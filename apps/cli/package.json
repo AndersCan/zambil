@@ -27,7 +27,8 @@
     "@zambil/core": "workspace:*",
     "@zambil/embed": "workspace:*",
     "@zambil/host": "workspace:*",
-    "@zambil/opencode": "workspace:*"
+    "@zambil/opencode": "workspace:*",
+    "@zambil/pi": "workspace:*"
   },
   "engines": {
     "node": ">=24"

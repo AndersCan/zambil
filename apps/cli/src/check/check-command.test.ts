@@ -130,7 +130,7 @@ describe("checkCommand", () => {
     });
     expect({ code, lines: stderr.join("").split("\n") }).toEqual({
       code: 2,
-      lines: ['--harness takes claude-code or opencode, not "foo".', checkCommand.usage, ""],
+      lines: ['--harness takes claude-code or opencode or pi, not "foo".', checkCommand.usage, ""],
     });
   });
 
