@@ -167,4 +167,30 @@ describe("renameNote", () => {
       draft: await readFile(join(root, "notes/draft-plan.md"), "utf8"),
     }).toStrictEqual({ ok: false, draft: note("A draft plan.", { body: "# Draft" }) });
   });
+
+  test("gives an error and writes nothing when the note being renamed is not UTF-8", async () => {
+    const draftBytes = Buffer.from(`${note("A draft plan.", { body: "caf\xe9" })}`, "latin1");
+    const root = await writeRepo({
+      "notes/draft-plan.md": "placeholder",
+      "notes/roadmap.md": note("The roadmap.", { body: "Next: [[draft-plan]]." }),
+    });
+    await writeFile(join(root, "notes/draft-plan.md"), draftBytes);
+    const result = renameIn(root, { name: "draft-plan", newName: "plan" });
+    expect({
+      ok: result.ok,
+      error: result.ok ? "" : result.error,
+      draft: (await readFile(join(root, "notes/draft-plan.md"))).toString("hex"),
+      roadmap: await readFile(join(root, "notes/roadmap.md"), "utf8"),
+      newExists: await readFile(join(root, "notes/plan.md"), "utf8").then(
+        () => true,
+        () => false,
+      ),
+    }).toStrictEqual({
+      ok: false,
+      error: "notes/draft-plan.md is not valid UTF-8, so zambil cannot rewrite it.",
+      draft: draftBytes.toString("hex"),
+      roadmap: note("The roadmap.", { body: "Next: [[draft-plan]]." }),
+      newExists: false,
+    });
+  });
 });
