@@ -78,6 +78,19 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   return { text: `${name}${sub.text}`, name, subpath: sub.subpath };
 }
 
+/** The index of the character to test. */
+interface IsEscapedOptions {
+  at: number;
+}
+
+/** Whether an odd run of backslashes comes right before `at`, so the character there is escaped. */
+function isEscaped(text: string, options: IsEscapedOptions): boolean {
+  const { at } = options;
+  let start = at;
+  while (text.charAt(start - 1) === "\\") start--;
+  return (at - start) % 2 === 1;
+}
+
 /**
  * Lookup tables for one line, built in a single pass so that each link head is read in constant time.
  * `balance[i]` is the count of `(` minus `)` in `text[0..i)`. `dropBelow[i]` is the first `j > i` where
@@ -108,8 +121,8 @@ function indexDestinations(text: string): DestinationIndex {
   for (let at = length - 1; at >= 0; at--) {
     const char = text.charAt(at);
     hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
-    const escaped = at > 0 && text.charAt(at - 1) === "\\";
-    const stopsAngle = char === "\n" || ((char === "<" || char === ">") && !escaped);
+    const stopsAngle =
+      char === "\n" || ((char === "<" || char === ">") && !isEscaped(text, { at }));
     angleEnd[at] = stopsAngle ? at : (angleEnd[at + 1] ?? 0);
   }
   let depth = 0;
