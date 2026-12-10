@@ -47,7 +47,7 @@ interface ContainsWordOptions {
 }
 
 const unspacedScripts = ["Han", "Hiragana", "Katakana", "Thai", "Lao", "Khmer", "Myanmar"];
-const wordClass = "[\\p{L}\\p{M}\\p{N}]";
+const wordClass = "[\\p{L}\\p{M}]";
 
 /** A character class of the scripts that do not put spaces between words. `scx` (script extensions) also takes in shared marks such as the prolonged sound mark `ー`. */
 function unspacedClass(): string {
@@ -66,7 +66,7 @@ function containsWord(options: ContainsWordOptions): boolean {
   const unspaced = unspacedClass();
   if (new RegExp(unspaced, "u").test(word)) return text.includes(word);
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const before = `(?<!(?!${unspaced})${wordClass})`;
-  const after = `(?!(?!${unspaced})${wordClass})`;
+  const before = `(?<!\\p{N}|(?!${unspaced})${wordClass})`;
+  const after = `(?!\\p{N}|(?!${unspaced})${wordClass})`;
   return new RegExp(`${before}${escaped}${after}`, "u").test(text);
 }
