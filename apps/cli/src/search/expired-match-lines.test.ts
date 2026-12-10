@@ -41,6 +41,13 @@ describe("expiredMatchLines", () => {
     ]);
   });
 
+  test("quotes a name with a space, so the command runs as printed", () => {
+    const note = expiredNote("My Note", new Date(2025, 0, 1));
+    expect(expiredMatchLines([match(note, { score: 0.91 })])).toEqual([
+      "My Note also matches (0.91), but it expired on 2025-01-01. Run `zambil load 'My Note'` to see how to update it.",
+    ]);
+  });
+
   test("gives no line when there are no matches", () => {
     expect(expiredMatchLines([])).toEqual([]);
   });
