@@ -16,6 +16,7 @@ import {
   utimesSync,
 } from "node:fs";
 import { deepEqual } from "node:assert/strict";
+import { importsBarePackage } from "./bare-import.ts";
 import { tmpdir } from "node:os";
 
 type Manager = "npm" | "pnpm";
@@ -79,7 +80,7 @@ function editorBundleIsSelfContained(distFolder: string | undefined): boolean {
   if (distFolder === undefined) return false;
   const path = join(distFolder, "editor.js");
   if (!existsSync(path)) return false;
-  return !/(?:^|[;}\n])\s*import\b[^;"]*"[^./"][^"]*"/.test(readFileSync(path, "utf8"));
+  return !importsBarePackage(readFileSync(path, "utf8"));
 }
 
 /** Installs the package with the manager into an empty home folder, and sets zambil up there. */
