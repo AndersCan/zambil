@@ -76,12 +76,17 @@ const indentedPattern = /^(?: {4}|\t)/;
 const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 // A setext underline (`===` or `---` under a paragraph) and a thematic break both end the block before them.
 const blockEndPattern = /^ {0,3}(?:=+|-+|(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})[ \t]*$/;
+// A setext underline that is not also a thematic break: under a list item's or a quote's paragraph it is lazy text.
+const setextOnlyPattern = /^ {0,3}(?:=+|-{1,2})[ \t]*$/;
+const containerStartPattern = /^ {0,3}(?:[-+*]|\d{1,9}[.)]|>)(?:[ \t]|$)/;
 
 function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   const lines: VisibleLine[] = [];
   let openFence: string | undefined = undefined;
   const state: CommentState = { inComment: false };
   let mayBeIndentedCode: boolean = true;
+  // The open paragraph started on a list item or quote line, so an underline under it continues it.
+  let inContainerParagraph: boolean = false;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
       const isClosing = closesFence(text, { fence: openFence });
@@ -102,9 +107,16 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     const isBlank = text.trim() === "";
     const isIndentedCode: boolean =
       !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
+    const isLazyUnderline = inContainerParagraph && setextOnlyPattern.test(text);
+    if (isBlank || isIndentedCode) inContainerParagraph = false;
+    else if (containerStartPattern.test(text)) inContainerParagraph = true;
+    else if (mayBeIndentedCode) inContainerParagraph = false;
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
     mayBeIndentedCode =
-      isBlank || isIndentedCode || headingPattern.test(text) || blockEndPattern.test(text);
+      isBlank ||
+      isIndentedCode ||
+      headingPattern.test(text) ||
+      (blockEndPattern.test(text) && !isLazyUnderline);
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
       lines.push({ kind: "text", text });
