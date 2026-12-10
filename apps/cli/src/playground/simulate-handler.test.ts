@@ -239,7 +239,18 @@ describe("simulateHandler", () => {
       if (note === undefined) throw new Error("the test repo has no note");
       const recorder = emptyRecorder();
       const session = simulateHandler(
-        handlerWith(recorder, { similar: right({ matches: [{ note, score: 0.9 }], skipped: 0 }) }),
+        handlerWith(recorder, {
+          similar: right({
+            matches: [
+              {
+                note,
+                score: 0.9,
+                matched: { kind: "description" as const, text: "a description" },
+              },
+            ],
+            skipped: 0,
+          }),
+        }),
       );
       const turns = await session(repo, { steps: [promptStep], folder: undefined });
       expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({

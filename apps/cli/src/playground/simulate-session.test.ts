@@ -61,7 +61,16 @@ describe("simulateSession", () => {
     const topic = repo.notes.find((note) => note.name === "topic");
     if (topic === undefined) throw new Error("topic is missing");
     const findSimilar: FindSimilar = () =>
-      Promise.resolve({ matches: [{ note: topic, score: 0.9 }], problem: undefined });
+      Promise.resolve({
+        matches: [
+          {
+            note: topic,
+            score: 0.9,
+            matched: { kind: "description" as const, text: "a description" },
+          },
+        ],
+        problem: undefined,
+      });
     const turns = await simulateSession(repo, {
       steps: [{ kind: "prompt", prompt: "rebase" }],
       now,

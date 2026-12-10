@@ -217,7 +217,14 @@ describe("simulateHandler (contract)", () => {
     if (note === undefined) throw new Error("the test repo has no note");
     const turns = await runPrompt({
       folder: undefined,
-      options: { similar: right({ matches: [{ note, score: 0.9 }], skipped: 0 }) },
+      options: {
+        similar: right({
+          matches: [
+            { note, score: 0.9, matched: { kind: "description" as const, text: "a description" } },
+          ],
+          skipped: 0,
+        }),
+      },
       repo,
       recorder,
     });

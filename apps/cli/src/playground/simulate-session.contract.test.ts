@@ -64,7 +64,11 @@ interface ReplayOptions {
 async function replay(repo: ConfigurationRepo, options: ReplayOptions) {
   const calls: Array<{ prompt: string; options: FindSimilarOptions }> = [];
   const similar: SimilarFound = options.similar ?? {
-    matches: topicNotes(repo).map((note) => ({ note, score: 0.5 })),
+    matches: topicNotes(repo).map((note) => ({
+      note,
+      score: 0.5,
+      matched: { kind: "description" as const, text: "a description" },
+    })),
     problem: undefined,
   };
   const findSimilar: FindSimilar = (prompt, findOptions) => {

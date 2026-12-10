@@ -63,7 +63,8 @@ function similarFound(
   result: Either<SimilarNotesError, SimilarNotes>,
   options: SimilarFoundOptions,
 ): SimilarFound {
-  if (!result.ok) return { matches: [], problem: similarProblem(result.error, { indexCommand: options.hint }) };
+  if (!result.ok)
+    return { matches: [], problem: similarProblem(result.error, { indexCommand: options.hint }) };
   const { matches, skipped } = result.value;
   if (skipped === 0) return { matches, problem: undefined };
   return { matches, problem: skippedProblem(skipped, { indexCommand: options.hint }) };
