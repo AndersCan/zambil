@@ -197,10 +197,30 @@ describe("zambil rename", () => {
     }).toStrictEqual({
       code: 1,
       stdout: "",
-      stderr: "zambil cannot read notes/ref.md.\n",
+      stderr: "notes/ref.md is not valid UTF-8, so zambil cannot rewrite it.\n",
       draft: draftBefore.toString("hex"),
       plan: undefined,
       ref: refBytes.toString("hex"),
+    });
+  });
+
+  test("renames and leaves the bytes of a non-linking note that is not UTF-8 as they were", async () => {
+    const root = await writeRepo({
+      "notes/draft.md": note("# Draft"),
+    });
+    const legacyBytes = Buffer.from(`${note("No link here.")}caf\xe9\n`, "latin1");
+    await writeFile(join(root, "notes/legacy.md"), legacyBytes);
+    const result = await run(["draft", "plan", "--repo", root]);
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      legacy: readFileSync(join(root, "notes/legacy.md")).toString("hex"),
+      planExists: existsSync(join(root, "notes/plan.md")),
+    }).toStrictEqual({
+      code: 0,
+      stderr: "",
+      legacy: legacyBytes.toString("hex"),
+      planExists: true,
     });
   });
 

@@ -46,6 +46,14 @@ function renameIn(root: string, options: RenameInOptions) {
         return undefined;
       }
     },
+    isUtf8: (path) => {
+      try {
+        new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(root, path)));
+        return true;
+      } catch {
+        return false;
+      }
+    },
     files: repoFiles(root),
   });
 }
