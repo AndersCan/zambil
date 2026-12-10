@@ -54,7 +54,7 @@ describe("notePage", () => {
     expect(notePage(view, { editHref: "/e", saved: false })).toStrictEqual(plain);
   });
 
-  it("shows the hint after the saved notice only when saved is set, escaped and with its lines kept", () => {
+  it("shows only the saved notice when saved is set", () => {
     const view = {
       name: "plain",
       path: "notes/plain.md",
@@ -66,13 +66,10 @@ describe("notePage", () => {
       expiry: "never",
       problems: [],
     };
-    const hint = "zambil install <x>\n  next line\n";
     const plain = notePage(view, { editHref: "/e" });
-    const shown = notePage(view, { editHref: "/e", saved: true, hint });
-    expect(shown).toStrictEqual(
-      `<p class="notice" role="status">Saved.</p>\n<pre class="notice" role="status">zambil install &lt;x&gt;\n  next line\n</pre>\n${plain}`,
-    );
-    expect(notePage(view, { editHref: "/e", saved: false, hint })).toStrictEqual(plain);
+    const shown = notePage(view, { editHref: "/e", saved: true });
+    expect(shown).toStrictEqual(`<p class="notice" role="status">Saved.</p>\n${plain}`);
+    expect(notePage(view, { editHref: "/e", saved: false })).toStrictEqual(plain);
   });
 
   it("renders non-empty hooks, triggers and problems as items, not none", () => {

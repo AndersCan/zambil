@@ -81,15 +81,14 @@ export interface NewNoteRequest {
   hooks: HookName[];
 }
 
-/** A created note: its repo-relative path, and the message for the page when a ticked hook is not connected yet. */
+/** A created note: its repo-relative path. */
 export interface CreatedNote {
   path: string;
-  hint?: string | undefined;
 }
 
 /**
  * Creates a note on purpose, as `zambil save` would (checked, written, then indexed). Gives the new note's
- * repo-relative path and its hook hint, or the message that says why nothing was written.
+ * repo-relative path, or the message that says why nothing was written.
  */
 export type CreateNoteText = (request: NewNoteRequest) => Promise<Either<string, CreatedNote>>;
 

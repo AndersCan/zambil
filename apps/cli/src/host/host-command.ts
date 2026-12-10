@@ -7,9 +7,7 @@ import { createNoteText } from "./create-note-text.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
 import { indexHint } from "../index/index-hint.ts";
-import { installHint } from "../save/install-hint.ts";
 import { loadWording } from "../load/load-wording.ts";
-import type { Note } from "@zambil/core/note";
 import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -89,8 +87,6 @@ export async function runHost(
     index: (loaded: ConfigurationRepo) => updateIndex(loaded, { config: options.config }),
     now: () => new Date(),
     warn: (message: string) => output.error(`${message}\n`),
-    hint: (note: Note, loaded: ConfigurationRepo) =>
-      installHint(note, { repo: loaded, config: options.config, repoFlag: values.repo }),
   };
   const noteFiles = repoFiles(repo.value.root);
   const repoRoot = repo.value.root;

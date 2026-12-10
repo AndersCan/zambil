@@ -33,7 +33,6 @@ describe("createNoteText", () => {
           return Promise.resolve(right("skipped"));
         },
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -52,7 +51,6 @@ describe("createNoteText", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );
@@ -73,7 +71,6 @@ describe("createNoteText", () => {
         reload: () => reloadFrom(root),
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -104,7 +101,6 @@ describe("createNoteText", () => {
           clockReads += 1;
           return fixedNow();
         },
-        hint: () => Promise.resolve(undefined),
         warn: () => {},
       },
     );
@@ -127,7 +123,6 @@ describe("createNoteText", () => {
         },
         index: () => Promise.resolve(right("skipped")),
         now: fixedNow,
-        hint: () => Promise.resolve(undefined),
         warn: (message) => warnings.push(message),
       },
     );

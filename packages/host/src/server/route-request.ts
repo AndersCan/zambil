@@ -80,7 +80,7 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
   if (path.startsWith("/edit/")) return editResponse(path, options);
   if (isFormPath(path)) return routeFormPage(path, options);
   const saved = params.get("saved") === "1" || params.get("saved") === "2";
-  return noteResponse(path, { options, tree, saved, hint: params.get("hint") ?? undefined });
+  return noteResponse(path, { options, tree, saved });
 }
 
 /** The search an old `?tag=&hook=` link meant: the tag filter, then the hook filter, each only when set (a lone `#` is no tag). */
@@ -154,7 +154,6 @@ interface ResponseContext {
   options: RouteRequestOptions;
   tree: NoteFolder;
   saved?: boolean;
-  hint?: string | undefined;
 }
 
 function folderResponse(path: string, tree: NoteFolder): HostResponse {
@@ -177,7 +176,7 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
 }
 
 function noteResponse(path: string, context: ResponseContext): HostResponse {
-  const { options, tree, saved, hint } = context;
+  const { options, tree, saved } = context;
   const routed = routeNote(path, { notes: options.repo.notes });
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const note = routed.value;
@@ -195,7 +194,6 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
     body: notePage(view, {
       editHref: editPath(note),
       saved,
-      hint,
       renameHref: renameHrefOf(note),
       backlinks: backlinksOf(note, options),
     }),

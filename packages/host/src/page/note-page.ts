@@ -1,11 +1,10 @@
 import { escapeHtml } from "../inline/escape-html.ts";
 import type { NoteView } from "../server/host-types.ts";
 
-/** Where the note's editor and rename form are, whether to show the saved notice and the hook hint after it, and the "Linked from" HTML (put in as is). */
+/** Where the note's editor and rename form are, whether to show the saved notice, and the "Linked from" HTML (put in as is). */
 export interface NotePageOptions {
   editHref: string;
   saved?: boolean | undefined;
-  hint?: string | undefined;
   renameHref?: string | undefined;
   backlinks?: string | undefined;
 }
@@ -18,10 +17,9 @@ export interface NotePageOptions {
 export function notePage(view: NoteView, options: NotePageOptions): string {
   const problemLines = view.problems.map((problem) => `${problem.severity}: ${problem.message}`);
   const notice = options.saved === true ? `<p class="notice" role="status">Saved.</p>\n` : "";
-  const hint = options.saved === true && options.hint ? hintNotice(options.hint) : "";
   const rename = renameLink(options.renameHref);
   const backlinks = options.backlinks ?? "";
-  return `${notice}${hint}<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a>${rename}</p>
+  return `${notice}<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a>${rename}</p>
 <div class="note">
 <article>${view.html}${backlinks}</article>
 <aside>
@@ -37,11 +35,6 @@ ${renderList(view.triggers)}
 ${renderList(problemLines)}
 </aside>
 </div>`;
-}
-
-/** The hint after a save, as `zambil save` prints it: its lines are kept as they are. */
-function hintNotice(hint: string): string {
-  return `<pre class="notice" role="status">${escapeHtml(hint)}</pre>\n`;
 }
 
 function renderList(listedItems: string[]): string {

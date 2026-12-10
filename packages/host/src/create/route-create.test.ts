@@ -117,19 +117,6 @@ describe("routeCreate", () => {
     ]);
   });
 
-  test("a create with a hook hint goes to the note page with the hint after saved=1", async () => {
-    const hint = "zambil install claude-code\n";
-    const fakes = formFakes({ create: right({ path: "top2.md", hint }) });
-    const result = await routeCreate(
-      { requestPath: "/new/", body: bodyOf("Text\n") },
-      { tree, token, create: fakes.create },
-    );
-    expect(result).toStrictEqual({
-      kind: "created",
-      location: `/path/top2.md?saved=1&hint=${encodeURIComponent(hint)}`,
-    });
-  });
-
   test("a body with CRLF line ends is passed to create with LF", async () => {
     const fakes = formFakes({ create: right({ path: "top2.md" }) });
     const result = await routeCreate(

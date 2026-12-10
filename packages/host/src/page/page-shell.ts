@@ -13,9 +13,9 @@ export interface PageShellOptions {
   query?: string;
 }
 
-/** Reloads on a note change. A `saved=1` within 5 s of load (the save's own change) becomes `saved=2`; any other change drops `saved` and `hint`. */
+/** Reloads on a note change. A `saved=1` within 5 s of load (the save's own change) becomes `saved=2`; any other change drops `saved`. */
 const reloadScript =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else { url.searchParams.delete("saved"); url.searchParams.delete("hint"); } location.replace(url); };';
+  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
 
 /** `/` outside a text field focuses the search box and selects its text; Escape leaves the box. It also shows the `/` hint. */
 const searchKeyScript =

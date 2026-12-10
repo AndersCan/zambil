@@ -95,11 +95,9 @@ export async function routeCreate(
   };
 }
 
-/** The new note's page. A hint goes with `saved=1`, so the page shows it once and drops it on the next change. */
+/** The new note's page. */
 function createdLocation(created: CreatedNote): string {
-  const page = `/path/${encodeURIComponent(created.path)}`;
-  if (created.hint === undefined) return page;
-  return `${page}?saved=1&hint=${encodeURIComponent(created.hint)}`;
+  return `/path/${encodeURIComponent(created.path)}`;
 }
 
 function decodeFolderPath(requestPath: string): Either<string, string> {
