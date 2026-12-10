@@ -114,7 +114,7 @@ describe("planRename", () => {
       });
     });
 
-    test("a Markdown link to the old note is left as it is", async () => {
+    test("a Markdown link to the old note is rewritten to the new file name", async () => {
       const files = {
         "ops/old.md": "Old steps.\n",
         "ops/guide.md": "Read [steps](ops/old.md).\n",
@@ -122,7 +122,18 @@ describe("planRename", () => {
       const result = await plan(files, { path: "ops/old.md", newName: "new" });
       expect(result).toStrictEqual({
         ok: true,
-        value: { from: "ops/old.md", to: "ops/new.md", text: "Old steps.\n", rewrites: [] },
+        value: {
+          from: "ops/old.md",
+          to: "ops/new.md",
+          text: "Old steps.\n",
+          rewrites: [
+            {
+              path: "ops/guide.md",
+              before: "Read [steps](ops/old.md).\n",
+              after: "Read [steps](ops/new.md).\n",
+            },
+          ],
+        },
       });
     });
   });

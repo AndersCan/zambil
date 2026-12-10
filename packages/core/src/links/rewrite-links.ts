@@ -1,11 +1,16 @@
+import { findMarkdownLinks } from "../render/find-markdown-links.ts";
 import { findNoteLinks } from "./find-note-links.ts";
+import type { MarkdownLinkOptions } from "../render/find-markdown-links.ts";
 import { nameKey } from "../repo/index-names.ts";
+import { scanVisibleLines } from "../properties/scan-visible-lines.ts";
+import { splitFrontmatter } from "../properties/split-frontmatter.ts";
 import type { Wikilink } from "../render/find-wikilinks.ts";
 
-/** The note's name now, and the name it gets. */
+/** The note's name now, the name it gets, and the note and repo that hold Markdown links to it, if any. */
 export interface RewriteLinksOptions {
   from: string;
   to: string;
+  markdown?: MarkdownLinkOptions;
 }
 
 interface Span {
@@ -48,17 +53,95 @@ function renamedRaw(link: Wikilink, options: RenamedRawOptions): string {
   return link.raw.slice(0, inner.start) + renamed + link.raw.slice(inner.end);
 }
 
+/** The Markdown link's destination, with the `<` and `>` of an angle-bracket one, and the file name in it. */
+function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string {
+  const destStart = link.raw.indexOf("](") + 2;
+  const tail = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)$/.exec(link.raw);
+  const destEnd = tail?.index ?? link.raw.length;
+  const dest = link.raw.slice(destStart, destEnd);
+  const isAngle = dest.startsWith("<") && dest.endsWith(">");
+  const inner = isAngle ? dest.slice(1, -1) : dest;
+  const hash = inner.indexOf("#");
+  const pathPart = hash === -1 ? inner : inner.slice(0, hash);
+  const fragment = hash === -1 ? "" : inner.slice(hash);
+  const slash = pathPart.lastIndexOf("/") + 1;
+  const file = pathPart.slice(slash);
+  const extension = file.slice(-".md".length);
+  const newFile = isAngle
+    ? options.newName + extension
+    : encodeBareName(options.newName) + extension;
+  const newInner = pathPart.slice(0, slash) + newFile + fragment;
+  const newDest = isAngle ? `<${newInner}>` : newInner;
+  return link.raw.slice(0, destStart) + newDest + link.raw.slice(destEnd);
+}
+
+/** A file name written in a bare destination: percent-encoded, with the parentheses that would end the link too. */
+function encodeBareName(name: string): string {
+  return encodeURIComponent(name).replace(/[()]/g, (char) => {
+    const hex = char.charCodeAt(0).toString(16).toUpperCase();
+    return `%${hex}`;
+  });
+}
+
+interface MarkdownLineOptions {
+  offset: number;
+  markdown: MarkdownLinkOptions;
+}
+
+/** The Markdown links in one line, with offsets counted from the start of the note. */
+function markdownLinksOnLine(line: string, options: MarkdownLineOptions): Wikilink[] {
+  return findMarkdownLinks(line, options.markdown).map((link) => ({
+    ...link,
+    start: options.offset + link.start,
+    end: options.offset + link.end,
+  }));
+}
+
+/** The Markdown links to notes in a whole note, skipping those in fenced code blocks, as `findNoteLinks` does. */
+function markdownLinksIn(text: string, options: MarkdownLinkOptions): Wikilink[] {
+  const { content } = splitFrontmatter(text);
+  const contentStart = text.length - content.length;
+  const links: Wikilink[] = [];
+  let offset = 0;
+  for (const line of text.slice(0, contentStart).split("\n")) {
+    links.push(...markdownLinksOnLine(line, { offset, markdown: options }));
+    offset += line.length + 1;
+  }
+  const visible = scanVisibleLines(content);
+  offset = contentStart;
+  for (const [index, line] of content.split("\n").entries()) {
+    if (visible[index]?.kind !== "code") {
+      links.push(...markdownLinksOnLine(line, { offset, markdown: options }));
+    }
+    offset += line.length + 1;
+  }
+  return links;
+}
+
+interface FoundLink {
+  link: Wikilink;
+  isMarkdown: boolean;
+}
+
 /**
  * Returns `text` with each link to the note `from` renamed to `to`, changing only the name as written.
  * A link matches by `nameKey`; an alias or an empty name never matches. Returns `text` when nothing matches.
  */
 export function rewriteLinks(text: string, options: RewriteLinksOptions): string {
   const fromKey = nameKey(options.from);
-  const links = findNoteLinks(text).reverse();
+  const found: FoundLink[] = findNoteLinks(text).map((link) => ({ link, isMarkdown: false }));
+  if (options.markdown !== undefined) {
+    for (const link of markdownLinksIn(text, options.markdown)) {
+      found.push({ link, isMarkdown: true });
+    }
+  }
+  found.sort((first, second) => first.link.start - second.link.start);
   let result = text;
-  for (const link of links) {
+  for (const { link, isMarkdown } of found.reverse()) {
     if (link.target.name === "" || nameKey(link.target.name) !== fromKey) continue;
-    const replaced = renamedRaw(link, { newName: options.to });
+    const replaced = isMarkdown
+      ? renamedMarkdownRaw(link, { newName: options.to })
+      : renamedRaw(link, { newName: options.to });
     result = result.slice(0, link.start) + replaced + result.slice(link.end);
   }
   return result;

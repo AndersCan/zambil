@@ -81,7 +81,11 @@ export function planRename(note: Note, options: PlanRenameOptions): Either<strin
     const isRenamed = other.path === note.path;
     const fileBefore = fileNow(other);
     const fileAfterRename = fileAfter(other, { isRenamed, renamedPath, newName });
-    const after = rewriteLinks(before, { from: note.name, to: newName });
+    const after = rewriteLinks(before, {
+      from: note.name,
+      to: newName,
+      markdown: { notePath: other.path, repo },
+    });
     planned.push({ fileBefore, fileAfter: fileAfterRename, isRenamed, before, after });
   }
 
