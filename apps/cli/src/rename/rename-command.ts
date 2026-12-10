@@ -10,7 +10,9 @@ import { repoFiles } from "@zambil/core/repo-files";
 
 function unsafeReadText(absolutePath: string): string | undefined {
   try {
-    return readFileSync(absolutePath, "utf8");
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      readFileSync(absolutePath),
+    );
   } catch {
     return undefined;
   }

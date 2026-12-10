@@ -1,10 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
-import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
 import { renameCommand } from "./rename-command.ts";
 import { tmpdir } from "node:os";
+import { writeTestSearchFiles } from "@zambil/embed/write-test-search-files";
 
 const scratch = join(tmpdir(), "zambil-test");
 
@@ -170,6 +171,36 @@ describe("zambil rename", () => {
       code: 2,
       stdout: "",
       usage: true,
+    });
+  });
+
+  test("refuses the rename and keeps every file's bytes when a linking note is not UTF-8", async () => {
+    const root = await writeRepo({
+      "notes/draft.md": note("# Draft"),
+    });
+    const refBytes = Buffer.from(`${note("See [[draft]].")}caf\xe9\n`, "latin1");
+    await writeFile(join(root, "notes/ref.md"), refBytes);
+    const draftBefore = await readFile(join(root, "notes/draft.md"));
+    const result = await run(["draft", "plan", "--repo", root]);
+    function readHexOrUndefined(path: string): string | undefined {
+      const absolutePath = join(root, path);
+      if (!existsSync(absolutePath)) return undefined;
+      return readFileSync(absolutePath).toString("hex");
+    }
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      stderr: result.stderr,
+      draft: readHexOrUndefined("notes/draft.md"),
+      plan: readHexOrUndefined("notes/plan.md"),
+      ref: readHexOrUndefined("notes/ref.md"),
+    }).toStrictEqual({
+      code: 1,
+      stdout: "",
+      stderr: "zambil cannot read notes/ref.md.\n",
+      draft: draftBefore.toString("hex"),
+      plan: undefined,
+      ref: refBytes.toString("hex"),
     });
   });
 
