@@ -269,12 +269,32 @@ describe("checkCommand with --harness opencode", () => {
     expect(result).toEqual({
       code: 0,
       printed: [
-        `${settings}: warning: The zambil hooks for OpenCode in ${settings} do not match what zambil install writes now.`,
+        `${settings}: warning: The zambil hooks for OpenCode in ${settings} are the ones zambil install writes, but the plugin cannot run them.`,
         `${settings}: warning: The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`,
         "0 errors and 2 warnings in 1 note.",
         "",
       ].join("\n"),
     });
+  });
+
+  test("lists the hook problem and the plugin problem together when both are present", async () => {
+    const setup = await openCodeHome();
+    const plugin = join(setup.opencode, "plugins", "zambil.ts");
+    await rm(plugin);
+    await rm(join(setup.bin, "zambil"));
+    const result = await checkWith(setup.config, {
+      args: ["--repo", setup.repo, "--harness", "opencode"],
+    });
+    const settings = join(setup.opencode, "zambil.json");
+    expect(result.printed).toBe(
+      [
+        `${settings}: warning: The zambil hooks for OpenCode in ${settings} do not match what zambil install writes now.`,
+        `${settings}: warning: The hooks run ${join(setup.bin, "zambil")}, which does not exist.`,
+        `${settings}: warning: The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`,
+        "0 errors and 3 warnings in 1 note.",
+        "",
+      ].join("\n"),
+    );
   });
 
   test("warns when the zambil command that the hooks run is gone", async () => {

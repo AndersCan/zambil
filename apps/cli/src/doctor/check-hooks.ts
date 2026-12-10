@@ -118,9 +118,10 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
     for (const problem of commandProblems(command, { repo, expected })) problems.add(problem);
   }
   const pluginFixes: string[] = [];
+  const pluginIssues: string[] = [];
   if (id === "opencode") {
     const plugin = await pluginProblems(config);
-    for (const problem of plugin.problems) problems.add(problem);
+    pluginIssues.push(...plugin.problems);
     pluginFixes.push(...plugin.fixes);
   }
   const eventText = events.join(", ");
@@ -128,7 +129,15 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
     return {
       level: "fail",
       text: `The zambil hooks for ${adapter.name} in ${path} do not match what zambil install writes now.`,
-      details: [...problems],
+      details: [...problems, ...pluginIssues],
+      fixes: [...pluginFixes, install],
+    };
+  }
+  if (pluginIssues.length > 0) {
+    return {
+      level: "fail",
+      text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, but the plugin cannot run them.`,
+      details: pluginIssues,
       fixes: [...pluginFixes, install],
     };
   }
