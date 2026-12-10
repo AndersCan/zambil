@@ -127,7 +127,7 @@ export function findMatches(text: string, options: FindMatchesOptions): MatchRan
   const found: MatchRange[] = [];
   for (const term of options.terms) {
     if (term === "") continue;
-    const pattern = new RegExp(escapeForPattern(term), "giu");
+    const pattern = new RegExp(phrasePattern(term), "giu");
     for (const match of text.matchAll(pattern)) {
       found.push({ start: match.index, end: match.index + match[0].length });
     }
@@ -143,6 +143,13 @@ export function findMatches(text: string, options: FindMatchesOptions): MatchRan
     }
   }
   return merged;
+}
+
+/** A pattern for a term whose words may be split by any run of whitespace, as the page renders them. */
+function phrasePattern(term: string): string {
+  const words = term.split(/\s+/);
+  const escapedWords = words.map(escapeForPattern);
+  return escapedWords.join("\\s+");
 }
 
 function escapeForPattern(term: string): string {

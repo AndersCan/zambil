@@ -153,6 +153,18 @@ describe("findMatches", () => {
     expect(findMatches("a/b ab", { terms: ["a/b"] })).toStrictEqual([{ start: 0, end: 3 }]);
   });
 
+  test("a phrase matches a run of several spaces between its words", () => {
+    expect(findMatches("Simmer  the bones.", { terms: ["simmer the"] })).toStrictEqual([
+      { start: 0, end: 11 },
+    ]);
+  });
+
+  test("a phrase matches words split by a newline", () => {
+    expect(findMatches("Simmer\nthe bones", { terms: ["simmer the"] })).toStrictEqual([
+      { start: 0, end: 10 },
+    ]);
+  });
+
   test("an empty text with no terms gives an empty list", () => {
     expect(findMatches("", { terms: [] })).toStrictEqual([]);
   });
