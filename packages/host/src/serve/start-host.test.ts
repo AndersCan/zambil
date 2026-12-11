@@ -291,6 +291,23 @@ test("an empty hostname listens beyond loopback, so the host says it is not loop
   }
 });
 
+test("on 127.0.0.2 the printed URL is served, not refused for its Host", async ({ skip }) => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "127.0.0.2" }).catch(() => undefined);
+  if (host === undefined) skip("this machine cannot listen on 127.0.0.2");
+  try {
+    const response = await fetch(host.url);
+    expect({ status: response.status, loopback: host.loopback }).toStrictEqual({
+      status: 200,
+      loopback: true,
+    });
+  } finally {
+    await host.close();
+  }
+});
+
 test("by default the host is on loopback", async () => {
   const root = await writeTestRepo({
     "cache/refresh-today.md": noteText("Refresh today."),

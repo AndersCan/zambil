@@ -114,6 +114,13 @@ describe("routeRequest", () => {
     expect(routeRequest(get("/", { host: "localhost:9" }), options).status).toBe(403);
   });
 
+  test("the host of the printed URL, such as [::1], is served on loopback too", async () => {
+    const options = { ...(await optionsFor(files)), urlHost: "[::1]" };
+    const hosts = [`[::1]:${options.port}`, `[::2]:${options.port}`];
+    const statuses = hosts.map((host) => routeRequest(get("/", { host }), options).status);
+    expect(statuses).toStrictEqual([200, 403]);
+  });
+
   test("with anyHost, as when listening on 0.0.0.0, any Host is served", async () => {
     const options = { ...(await optionsFor(files)), anyHost: true };
     const hosts = ["localhost:9", "192.168.1.5:8080", undefined];

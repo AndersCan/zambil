@@ -121,6 +121,7 @@ export function startHost(
     let latestBodies: ReadonlyMap<string, string> = new Map();
     let boundPort = 0;
     let boundLoopback = true;
+    let boundUrlHost = "127.0.0.1";
     let stopWatching = (): void => {};
     let stopUsage = (): void => {};
     const usageEntries: UsageEntry[] = [];
@@ -144,6 +145,7 @@ export function startHost(
         wording: options.wording,
         port: boundPort,
         anyHost: !boundLoopback,
+        urlHost: boundUrlHost,
         token: options.token,
         save: options.save,
         create: options.create,
@@ -357,6 +359,7 @@ export function startHost(
       }
       boundPort = address.port;
       boundLoopback = isLoopback(address.address);
+      boundUrlHost = urlHost(address.address);
       latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
       stopWatching = watchNotes(repo.root, {
         delayMs: 100,
@@ -366,7 +369,7 @@ export function startHost(
       catchUpTimer = setTimeout(refreshRepo, catchUpMs);
       if (options.usage !== undefined) watchUsage(options.usage);
       resolve({
-        url: `http://${urlHost(address.address)}:${boundPort}/`,
+        url: `http://${boundUrlHost}:${boundPort}/`,
         loopback: boundLoopback,
         close,
       });
