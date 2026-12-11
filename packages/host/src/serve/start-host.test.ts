@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
+import { isLoopback, type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
 import type { SimulateRequest, SimulateSession, UsageSource } from "../server/host-types.ts";
 import { connect } from "node:net";
 import { notePath } from "../server/route-notes.ts";
@@ -46,6 +46,7 @@ function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Prom
 }
 
 interface StartOnOptions {
+  hostname?: string;
   save?: StartHostOptions["save"];
   simulate?: SimulateSession;
   playgroundDeadlineMs?: number;
@@ -59,6 +60,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
   }
   return startHost(loaded.value, {
     port: 0,
+    hostname: options.hostname,
     token: "test-token",
     save: options.save ?? (() => Promise.resolve(right(undefined))),
     ...formFakes(),
@@ -245,6 +247,31 @@ test("the host takes no connection on another address, such as 127.0.0.2", async
   } finally {
     await host.close();
   }
+});
+
+test("on 0.0.0.0 the host answers another address and a Host naming another port", async ({
+  skip,
+}) => {
+  const [address] = networkAddresses();
+  if (address === undefined) skip("this machine has no address outside loopback");
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "0.0.0.0" });
+  try {
+    const port = new URL(host.url).port;
+    const status = await eventsStatusWithHost(`http://${address}:${port}/`, {
+      host: "localhost:8080",
+    });
+    expect(status).toBe(200);
+  } finally {
+    await host.close();
+  }
+});
+
+test("isLoopback is true for 127.x, ::1 and localhost only", () => {
+  expect(["127.0.0.1", "127.0.0.2", "::1", "localhost"].every(isLoopback)).toBe(true);
+  expect(["0.0.0.0", "::", "192.168.1.5"].some(isLoopback)).toBe(false);
 });
 
 test("a request target that is not a valid URL gets an HTTP answer and the host keeps serving", async () => {

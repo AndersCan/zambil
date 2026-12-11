@@ -45,6 +45,8 @@ const playgroundDeadlineMs = 30_000;
  */
 export interface StartHostOptions {
   port: number;
+  /** The address to listen on; defaults to `127.0.0.1`. Any other address serves every Host header. */
+  hostname?: string | undefined;
   token: string;
   save: SaveNoteText;
   create: CreateNoteText;
@@ -90,8 +92,18 @@ function withDeadline<T>(work: Promise<T>, options: DeadlineOptions): Promise<T>
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
+/** True for an address only this machine reaches: `127.x.x.x`, `::1` and `localhost`. */
+export function isLoopback(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "::1" || hostname.startsWith("127.");
+}
+
+/** An address as a URL writes it: an IPv6 one in brackets. */
+function urlHost(address: string): string {
+  return address.includes(":") ? `[${address}]` : address;
+}
+
 /**
- * Serves `repo` on 127.0.0.1 only; a foreign Host gets 403. GET `/events` streams note changes. A POST
+ * Serves `repo` on `options.hostname` (127.0.0.1 by default); on loopback a foreign Host gets 403. GET `/events` streams note changes. A POST
  * goes to `routeSaveRequest` (body via `readBody`: 413, 400); a 303 reloads the repo first. GET
  * `/playground` goes to `routePlaygroundRequest` (500 on rejection). Others go to `routeRequest`.
  */
@@ -99,6 +111,7 @@ export function startHost(
   repo: ConfigurationRepo,
   options: StartHostOptions,
 ): Promise<RunningHost> {
+  const hostname = options.hostname ?? "127.0.0.1";
   return new Promise<RunningHost>((resolve, reject) => {
     const server = createServer(handleRequest);
     const eventStreams = new Set<ServerResponse>();
@@ -127,6 +140,7 @@ export function startHost(
         now: options.now(),
         wording: options.wording,
         port: boundPort,
+        anyHost: !isLoopback(hostname),
         token: options.token,
         save: options.save,
         create: options.create,
@@ -332,7 +346,7 @@ export function startHost(
     }
 
     server.once("error", reject);
-    server.listen(options.port, "127.0.0.1", () => {
+    server.listen(options.port, hostname, () => {
       const address = server.address();
       if (!isAddressInfo(address)) {
         reject(new Error("the host has no socket address"));
@@ -347,7 +361,7 @@ export function startHost(
       });
       catchUpTimer = setTimeout(refreshRepo, catchUpMs);
       if (options.usage !== undefined) watchUsage(options.usage);
-      resolve({ url: `http://${address.address}:${boundPort}/`, close });
+      resolve({ url: `http://${urlHost(address.address)}:${boundPort}/`, close });
     });
   });
 }

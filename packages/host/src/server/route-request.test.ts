@@ -114,6 +114,13 @@ describe("routeRequest", () => {
     expect(routeRequest(get("/", { host: "localhost:9" }), options).status).toBe(403);
   });
 
+  test("with anyHost, as when listening on 0.0.0.0, any Host is served", async () => {
+    const options = { ...(await optionsFor(files)), anyHost: true };
+    const hosts = ["localhost:9", "192.168.1.5:8080", undefined];
+    const statuses = hosts.map((host) => routeRequest(get("/", { host }), options).status);
+    expect(statuses).toStrictEqual([200, 200, 403]);
+  });
+
   test("a Host check failure comes before the method check", async () => {
     const options = await optionsFor(files);
     const response = routeRequest({ method: "POST", url: "/", host: "evil:4567" }, options);
