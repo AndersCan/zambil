@@ -51,9 +51,9 @@ const defaultHostFiles: HostFiles = {
 };
 
 /**
- * Runs `zambil host`: opens the repo as other commands do (`--repo`), starts the host on `--port`,
+ * Runs `zambil host`: opens the repo as other commands do (`--repo`), starts the host on `--host` and `--port`,
  * prints `zambil host: <url>`, serves until SIGINT or SIGTERM, then stops and returns 0. A bad flag,
- * a port outside 0–65535 or no repo returns 2; a port in use returns 1. Both print the reason.
+ * a port outside 0–65535, an empty `--host` or no repo returns 2; a port in use returns 1. Both print the reason.
  */
 export async function runHost(
   options: CommandRunOptions,
@@ -77,6 +77,11 @@ export async function runHost(
     );
     return 2;
   }
+  const hostname = values.host ?? defaultHostname;
+  if (hostname.trim() === "") {
+    output.error(`zambil host: --host needs an address, such as 0.0.0.0.\n${hostCommand.usage}\n`);
+    return 2;
+  }
   const repo = openRepo({ flag: values.repo, config: options.config });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
@@ -97,6 +102,7 @@ export async function runHost(
   const started = await wrap(
     startHost(repo.value, {
       port,
+      hostname,
       token: randomBytes(16).toString("hex"),
       save: saveNoteText(writes),
       create: (request) => createNoteText(request, writes),
@@ -124,6 +130,11 @@ export async function runHost(
   const running: RunningHost = started.value;
   const stopped = waitForStop();
   output.write(`zambil host: ${new URL(running.url).origin}\n`);
+  if (!running.loopback) {
+    output.error(
+      `zambil host: listening on ${hostname}; anyone who can reach this port can read and edit your notes.\n`,
+    );
+  }
   await stopped;
   await running.close();
   return 0;
@@ -138,7 +149,14 @@ function readTextOrUndefined(absolutePath: string): string | undefined {
   }
 }
 
-const hostOptions = { ...sharedOptions, port: { type: "string" } } as const;
+const hostOptions = {
+  ...sharedOptions,
+  port: { type: "string" },
+  host: { type: "string" },
+} as const;
+
+/** The address `zambil host` listens on when `--host` is not given. */
+const defaultHostname = "127.0.0.1";
 
 const maxPort = 65535;
 
@@ -187,13 +205,17 @@ export function describeListenError(failure: ListenFailure): string {
 /** `zambil host`: a local web page that shows each note as Obsidian does and as the agent reads it. */
 export const hostCommand: Command = {
   summary: "Serve a local page that shows your notes and what the agent reads",
-  usage: "Usage: zambil host [--port <number>] [--repo <path>]",
+  usage: "Usage: zambil host [--port <number>] [--host <address>] [--repo <path>]",
   details:
-    "zambil host listens on 127.0.0.1 only and runs until you press Ctrl-C. Each note page shows the note as Obsidian does beside the text an agent gets, and reloads when a note changes.",
+    "zambil host listens on 127.0.0.1 unless --host says otherwise, and runs until you press Ctrl-C. Each note page shows the note as Obsidian does beside the text an agent gets, and reloads when a note changes.",
   options: [
     {
       flag: "--port <number>",
       text: `The port to listen on. Default: ${defaultPort}. 0 picks a free one.`,
+    },
+    {
+      flag: "--host <address>",
+      text: `The address to listen on. Default: ${defaultHostname}. 0.0.0.0 serves every interface, for example inside a container; anyone who reaches it can edit notes.`,
     },
     repoOptionHelp,
   ],

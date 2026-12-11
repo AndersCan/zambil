@@ -48,6 +48,10 @@ export interface RouteRequestOptions {
   now: Date;
   wording: RenderWording;
   port: number;
+  /** True when the host listens beyond loopback (`--host 0.0.0.0`): any Host header is then served. */
+  anyHost?: boolean | undefined;
+  /** The host part of the printed URL, such as `[::1]`; its Host is served beside `127.0.0.1` and `localhost`. */
+  urlHost?: string | undefined;
   token: string;
   save: SaveNoteText;
   create: CreateNoteText;
@@ -67,7 +71,7 @@ export interface RouteRequestOptions {
  * `/rename/` paths go to `routeFormPage`. A note page lists the notes that link to it (`findBacklinks`).
  */
 export function routeRequest(request: HostRequest, options: RouteRequestOptions): HostResponse {
-  if (!isAllowedHost(request.host, { port: options.port })) {
+  if (!isAllowedHost(request.host, options)) {
     return plain(403, { text: "Forbidden" });
   }
   if (request.method !== "GET") return plain(405, { text: "Method Not Allowed" });
@@ -246,12 +250,17 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
 
 interface IsAllowedHostOptions {
   port: number;
+  anyHost?: boolean | undefined;
+  urlHost?: string | undefined;
 }
 
+/** On loopback only `127.0.0.1:<port>` and `localhost:<port>`, against DNS rebinding; beyond it, any Host. */
 function isAllowedHost(host: string | undefined, options: IsAllowedHostOptions): boolean {
   if (host === undefined) return false;
+  if (options.anyHost === true) return true;
   const lower = host.toLowerCase();
-  return lower === `127.0.0.1:${options.port}` || lower === `localhost:${options.port}`;
+  const names = ["127.0.0.1", "localhost", options.urlHost];
+  return names.some((name) => name !== undefined && lower === `${name}:${options.port}`);
 }
 
 /** The "Linked from" section of a note: the notes whose links or embeds point to it. */
@@ -335,7 +344,7 @@ export async function routeSaveRequest(
   request: SaveHostRequest,
   options: RouteRequestOptions,
 ): Promise<HostResponse> {
-  if (!isAllowedHost(request.host, { port: options.port })) {
+  if (!isAllowedHost(request.host, options)) {
     return plain(403, { text: "Forbidden" });
   }
   const { path } = splitUrl(request.url);
@@ -414,7 +423,7 @@ export async function routeFormPost(
   request: SaveHostRequest,
   options: RouteRequestOptions,
 ): Promise<HostResponse> {
-  if (!isAllowedHost(request.host, { port: options.port })) {
+  if (!isAllowedHost(request.host, options)) {
     return plain(403, { text: "Forbidden" });
   }
   if (request.method !== "POST") return plain(405, { text: "Method Not Allowed" });
@@ -478,7 +487,7 @@ export function routePlaygroundRequest(
   request: HostRequest,
   options: RouteRequestOptions,
 ): Promise<HostResponse> {
-  if (!isAllowedHost(request.host, { port: options.port })) {
+  if (!isAllowedHost(request.host, options)) {
     return Promise.resolve(plain(403, { text: "Forbidden" }));
   }
   if (request.fetchSite === "cross-site" || request.fetchSite === "same-site") {

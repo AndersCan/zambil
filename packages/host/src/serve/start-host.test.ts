@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
+import {
+  isLoopback,
+  type RunningHost,
+  startHost,
+  type StartHostOptions,
+  urlHost,
+} from "./start-host.ts";
 import type { SimulateRequest, SimulateSession, UsageSource } from "../server/host-types.ts";
 import { connect } from "node:net";
 import { notePath } from "../server/route-notes.ts";
@@ -46,6 +52,7 @@ function eventsStatusWithHost(url: string, options: StatusWithHostOptions): Prom
 }
 
 interface StartOnOptions {
+  hostname?: string;
   save?: StartHostOptions["save"];
   simulate?: SimulateSession;
   playgroundDeadlineMs?: number;
@@ -59,6 +66,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
   }
   return startHost(loaded.value, {
     port: 0,
+    hostname: options.hostname,
     token: "test-token",
     save: options.save ?? (() => Promise.resolve(right(undefined))),
     ...formFakes(),
@@ -245,6 +253,102 @@ test("the host takes no connection on another address, such as 127.0.0.2", async
   } finally {
     await host.close();
   }
+});
+
+test("on 0.0.0.0 the host answers another address and a Host naming another port", async ({
+  skip,
+}) => {
+  const [address] = networkAddresses();
+  if (address === undefined) skip("this machine has no address outside loopback");
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "0.0.0.0" });
+  try {
+    const port = new URL(host.url).port;
+    const status = await eventsStatusWithHost(`http://${address}:${port}/`, {
+      host: "localhost:8080",
+    });
+    expect({ status, loopback: host.loopback, url: host.url }).toStrictEqual({
+      status: 200,
+      loopback: false,
+      url: `http://127.0.0.1:${port}/`,
+    });
+  } finally {
+    await host.close();
+  }
+});
+
+test("an empty hostname listens beyond loopback, so the host says it is not loopback", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "" });
+  try {
+    expect(host.loopback).toBe(false);
+  } finally {
+    await host.close();
+  }
+});
+
+test("on 127.0.0.2 the printed URL is served, not refused for its Host", async ({ skip }) => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "127.0.0.2" }).catch(() => undefined);
+  if (host === undefined) {
+    skip("this machine cannot listen on 127.0.0.2");
+    return;
+  }
+  try {
+    const response = await fetch(host.url);
+    expect({ status: response.status, loopback: host.loopback }).toStrictEqual({
+      status: 200,
+      loopback: true,
+    });
+  } finally {
+    await host.close();
+  }
+});
+
+test("by default the host is on loopback", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    expect(host.loopback).toBe(true);
+  } finally {
+    await host.close();
+  }
+});
+
+test("isLoopback is true for a bound 127.x, ::1 or ::ffff:127.x address only", () => {
+  const addresses = [
+    "127.0.0.1",
+    "127.0.0.2",
+    "::1",
+    "::ffff:127.0.0.1",
+    "0.0.0.0",
+    "::",
+    "10.0.0.5",
+    "::ffff:10.0.0.5",
+  ];
+  expect(addresses.map(isLoopback)).toStrictEqual([
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+test("urlHost opens a wildcard on 127.0.0.1 and brackets an IPv6 address", () => {
+  const addresses = ["0.0.0.0", "::", "10.0.0.5", "fe80::1"];
+  expect(addresses.map(urlHost)).toStrictEqual(["127.0.0.1", "127.0.0.1", "10.0.0.5", "[fe80::1]"]);
 });
 
 test("a request target that is not a valid URL gets an HTTP answer and the host keeps serving", async () => {
