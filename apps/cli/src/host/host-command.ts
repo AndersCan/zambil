@@ -13,6 +13,7 @@ import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
+import { isValidUtf8 } from "../rename/rename-command.ts";
 import { renameNoteText } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { saveNoteText } from "./save-note-text.ts";
@@ -140,10 +141,11 @@ export async function runHost(
   return 0;
 }
 
-/** A file's text, or undefined when it cannot be read. */
-function readTextOrUndefined(absolutePath: string): string | undefined {
+/** A file's text, or undefined when it cannot be read or is not valid UTF-8. */
+export function readTextOrUndefined(absolutePath: string): string | undefined {
   try {
-    return readFileSync(absolutePath, "utf8");
+    const bytes = readFileSync(absolutePath);
+    return isValidUtf8(bytes) ? bytes.toString("utf8") : undefined;
   } catch {
     return undefined;
   }

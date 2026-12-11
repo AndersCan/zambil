@@ -24,7 +24,7 @@ function unsafeReadBytes(absolutePath: string): Buffer | undefined {
   }
 }
 
-function isValidUtf8(bytes: Buffer): boolean {
+export function isValidUtf8(bytes: Buffer): boolean {
   try {
     new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     return true;
