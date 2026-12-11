@@ -45,8 +45,9 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
   switch (source) {
     case "user-config": {
       if (options.notAFolder) {
-        const quoted = quoteArgument(location.root);
-        const backup = quoteArgument(freeBackupName(location.root, { exists: options.exists }));
+        const blocking = blockingEntry(location.root, { exists: options.exists });
+        const quoted = quoteArgument(blocking);
+        const backup = quoteArgument(freeBackupName(blocking, { exists: options.exists }));
         return [
           "zambil init <new folder>   # if you moved the folder",
           `mv ${quoted} ${backup}   # move the file out of the way, then run zambil init to start over`,
