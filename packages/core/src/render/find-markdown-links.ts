@@ -18,17 +18,24 @@ export interface MarkdownLinkOptions {
   repo: Pick<ConfigurationRepo, "root" | "notes">;
 }
 
-/** Removes the backslash of each escaped ASCII punctuation character, as CommonMark does in a destination. */
-function unescapePunctuation(text: string): string {
-  return text.replace(/\\([!-/:-@[-`{-~])/g, "$1");
-}
-
 function decode(text: string): string {
   try {
     return decodeURIComponent(text);
   } catch {
     return text;
   }
+}
+
+/**
+ * Removes the backslash of each escaped ASCII punctuation character, as CommonMark does in a destination, and
+ * percent-decodes the rest in the same pass, so that an escaped `%` stays a literal `%`.
+ */
+function unescapeAndDecode(text: string): string {
+  return text.replace(
+    /\\([!-/:-@[-`{-~])|((?:%[0-9a-fA-F]{2})+)/g,
+    (_match, escaped: string | undefined, encoded: string | undefined) =>
+      escaped ?? decode(encoded ?? ""),
+  );
 }
 
 /** A folder that Obsidian and zambil skip, such as `.trash` or `node_modules`, holds no note. */
@@ -65,7 +72,7 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
   const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
   if (!isLocal || pathPart.startsWith("//")) return undefined;
-  const path = decode(unescapePunctuation(pathPart));
+  const path = unescapeAndDecode(pathPart);
   const fragment = decode(fragmentPart);
   if (!path.toLowerCase().endsWith(".md")) return undefined;
   const candidate = posix.normalize(posix.join(posix.dirname(options.notePath), path));
@@ -126,7 +133,8 @@ function indexDestinations(text: string): DestinationIndex {
   for (let at = length - 1; at >= 0; at--) {
     const char = text.charAt(at);
     hardStop[at] = /[\s<>]/.test(char) ? at : (hardStop[at + 1] ?? 0);
-    const stopsAngle = char === "\n" || char === ">" || (char === "<" && !isEscaped(text, { at }));
+    const stopsAngle =
+      char === "\n" || ((char === ">" || char === "<") && !isEscaped(text, { at }));
     angleEnd[at] = stopsAngle ? at : (angleEnd[at + 1] ?? 0);
   }
   let depth = 0;

@@ -68,7 +68,7 @@ function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string 
   const file = pathPart.slice(slash);
   const extension = file.slice(-".md".length);
   const newFile = isAngle
-    ? options.newName + extension
+    ? options.newName.replace(/[%#<>]/g, (char) => encodeURIComponent(char)) + extension
     : encodeBareName(options.newName) + extension;
   const newInner = pathPart.slice(0, slash) + newFile + fragment;
   const newDest = isAngle ? `<${newInner}>` : newInner;
