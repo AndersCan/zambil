@@ -1,5 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { isLoopback, type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
+import {
+  isLoopback,
+  type RunningHost,
+  startHost,
+  type StartHostOptions,
+  urlHost,
+} from "./start-host.ts";
 import type { SimulateRequest, SimulateSession, UsageSource } from "../server/host-types.ts";
 import { connect } from "node:net";
 import { notePath } from "../server/route-notes.ts";
@@ -263,15 +269,66 @@ test("on 0.0.0.0 the host answers another address and a Host naming another port
     const status = await eventsStatusWithHost(`http://${address}:${port}/`, {
       host: "localhost:8080",
     });
-    expect(status).toBe(200);
+    expect({ status, loopback: host.loopback, url: host.url }).toStrictEqual({
+      status: 200,
+      loopback: false,
+      url: `http://127.0.0.1:${port}/`,
+    });
   } finally {
     await host.close();
   }
 });
 
-test("isLoopback is true for 127.x, ::1 and localhost only", () => {
-  expect(["127.0.0.1", "127.0.0.2", "::1", "localhost"].every(isLoopback)).toBe(true);
-  expect(["0.0.0.0", "::", "192.168.1.5"].some(isLoopback)).toBe(false);
+test("an empty hostname listens beyond loopback, so the host says it is not loopback", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root, { hostname: "" });
+  try {
+    expect(host.loopback).toBe(false);
+  } finally {
+    await host.close();
+  }
+});
+
+test("by default the host is on loopback", async () => {
+  const root = await writeTestRepo({
+    "cache/refresh-today.md": noteText("Refresh today."),
+  });
+  const host = await startOn(root);
+  try {
+    expect(host.loopback).toBe(true);
+  } finally {
+    await host.close();
+  }
+});
+
+test("isLoopback is true for a bound 127.x, ::1 or ::ffff:127.x address only", () => {
+  const addresses = [
+    "127.0.0.1",
+    "127.0.0.2",
+    "::1",
+    "::ffff:127.0.0.1",
+    "0.0.0.0",
+    "::",
+    "10.0.0.5",
+    "::ffff:10.0.0.5",
+  ];
+  expect(addresses.map(isLoopback)).toStrictEqual([
+    true,
+    true,
+    true,
+    true,
+    false,
+    false,
+    false,
+    false,
+  ]);
+});
+
+test("urlHost opens a wildcard on 127.0.0.1 and brackets an IPv6 address", () => {
+  const addresses = ["0.0.0.0", "::", "10.0.0.5", "fe80::1"];
+  expect(addresses.map(urlHost)).toStrictEqual(["127.0.0.1", "127.0.0.1", "10.0.0.5", "[fe80::1]"]);
 });
 
 test("a request target that is not a valid URL gets an HTTP answer and the host keeps serving", async () => {

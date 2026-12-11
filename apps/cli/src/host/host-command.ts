@@ -1,7 +1,7 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { join as joinPath, resolve as resolvePath } from "node:path";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
-import { isLoopback, type RunningHost, startHost } from "@zambil/host/start-host";
+import { type RunningHost, startHost } from "@zambil/host/start-host";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createNoteText } from "./create-note-text.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
@@ -53,7 +53,7 @@ const defaultHostFiles: HostFiles = {
 /**
  * Runs `zambil host`: opens the repo as other commands do (`--repo`), starts the host on `--host` and `--port`,
  * prints `zambil host: <url>`, serves until SIGINT or SIGTERM, then stops and returns 0. A bad flag,
- * a port outside 0–65535 or no repo returns 2; a port in use returns 1. Both print the reason.
+ * a port outside 0–65535, an empty `--host` or no repo returns 2; a port in use returns 1. Both print the reason.
  */
 export async function runHost(
   options: CommandRunOptions,
@@ -77,6 +77,11 @@ export async function runHost(
     );
     return 2;
   }
+  const hostname = values.host ?? defaultHostname;
+  if (hostname.trim() === "") {
+    output.error(`zambil host: --host needs an address, such as 0.0.0.0.\n${hostCommand.usage}\n`);
+    return 2;
+  }
   const repo = openRepo({ flag: values.repo, config: options.config });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
@@ -94,7 +99,6 @@ export async function runHost(
   function readRepoFile(path: string): string | undefined {
     return readTextOrUndefined(joinPath(repoRoot, path));
   }
-  const hostname = values.host ?? defaultHostname;
   const started = await wrap(
     startHost(repo.value, {
       port,
@@ -126,7 +130,7 @@ export async function runHost(
   const running: RunningHost = started.value;
   const stopped = waitForStop();
   output.write(`zambil host: ${new URL(running.url).origin}\n`);
-  if (!isLoopback(hostname)) {
+  if (!running.loopback) {
     output.error(
       `zambil host: listening on ${hostname}; anyone who can reach this port can read and edit your notes.\n`,
     );

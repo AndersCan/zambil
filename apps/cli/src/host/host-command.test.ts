@@ -153,6 +153,23 @@ describe("runHost", () => {
     expect(captured.stderr).toStrictEqual("");
   });
 
+  test("an empty --host returns 2 with the reason", async () => {
+    const captured: Captured = { stdout: "", stderr: "" };
+    const code = await runWith(["--host", "", "--port=0"], { captured });
+    const reason = `zambil host: --host needs an address, such as 0.0.0.0.\n${usageLine}\n`;
+    expect({ code, ...captured }).toStrictEqual({ code: 2, stdout: "", stderr: reason });
+  });
+
+  test("--host 0.0.0.0 prints a 127.0.0.1 address to open and warns that anyone can reach it", async () => {
+    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const { code, captured } = runUntilPrinted(["--host", "0.0.0.0", "--port=0", "--repo", root]);
+    expect(await code).toBe(0);
+    expect(captured.stdout).toMatch(/^zambil host: http:\/\/127\.0\.0\.1:\d+\n$/);
+    expect(captured.stderr).toStrictEqual(
+      "zambil host: listening on 0.0.0.0; anyone who can reach this port can read and edit your notes.\n",
+    );
+  });
+
   test("after it stops, it removes its SIGINT and SIGTERM listeners", async () => {
     const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
     const before = listenerCounts();

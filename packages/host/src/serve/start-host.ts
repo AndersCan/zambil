@@ -65,9 +65,10 @@ export interface StartHostOptions {
   usage?: UsageSource | undefined;
 }
 
-/** A running host: the address to open, and how to stop it. */
+/** A running host: the address to open, whether it listens on loopback only, and how to stop it. */
 export interface RunningHost {
   url: string;
+  loopback: boolean;
   close: () => Promise<void>;
 }
 
@@ -92,13 +93,14 @@ function withDeadline<T>(work: Promise<T>, options: DeadlineOptions): Promise<T>
   return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
-/** True for an address only this machine reaches: `127.x.x.x`, `::1` and `localhost`. */
-export function isLoopback(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "::1" || hostname.startsWith("127.");
+/** True for a bound socket address only this machine reaches: `127.x.x.x`, `::1` or `::ffff:127.x.x.x`. */
+export function isLoopback(address: string): boolean {
+  return address === "::1" || address.startsWith("127.") || address.startsWith("::ffff:127.");
 }
 
-/** An address as a URL writes it: an IPv6 one in brackets. */
-function urlHost(address: string): string {
+/** A bound address as a URL to open writes it: a wildcard as `127.0.0.1`, an IPv6 address in brackets. */
+export function urlHost(address: string): string {
+  if (address === "0.0.0.0" || address === "::") return "127.0.0.1";
   return address.includes(":") ? `[${address}]` : address;
 }
 
@@ -118,6 +120,7 @@ export function startHost(
     let latestRepo = repo;
     let latestBodies: ReadonlyMap<string, string> = new Map();
     let boundPort = 0;
+    let boundLoopback = true;
     let stopWatching = (): void => {};
     let stopUsage = (): void => {};
     const usageEntries: UsageEntry[] = [];
@@ -140,7 +143,7 @@ export function startHost(
         now: options.now(),
         wording: options.wording,
         port: boundPort,
-        anyHost: !isLoopback(hostname),
+        anyHost: !boundLoopback,
         token: options.token,
         save: options.save,
         create: options.create,
@@ -353,6 +356,7 @@ export function startHost(
         return;
       }
       boundPort = address.port;
+      boundLoopback = isLoopback(address.address);
       latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
       stopWatching = watchNotes(repo.root, {
         delayMs: 100,
@@ -361,7 +365,11 @@ export function startHost(
       });
       catchUpTimer = setTimeout(refreshRepo, catchUpMs);
       if (options.usage !== undefined) watchUsage(options.usage);
-      resolve({ url: `http://${urlHost(address.address)}:${boundPort}/`, close });
+      resolve({
+        url: `http://${urlHost(address.address)}:${boundPort}/`,
+        loopback: boundLoopback,
+        close,
+      });
     });
   });
 }
