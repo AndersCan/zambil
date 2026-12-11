@@ -296,7 +296,10 @@ test("on 127.0.0.2 the printed URL is served, not refused for its Host", async (
     "cache/refresh-today.md": noteText("Refresh today."),
   });
   const host = await startOn(root, { hostname: "127.0.0.2" }).catch(() => undefined);
-  if (host === undefined) skip("this machine cannot listen on 127.0.0.2");
+  if (host === undefined) {
+    skip("this machine cannot listen on 127.0.0.2");
+    return;
+  }
   try {
     const response = await fetch(host.url);
     expect({ status: response.status, loopback: host.loopback }).toStrictEqual({
