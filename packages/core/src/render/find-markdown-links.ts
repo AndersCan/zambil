@@ -18,6 +18,11 @@ export interface MarkdownLinkOptions {
   repo: Pick<ConfigurationRepo, "root" | "notes">;
 }
 
+/** Removes the backslash of each escaped ASCII punctuation character, as CommonMark does in a destination. */
+function unescapePunctuation(text: string): string {
+  return text.replace(/\\([!-/:-@[-`{-~])/g, "$1");
+}
+
 function decode(text: string): string {
   try {
     return decodeURIComponent(text);
@@ -60,7 +65,7 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
   const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
   const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
   if (!isLocal || pathPart.startsWith("//")) return undefined;
-  const path = decode(pathPart);
+  const path = decode(unescapePunctuation(pathPart));
   const fragment = decode(fragmentPart);
   if (!path.toLowerCase().endsWith(".md")) return undefined;
   const candidate = posix.normalize(posix.join(posix.dirname(options.notePath), path));
