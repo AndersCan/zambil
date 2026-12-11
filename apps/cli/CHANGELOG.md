@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.7.0
+
+<sub>2026-12-11</sub>
+
+- _(minor)_
+  [user]: `zambil host` has a Playground page. Start a session, type a prompt, start a subagent or compact, and see the notes that each hook adds or offers and the exact text that the agent gets, without a harness.
+- _(minor)_
+  zambil now keeps a log, on your machine only, of each time a note reaches the agent and why: `zambil load`, a `z:<name>` in a prompt, a hook the note names, or an offer from a match. `zambil stats` shows how often each note was used and offered, when it was last used, and its size in words and estimated tokens, the most recently used first. `zambil host` has the same table at `/stats`, shows the usage and size of a note on its page, and flashes a note in the sidebar when it reaches the agent.
+- _(minor)_
+  `zambil host --host <address>` sets the address to listen on. `--host 0.0.0.0` serves every interface, so a host inside a container is reachable through a mapped port.
+- _(patch)_
+  Each harness now brings its own settings path, extra files and abilities, so the commands treat Claude Code and OpenCode the same way. `zambil doctor` checks every harness that zambil is installed in.
+- _(patch)_
+  `zambil install --harness pi` sets up zambil for Pi: it writes an extension and the hooks in the Pi agent folder. `zambil install`, `uninstall`, `check`, `doctor`, `init` and `hook` take `--harness pi` too.
+- _(patch)_
+  A quoted search in `zambil host` now finds a note whose words are split by several spaces or a line break, as the page shows them.
+- _(patch)_
+  `zambil list` with a word no longer matches a note where a Thai, Lao, Khmer, Myanmar or Han digit touches the word, as it does not for `1`.
+- _(patch)_
+  `zambil uninstall`, `check` and the plugins now find a zambil hook after a newline, after a backslash-newline, inside `"$( )"`, and with a backslash in the program name (`\zambil hook`), as the shell runs them.
+- _(patch)_ `zambil doctor --repo <path>` under a file now prints an `mv` of that file, so the printed commands run.
+- _(patch)_
+  `zambil rename` no longer refuses an agent note whose name already differs from its filename, and counts the renamed note when its own links to itself change.
+- _(patch)_ `zambil search` quotes the note name in its hint for an expired match, so `zambil load 'My Note'` runs as printed.
+- _(patch)_ The page of `zambil host` after a save shows only "Saved." and no longer shows text from a `hint` in the URL.
+- _(patch)_
+  `zambil check` and `doctor` no longer say the plugin cannot run the hooks when the plugin only differs from what `zambil install` writes; they say the files that run the hooks are not the ones install writes.
+- _(patch)_ `zambil doctor` no longer prints an `mv` onto a backup name held by a symlink whose target is gone.
+- _(patch)_
+  A Markdown link after a `[text](<` that never closes is now found, with its own text, instead of being swallowed by the broken link before it.
+- _(patch)_
+  `zambil rename` and the rename in `zambil host` now change Markdown links to the note, such as `[text](old.md)`, as they change wikilinks.
+- _(patch)_
+  `zambil check` now warns about each pair of near-identical notes when two of them share a name, instead of folding pairs into one warning.
+- _(patch)_
+  `zambil rename` refuses, before it writes anything, when a note it would rewrite is not valid UTF-8, instead of replacing its bytes with U+FFFD.
+- _(patch)_
+  A Markdown link destination in angle brackets now ends at a `<` that follows an escaped backslash (`\\<`), as in CommonMark.
+- _(patch)_
+  An `===` or `--` line under a list item's or a quote's paragraph now continues that paragraph, as in CommonMark, so a `%%` on the indented line after it opens a comment.
+- _(patch)_
+  An angle-bracketed Markdown link destination now ends at every `>`, including one after a backslash, so a link written `[a](<Sub/host.md\>)` no longer runs on into the next link.
+- _(patch)_
+  `zambil` now finds the hook command when it sits inside a `$( )` that is in double quotes and is closed right after `hook`, so `uninstall` and `check` no longer skip it.
+- _(patch)_
+  A Markdown link whose destination escapes a punctuation character, such as `[a](<Sub/other\<.md>)`, now names `other<`, without the backslash.
+
 ## 0.6.1
 
 <sub>2026-12-10</sub>
