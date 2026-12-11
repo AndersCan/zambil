@@ -27,6 +27,14 @@ describe("importsBarePackage", () => {
     expect(importsBarePackage('import {\n  useState,\n  useEffect,\n} from "react";\n')).toBe(true);
   });
 
+  test("finds a multi-line re-export from a package", () => {
+    expect(importsBarePackage('export {\n a\n} from "pkg"')).toBe(true);
+  });
+
+  test("an export clause stops at a line break outside braces, so a line with no from fails fast", () => {
+    expect(importsBarePackage('export const a = 1\nconst b = c from "react"')).toBe(false);
+  });
+
   test("keeps a method call named from or import", () => {
     expect(importsBarePackage('const a = Array.from("abc"); loader.import("x");')).toBe(false);
   });
