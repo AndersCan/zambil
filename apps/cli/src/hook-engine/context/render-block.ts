@@ -17,6 +17,11 @@ export function targetVersion(repo: BlockRepo, options: TargetOptions): string {
   return noteVersion(renderNote(repo, options).text);
 }
 
+/** Whether the target renders to the note's content, not to a warning in its place. */
+export function isTargetShown(repo: BlockRepo, options: TargetOptions): boolean {
+  return renderNote(repo, options).status === "shown";
+}
+
 /** Why the note is added, and a sentence to add after a warning about a target that does not resolve. */
 export interface RenderBlockOptions extends TargetOptions {
   reason: string;

@@ -19,5 +19,6 @@ export const commands: Record<string, () => Promise<Command>> = {
   save: async () => (await import("./save/save-command.ts")).saveCommand,
   "save-guide": async () => (await import("./save-guide/save-guide-command.ts")).saveGuideCommand,
   search: async () => (await import("./search/search-command.ts")).searchCommand,
+  stats: async () => (await import("./stats/stats-command.ts")).statsCommand,
   uninstall: async () => (await import("./install/uninstall-command.ts")).uninstallCommand,
 };

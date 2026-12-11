@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { agentWording } from "./agent-wording.ts";
 import { loadRepo } from "@zambil/core/load-repo";
-import { renderBlock } from "./render-block.ts";
+import { isTargetShown, renderBlock } from "./render-block.ts";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
 const now = new Date(2026, 10, 27, 9, 0);
 
@@ -16,5 +16,27 @@ describe("renderBlock", () => {
     const unresolvedHint = ` ${open}`;
     const text = renderBlock(repo.value, { target, now, wording, reason: "z", unresolvedHint });
     expect(text.match(/<zambil-/g)).toEqual(["<zambil-"]);
+  });
+});
+
+describe("isTargetShown", () => {
+  test("is true for a note's content, and false for a missing heading, a shared name or an expired note", async () => {
+    const root = await writeTestRepo({
+      "deploy.md": "---\ndescription: Deploy.\n---\n# Steps\nShip it.\n",
+      "a/guide.md": "Guide.\n",
+      "b/guide.md": "Other guide.\n",
+      "old.md": "---\ndescription: Old.\nexpires: 2020-01-01\n---\nGone.\n",
+    });
+    const repo = loadRepo(root);
+    if (!repo.ok) throw new Error("the test repo does not load");
+    const wording = agentWording({ root });
+    const targets = ["deploy", "deploy#Steps", "deploy#Nope", "guide", "old"];
+    expect(targets.map((target) => isTargetShown(repo.value, { target, now, wording }))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 });

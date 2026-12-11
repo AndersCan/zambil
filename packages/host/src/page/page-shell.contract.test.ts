@@ -44,7 +44,7 @@ describe("pageShell", () => {
   it("puts a brand link to / in the sidebar, before the given sidebar HTML", () => {
     const html = pageShell("Notes", { body: "", sidebar: "<nav>T</nav>", reload: false });
     expect(html).toMatch(
-      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><a class="playground-link" href="\/playground">Playground<\/a><nav>T<\/nav><\/aside>/,
+      /<aside class="sidebar"><a class="brand" href="\/">zambil<\/a><a class="playground-link" href="\/playground">Playground<\/a><a class="stats-link" href="\/stats">Stats<\/a><nav>T<\/nav><\/aside>/,
     );
   });
 
@@ -121,6 +121,9 @@ const searchFormHtml =
 const reloadScriptText =
   'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
 
+const usedScriptText =
+  'let usedToastTimer; new EventSource("/events").addEventListener("used", (event) => { let used; try { used = JSON.parse(event.data); } catch { return; } if (typeof used?.name !== "string" || typeof used.href !== "string") return; for (const link of document.querySelectorAll("a[href]")) { if (link.getAttribute("href") !== used.href) continue; link.classList.remove("used-flash"); void link.offsetWidth; link.classList.add("used-flash"); setTimeout(() => { link.classList.remove("used-flash"); }, 2500); } let toast = document.getElementById("used-toast"); if (toast === null) { toast = document.createElement("div"); toast.id = "used-toast"; toast.className = "used-toast"; toast.setAttribute("role", "status"); document.body.append(toast); } toast.textContent = `${used.name} reached the agent: ${used.reason}`; toast.classList.add("shown"); clearTimeout(usedToastTimer); usedToastTimer = setTimeout(() => { toast.classList.remove("shown"); }, 4000); });';
+
 describe("pageShell whole result", () => {
   it("joins the head, layout and reload script lines when reload is true", () => {
     const html = pageShell("Notes", {
@@ -140,9 +143,10 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a><a class="stats-link" href="/stats">Stats</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
         `<script>${searchKeyScriptText}</script>`,
         `<script>${reloadScriptText}</script>`,
+        `<script>${usedScriptText}</script>`,
         "</body>",
         "</html>",
       ].join("\n"),
@@ -163,7 +167,7 @@ describe("pageShell whole result", () => {
         `<style>${pageStyle}</style>`,
         "</head>",
         "<body>",
-        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main></main></div></div>`,
+        `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a><a class="stats-link" href="/stats">Stats</a></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main></main></div></div>`,
         `<script>${searchKeyScriptText}</script>`,
         "</body>",
         "</html>",
@@ -179,9 +183,9 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("allows scripts from this host and by two sha256 sources in script-src", () => {
+  it("allows scripts from this host and by three sha256 sources in script-src", () => {
     const tokens = directiveTokens(reloadPolicy(), { directiveName: "script-src" });
-    expect(tokens).toHaveLength(3);
+    expect(tokens).toHaveLength(4);
     expect(tokens?.[0]).toBe("'self'");
     for (const token of tokens?.slice(1) ?? []) {
       expect(token).toMatch(reloadScriptHashPattern);
@@ -226,9 +230,10 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("is exactly the eight directives the contract names, with self and both scripts' sha256", () => {
+  it("is exactly the eight directives the contract names, with self and all three scripts' sha256", () => {
     const keyHash = createHash("sha256").update(searchKeyScriptText).digest("base64");
     const hash = createHash("sha256").update(reloadScriptText).digest("base64");
+    const usedHash = createHash("sha256").update(usedScriptText).digest("base64");
     const rawParts = reloadPolicy().split(";");
     const trimmedParts = rawParts.map((part) => part.trim());
     const directives = [...trimmedParts].sort();
@@ -240,7 +245,7 @@ describe("reloadPolicy", () => {
         "form-action 'self'",
         "frame-ancestors 'none'",
         "img-src 'self' https: data:",
-        `script-src 'self' 'sha256-${keyHash}' 'sha256-${hash}'`,
+        `script-src 'self' 'sha256-${keyHash}' 'sha256-${hash}' 'sha256-${usedHash}'`,
         "style-src 'unsafe-inline'",
       ].sort(),
     );

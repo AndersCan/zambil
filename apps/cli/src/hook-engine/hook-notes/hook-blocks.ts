@@ -1,4 +1,4 @@
-import { renderBlock, targetVersion } from "../context/render-block.ts";
+import { isTargetShown, renderBlock, targetVersion } from "../context/render-block.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
 import type { HookInput } from "@zambil/core/harness";
@@ -31,6 +31,14 @@ export function hookBlocks(
     const load = wording.loadCommand(note.name);
     const pointer = noteOffer(note, { name: note.name, reason, load });
     const version = targetVersion(repo, target);
-    return { key: nameKey(note.name), form: "content", text, pointer, version };
+    const block: ContextBlock = {
+      key: nameKey(note.name),
+      form: "content",
+      text,
+      pointer,
+      version,
+    };
+    if (isTargetShown(repo, target)) block.use = { note: note.name, reason: "hook" };
+    return block;
   });
 }

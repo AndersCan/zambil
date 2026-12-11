@@ -1,10 +1,18 @@
+import type { UsageReason } from "@zambil/core/usage-entry";
+
 /** What a block puts in the context: the content of a note, or only the offer to load it. */
 export type BlockForm = "content" | "offer";
 
+/** The note that a block gives the agent, by its name, and why: what the usage log keeps of it. */
+export interface BlockUse {
+  note: string;
+  reason: UsageReason;
+}
+
 /**
  * One note for the context: its block, the offer that stands in its place if the block does not fit,
- * a key, and the version of the note from `noteVersion`. A later block with the key of an earlier one is
- * left out, so that no note comes twice.
+ * a key, the version of the note from `noteVersion`, and the use to log when it reaches the agent (none
+ * for a warning). A later block with the key of an earlier one is left out, so that no note comes twice.
  */
 export interface ContextBlock {
   key: string;
@@ -12,6 +20,7 @@ export interface ContextBlock {
   text: string;
   pointer: string;
   version: string;
+  use?: BlockUse;
 }
 
 /**

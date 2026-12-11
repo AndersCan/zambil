@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { HostRequest, SimulateSession } from "./host-types.ts";
+import type { HostRequest, HostUsage, SimulateSession } from "./host-types.ts";
 import { left, right } from "@zambil/core/either";
 import {
   routeFormPage,
@@ -804,5 +804,68 @@ describe("routePlaygroundRequest", () => {
       searchValue: "",
       location: undefined,
     });
+  });
+});
+
+describe("the stats route and note usage", () => {
+  function usageOf(root: string): HostUsage {
+    return {
+      entries: [{ at: "2025-12-31T00:00:00.000Z", repo: root, note: "deploy", reason: "load" }],
+      sizeOf: () => ({ words: 2, tokens: 1 }),
+    };
+  }
+
+  test("/stats is 404 Not Found without a usage log", async () => {
+    const options = await optionsFor(files);
+    expect(routeRequest(get("/stats"), options)).toStrictEqual(
+      statusOf("Not Found", { status: 404, contentType: plainType }),
+    );
+  });
+
+  test("/stats with a usage log gives a stats page with a row per note and its usage", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/stats"), { ...options, usage: usageOf(options.repo.root) });
+    const title = /<title>([^<]*)<\/title>/.exec(response.body)?.[1];
+    expect({
+      status: response.status,
+      contentType: response.contentType,
+      title,
+      table: response.body.includes('<table class="stats">'),
+      deployRow: response.body.includes(
+        '<tr><td><a href="/path/ops%2Fdeploy.md">deploy</a></td><td>1</td><td>0</td>',
+      ),
+      refreshRow: response.body.includes(
+        '<tr><td><a href="/path/cache%2Frefresh.md">refresh</a></td><td>0</td><td>0</td><td>never</td>',
+      ),
+    }).toStrictEqual({
+      status: 200,
+      contentType: htmlType,
+      title: "Stats",
+      table: true,
+      deployRow: true,
+      refreshRow: true,
+    });
+  });
+
+  test("a note page with a usage log shows its size and usage lines", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(get("/path/ops%2Fdeploy.md"), {
+      ...options,
+      usage: usageOf(options.repo.root),
+    });
+    expect(response.body).toMatch(
+      /<p>path: ops\/deploy\.md<\/p>\n<p>size: 2 words, ~1 token when loaded<\/p>\n<p>usage: used 1 time \(load 1\), last used [^<]*<\/p>\n<p>agent status: /,
+    );
+  });
+
+  test("a POST to /stats is 405 Method Not Allowed, not the stats page", async () => {
+    const options = await optionsFor(files);
+    const response = routeRequest(
+      { method: "POST", url: "/stats", host: validHost },
+      { ...options, usage: usageOf(options.repo.root) },
+    );
+    expect(response).toStrictEqual(
+      statusOf("Method Not Allowed", { status: 405, contentType: plainType }),
+    );
   });
 });

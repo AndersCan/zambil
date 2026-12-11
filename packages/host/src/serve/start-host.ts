@@ -4,6 +4,7 @@ import type {
   RenameNoteText,
   SaveNoteText,
   SimulateSession,
+  UsageSource,
 } from "../server/host-types.ts";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import {
@@ -22,6 +23,8 @@ import { readFileSync } from "node:fs";
 import { readSearchBodies } from "../search/search-body.ts";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
+import type { UsageEntry } from "@zambil/core/usage-entry";
+import { usedEvent } from "../usage/used-event.ts";
 import { watchNotes } from "./watch-notes.ts";
 
 /** The most bytes a POST body may have: 1 MiB. */
@@ -56,6 +59,8 @@ export interface StartHostOptions {
   simulate?: SimulateSession | undefined;
   /** How long one playground replay may take before it is abandoned; defaults to 30 s. */
   playgroundDeadlineMs?: number | undefined;
+  /** The usage log for `/stats`, the note pages and the `used` events; undefined when there is none. */
+  usage?: UsageSource | undefined;
 }
 
 /** A running host: the address to open, and how to stop it. */
@@ -101,6 +106,8 @@ export function startHost(
     let latestBodies: ReadonlyMap<string, string> = new Map();
     let boundPort = 0;
     let stopWatching = (): void => {};
+    let stopUsage = (): void => {};
+    const usageEntries: UsageEntry[] = [];
     let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
     let playgroundTurn: Promise<void> = Promise.resolve();
 
@@ -126,6 +133,10 @@ export function startHost(
         rename: options.rename,
         editorScript: options.editorScript,
         simulate: options.simulate,
+        usage:
+          options.usage === undefined
+            ? undefined
+            : { entries: usageEntries, sizeOf: options.usage.sizeOf },
       };
     }
 
@@ -283,9 +294,31 @@ export function startHost(
       }
     }
 
+    /** Keeps the new entries and tells each open page about a note that reached the agent. */
+    function onUsage(entries: readonly UsageEntry[]): void {
+      usageEntries.push(...entries);
+      for (const entry of entries) {
+        const event = usedEvent(entry, { repo: latestRepo });
+        if (event === undefined) continue;
+        for (const stream of eventStreams) stream.write(event);
+      }
+    }
+
+    /** Reads the log once, then watches it. A log that cannot be read is empty. */
+    function watchUsage(source: UsageSource): void {
+      stopUsage = source.watch(onUsage);
+      void source.read().then(
+        (entries) => {
+          usageEntries.unshift(...entries);
+        },
+        () => {},
+      );
+    }
+
     function close(): Promise<void> {
       clearTimeout(catchUpTimer);
       stopWatching();
+      stopUsage();
       for (const stream of eventStreams) {
         stream.end();
       }
@@ -313,6 +346,7 @@ export function startHost(
         warn: options.warn,
       });
       catchUpTimer = setTimeout(refreshRepo, catchUpMs);
+      if (options.usage !== undefined) watchUsage(options.usage);
       resolve({ url: `http://${address.address}:${boundPort}/`, close });
     });
   });

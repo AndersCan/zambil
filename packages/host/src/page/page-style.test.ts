@@ -1,4 +1,6 @@
+import { Window } from "happy-dom";
 import { describe, expect, test } from "vite-plus/test";
+import { pageShell } from "./page-shell.ts";
 import { pageStyle } from "./page-style.ts";
 
 describe("pageStyle", () => {
@@ -41,5 +43,62 @@ describe("pageStyle hook choices", () => {
     expect(rule(".new-note .hook-choices label")).toBe(
       ".new-note .hook-choices label { display: inline-flex; gap: 0.4rem; align-items: center; margin: 0 1.25rem 0 0; }",
     );
+  });
+});
+
+type UsedHandler = (event: { data: string }) => void;
+
+/** The link's outline style before a use, right after it, and once every timer the page set has run. */
+async function outlineThroughUse(prefersReducedMotion: string): Promise<string[]> {
+  const window = new Window({ settings: { device: { prefersReducedMotion } } });
+  const { document } = window;
+  const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
+  const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? "";
+  const script = /<script>(let usedToastTimer;[\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+  const element = document.createElement("style");
+  element.textContent = style;
+  document.head.append(element);
+  document.body.innerHTML = '<a id="note" href="/n/a.md">a</a>';
+  let used: UsedHandler | undefined;
+  function StandInEventSource(): { addEventListener: (...entry: [string, UsedHandler]) => void } {
+    return {
+      addEventListener: (...entry) => {
+        const [type, handler] = entry;
+        if (type === "used") used = handler;
+      },
+    };
+  }
+  // The page's own script; its timers shortened so the test need not wait the real 4 s.
+  new Function("EventSource", "document", "setTimeout", "clearTimeout", script)(
+    StandInEventSource,
+    document,
+    (callback: () => void) => setTimeout(callback, 5),
+    clearTimeout,
+  );
+  const link = document.getElementById("note");
+  if (link === null || used === undefined) throw new Error("no link or no used handler");
+  const flashed = link;
+  function outline(): string {
+    return window.getComputedStyle(flashed).getPropertyValue("outline-style");
+  }
+  const before = outline();
+  used({ data: JSON.stringify({ name: "a", href: "/n/a.md", reason: "load" }) });
+  const during = outline();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const toastGone = document.getElementById("used-toast")?.classList.contains("shown") === false;
+  const after = outline();
+  await window.happyDOM.close();
+  return [before, during, String(toastGone), after];
+}
+
+describe("the used flash under reduced motion", () => {
+  test("ends once the use is over, instead of outlining the link until the page reloads", async () => {
+    const [before, during, toastGone, after] = await outlineThroughUse("reduce");
+    expect({ before, during, toastGone }).toStrictEqual({
+      before: "",
+      during: "solid",
+      toastGone: "true",
+    });
+    expect(after).not.toBe("solid");
   });
 });

@@ -2,7 +2,7 @@ import { agentWording, listNotes } from "./context/agent-wording.ts";
 import { defaultBudget, fitContext } from "./context/fit-context.ts";
 import type { HookInput, HookResult } from "@zambil/core/harness";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import type { ContextBlock } from "./context/fit-context.ts";
+import type { BlockUse, ContextBlock } from "./context/fit-context.ts";
 import { hookBlocks } from "./hook-notes/hook-blocks.ts";
 import { isNever } from "@zambil/core/is-never";
 import type { Note } from "@zambil/core/note";
@@ -26,10 +26,14 @@ export interface AnswerHookOptions {
   place?: ProjectPlace;
 }
 
-/** What the hook adds to the context, and the notes that it adds or offers, to keep for the next hook. */
+/**
+ * What the hook adds to the context, the notes that it adds or offers, to keep for the next hook, and
+ * the use of each note that reached the agent in full or as an offer, in order, for the usage log.
+ */
 export interface HookAnswer {
   result: HookResult;
   shown: ShownNotes;
+  used: BlockUse[];
 }
 
 interface BlocksOptions extends AnswerHookOptions {
@@ -93,11 +97,13 @@ export function answerHook(repo: HookRepo, options: AnswerHookOptions): HookAnsw
   const findMore = listNotes({ root: repo.root });
   const fitted = fitContext(blocks, { budget: defaultBudget, findMore });
   const shown: ShownNotes = {};
+  const used: BlockUse[] = [];
   for (const block of fitted.shown) {
     const key = block.form === "offer" ? offerKey(block.key) : block.key;
     shown[key] = block.version;
+    if (block.use !== undefined) used.push(block.use);
   }
   const result: HookResult = { context: fitted.text };
   if (options.systemMessage !== undefined) result.systemMessage = options.systemMessage;
-  return { result, shown };
+  return { result, shown, used };
 }

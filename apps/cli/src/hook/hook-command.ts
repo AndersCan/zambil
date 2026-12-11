@@ -4,6 +4,7 @@ import type { Harness, HookInput, HookName, HookRequest } from "@zambil/core/har
 import { harnessOption, harnessOptionHelp, parseCommandArgs } from "../parse-command-args.ts";
 import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/session-notes.ts";
 import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
+import { appendUsage, usageLogPath } from "../usage/usage-log.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
 import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
 import type { CliConfig } from "../config.ts";
@@ -182,6 +183,14 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
     added: answer.shown,
   });
   if (!kept.ok) output.error(`${sessionProblem} ${kept.error}\n`);
+  const entries = answer.used.map((use) => ({
+    ...use,
+    at: options.now.toISOString(),
+    repo: repo.value.root,
+    hook: input.hook,
+  }));
+  const logged = await appendUsage(usageLogPath(options.config.environment), { entries });
+  if (!logged.ok) output.error(`zambil hook: cannot log the notes it added: ${logged.error}\n`);
   return 0;
 }
 
