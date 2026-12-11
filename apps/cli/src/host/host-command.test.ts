@@ -56,7 +56,7 @@ function listenerCounts() {
   };
 }
 
-const usageLine = "Usage: zambil host [--port <number>] [--repo <path>]";
+const usageLine = "Usage: zambil host [--port <number>] [--host <address>] [--repo <path>]";
 
 describe("runHost", () => {
   test("an unknown option returns 2 and prints the usage", async () => {
