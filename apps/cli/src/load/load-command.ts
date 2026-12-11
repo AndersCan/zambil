@@ -1,4 +1,6 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import { appendUsage, usageLogPath } from "../usage/usage-log.ts";
+import { loadUsage } from "../usage/load-usage.ts";
 import { loadWording } from "./load-wording.ts";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
@@ -8,7 +10,11 @@ import { sharedOptions } from "../parse-command-args.ts";
 
 const loadOptions = { ...sharedOptions, expired: { type: "boolean" } } as const;
 
-function runLoad(options: CommandRunOptions): ExitCode {
+/**
+ * Prints the note, then logs a load whose content was shown. A log that cannot be written is left
+ * silent: the agent reads standard error, and the note did reach it.
+ */
+async function runLoad(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
   const parsed = parseCommandArgs({
     args: options.args,
@@ -34,6 +40,11 @@ function runLoad(options: CommandRunOptions): ExitCode {
   const expired = values.expired === true ? "show" : "warn";
   const rendered = renderNote(repo.value, { target, now: options.now, wording, expired });
   output.write(`${rendered.text}\n`);
+  const entry =
+    rendered.status === "shown" ? loadUsage(repo.value, { target, now: options.now }) : undefined;
+  if (entry !== undefined) {
+    await appendUsage(usageLogPath(options.config.environment), { entries: [entry] });
+  }
   return rendered.status === "unresolved" ? 1 : 0;
 }
 

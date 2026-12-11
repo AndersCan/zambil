@@ -56,7 +56,8 @@ export function similarOffers(repo: OfferRepo, options: SimilarOffersOptions): C
     const load = wording.loadCommand(note.name);
     const offer = noteOffer(note, { name: note.name, reason, load });
     const version = noteVersion(rendered.text);
-    blocks.push({ key, form: "offer", text: offer, pointer: offer, version });
+    const use = { note: note.name, reason: "offer" } as const;
+    blocks.push({ key, form: "offer", text: offer, pointer: offer, version, use });
   }
   return blocks;
 }

@@ -1,8 +1,10 @@
 import { buildNoteTree, type NoteFolder, type PlacedNote } from "../nav/note-tree.ts";
+import { noteUsageText, type NoteUsageText, statsBody } from "../usage/route-stats.ts";
 import type {
   CreateNoteText,
   HostRequest,
   HostResponse,
+  HostUsage,
   NoteSummary,
   ReadNoteFile,
   RenameNoteText,
@@ -54,6 +56,8 @@ export interface RouteRequestOptions {
   editorScript?: string | undefined;
   /** How the playground replays a session; undefined means no playground: `/playground` is 404. */
   simulate?: SimulateSession | undefined;
+  /** The usage log; undefined means no log: `/stats` is 404 and a note page shows no usage. */
+  usage?: HostUsage | undefined;
 }
 
 /**
@@ -70,13 +74,30 @@ export function routeRequest(request: HostRequest, options: RouteRequestOptions)
   const { path, query } = splitUrl(request.url);
   const params = new URLSearchParams(query);
   const tree = buildNoteTree(options.repo.notes.map(placedOf));
-  if (path === "/search") return searchResponse(query, { options, tree });
+  switch (path) {
+    case "/search":
+      return searchResponse(query, { options, tree });
+    case "/stats":
+      return statsResponse({ options, tree });
+    case editorAssetPath:
+      return editorAssetResponse(options);
+    default:
+      return pathResponse(path, { options, tree, params });
+  }
+}
+
+interface PathResponseOptions extends ResponseContext {
+  params: URLSearchParams;
+}
+
+/** A folder, the editor, a form or a note, by the start of the path. */
+function pathResponse(path: string, context: PathResponseOptions): HostResponse {
+  const { options, tree, params } = context;
   if (isFolderPath(path)) {
     const filter = filterQuery(params);
     if (filter !== "") return redirect(`/search?q=${encodeURIComponent(filter)}`);
     return folderResponse(path, tree);
   }
-  if (path === editorAssetPath) return editorAssetResponse(options);
   if (path.startsWith("/edit/")) return editResponse(path, options);
   if (isFormPath(path)) return routeFormPage(path, options);
   const saved = params.get("saved") === "1" || params.get("saved") === "2";
@@ -175,6 +196,25 @@ function folderResponse(path: string, tree: NoteFolder): HostResponse {
   });
 }
 
+function statsResponse(context: ResponseContext): HostResponse {
+  const { options, tree } = context;
+  const { usage } = options;
+  if (usage === undefined) return plain(404, { text: "Not Found" });
+  return htmlPage({
+    title: "Stats",
+    body: statsBody({ repo: options.repo, now: options.now, usage }),
+    tree,
+    current: { currentHref: undefined, currentFolder: undefined },
+    reload: true,
+  });
+}
+
+function noteUsageOf(note: Note, options: RouteRequestOptions): NoteUsageText | undefined {
+  const { usage } = options;
+  if (usage === undefined) return undefined;
+  return noteUsageText(note, { repo: options.repo, now: options.now, usage });
+}
+
 function noteResponse(path: string, context: ResponseContext): HostResponse {
   const { options, tree, saved } = context;
   const routed = routeNote(path, { notes: options.repo.notes });
@@ -196,6 +236,7 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
       saved,
       renameHref: renameHrefOf(note),
       backlinks: backlinksOf(note, options),
+      usage: noteUsageOf(note, options),
     }),
     tree,
     current: { currentHref: notePath(note), currentFolder: undefined },

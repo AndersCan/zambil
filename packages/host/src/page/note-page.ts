@@ -1,4 +1,5 @@
 import { escapeHtml } from "../inline/escape-html.ts";
+import type { NoteUsageText } from "../usage/route-stats.ts";
 import type { NoteView } from "../server/host-types.ts";
 
 /** Where the note's editor and rename form are, whether to show the saved notice, and the "Linked from" HTML (put in as is). */
@@ -7,12 +8,13 @@ export interface NotePageOptions {
   saved?: boolean | undefined;
   renameHref?: string | undefined;
   backlinks?: string | undefined;
+  usage?: NoteUsageText | undefined;
 }
 
 /**
  * Body HTML of one note: the optional `<p class="notice">Saved.</p>`, the `note-actions` paragraph (Edit, then
  * Rename when set), `view.html` and `backlinks` in an `<article>`, beside an `<aside>` with the agent status
- * and text, path, hooks, triggers, expiry and problems (`none` when empty). All but those two HTML values is escaped.
+ * and text, path, size and usage when given, hooks, triggers, expiry and problems (`none` when empty). All but those two HTML values is escaped.
  */
 export function notePage(view: NoteView, options: NotePageOptions): string {
   const problemLines = view.problems.map((problem) => `${problem.severity}: ${problem.message}`);
@@ -24,7 +26,7 @@ export function notePage(view: NoteView, options: NotePageOptions): string {
 <article>${view.html}${backlinks}</article>
 <aside>
 <p>path: ${escapeHtml(view.path)}</p>
-<p>agent status: ${escapeHtml(view.agentStatus)}</p>
+${usageLines(options.usage)}<p>agent status: ${escapeHtml(view.agentStatus)}</p>
 <pre>${escapeHtml(view.agentText)}</pre>
 <h2>hooks</h2>
 ${renderList(view.hooks)}
@@ -44,6 +46,12 @@ function renderList(listedItems: string[]): string {
   const listItems = listedItems.map((listedItem) => `<li>${escapeHtml(listedItem)}</li>`);
   const joinedItems = listItems.join("");
   return `<ul>${joinedItems}</ul>`;
+}
+
+/** The size and usage lines, escaped, or nothing when the host has no usage log. */
+function usageLines(usage: NoteUsageText | undefined): string {
+  if (usage === undefined) return "";
+  return `<p>size: ${escapeHtml(usage.size)}</p>\n<p>usage: ${escapeHtml(usage.usage)}</p>\n`;
 }
 
 function renameLink(href: string | undefined): string {

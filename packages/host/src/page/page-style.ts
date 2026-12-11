@@ -20,7 +20,15 @@ a:hover { text-decoration: underline; }
 .layout { display: grid; grid-template-columns: 17rem minmax(0, 1fr); min-height: 100vh; }
 .sidebar { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 1rem 0.75rem; font-size: 0.92rem; }
 .brand { display: block; font-weight: 700; font-size: 1.1rem; color: var(--text); padding: 0.25rem 0.5rem 0.75rem; letter-spacing: 0.02em; }
-.playground-link { display: block; padding: 0 0.5rem 0.75rem; font-size: 0.9rem; }
+.playground-link, .stats-link { display: block; padding: 0 0.5rem 0.75rem; font-size: 0.9rem; }
+@keyframes used-flash { from { background: var(--mark); box-shadow: 0 0 0 4px var(--mark); } to { background: transparent; box-shadow: 0 0 0 0 transparent; } }
+.used-flash { animation: used-flash 2.5s ease-out; border-radius: 4px; }
+.used-toast { position: fixed; right: 1rem; bottom: 1rem; max-width: 24rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 16px #0003; opacity: 0; transform: translateY(0.5rem); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+.used-toast.shown { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .used-flash { animation: none; outline: 2px solid var(--mark); } .used-toast { transition: none; } }
+table.stats { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+table.stats th, table.stats td { text-align: left; padding: 0.35rem 0.6rem; border-bottom: 1px solid var(--line); }
+table.stats td:nth-child(n+2), table.stats th:nth-child(n+2) { text-align: right; }
 .playground { display: grid; gap: 0.5rem; max-width: 48rem; margin-bottom: 1.5rem; }
 .playground textarea, .playground input { font: inherit; padding: 0.35rem 0.5rem; }
 .playground textarea { min-height: 5rem; }

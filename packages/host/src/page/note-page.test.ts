@@ -166,4 +166,45 @@ describe("notePage", () => {
       .replace("<article><p>x</p></article>", "<article><p>x</p><section>in</section></article>");
     expect(page).toStrictEqual(expected);
   });
+
+  it("writes the size and usage lines, escaped, right after the path line", () => {
+    const view = {
+      name: "plain",
+      path: "notes/plain.md",
+      html: "<p>x</p>",
+      agentText: "text",
+      agentStatus: "shown" as const,
+      hooks: [],
+      triggers: [],
+      expiry: "never",
+      problems: [],
+    };
+    const page = notePage(view, {
+      editHref: "/e",
+      usage: { size: "3 words <b>", usage: "used 1 time & 'more'" },
+    });
+    const plain = notePage(view, { editHref: "/e" });
+    const expected = plain.replace(
+      "<p>path: notes/plain.md</p>\n",
+      "<p>path: notes/plain.md</p>\n<p>size: 3 words &lt;b&gt;</p>\n<p>usage: used 1 time &amp; &#39;more&#39;</p>\n",
+    );
+    expect(page).toStrictEqual(expected);
+  });
+
+  it("writes no size or usage line when usage is absent", () => {
+    const view = {
+      name: "plain",
+      path: "notes/plain.md",
+      html: "<p>x</p>",
+      agentText: "text",
+      agentStatus: "shown" as const,
+      hooks: [],
+      triggers: [],
+      expiry: "never",
+      problems: [],
+    };
+    const page = notePage(view, { editHref: "/e", usage: undefined });
+    expect(page).toStrictEqual(notePage(view, { editHref: "/e" }));
+    expect(page).not.toMatch(/size:|usage:/);
+  });
 });

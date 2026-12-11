@@ -3,7 +3,9 @@ import type { Either } from "@zambil/core/either";
 import type { HookName } from "@zambil/core/harness";
 import type { Note } from "@zambil/core/note";
 import type { NoteProblem } from "@zambil/core/note-problem";
+import type { NoteSize } from "@zambil/core/note-size";
 import type { RenderStatus } from "@zambil/core/render-note";
+import type { UsageEntry } from "@zambil/core/usage-entry";
 
 /** A note as the list page shows it. `href` is the note's page. */
 export interface NoteSummary {
@@ -159,3 +161,27 @@ export type SimulateSession = (
   repo: ConfigurationRepo,
   request: SimulateRequest,
 ) => Promise<PlaygroundTurn[]>;
+
+/** The repo as loaded now. */
+export interface SizeOfOptions {
+  repo: ConfigurationRepo;
+}
+
+/** The size of what `zambil load` prints for a note. */
+export type NoteSizeOf = (note: Note, options: SizeOfOptions) => NoteSize;
+
+/**
+ * The usage log: `read` gives its entries now, `watch` calls `onEntries` with the entries added after
+ * the watch starts, until the function it returns is called, and `sizeOf` measures a note.
+ */
+export interface UsageSource {
+  read: () => Promise<readonly UsageEntry[]>;
+  watch: (onEntries: (entries: readonly UsageEntry[]) => void) => () => void;
+  sizeOf: NoteSizeOf;
+}
+
+/** The usage log's entries as the host last read them, and how to measure a note. */
+export interface HostUsage {
+  entries: readonly UsageEntry[];
+  sizeOf: NoteSizeOf;
+}

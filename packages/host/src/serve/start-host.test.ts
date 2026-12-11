@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
 import { type RunningHost, startHost, type StartHostOptions } from "./start-host.ts";
-import type { SimulateRequest, SimulateSession } from "../server/host-types.ts";
+import type { SimulateRequest, SimulateSession, UsageSource } from "../server/host-types.ts";
 import { connect } from "node:net";
+import { notePath } from "../server/route-notes.ts";
+import type { UsageEntry } from "@zambil/core/usage-entry";
 import { createHash } from "node:crypto";
 import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
@@ -47,6 +49,7 @@ interface StartOnOptions {
   save?: StartHostOptions["save"];
   simulate?: SimulateSession;
   playgroundDeadlineMs?: number;
+  usage?: UsageSource;
 }
 
 function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHost> {
@@ -62,6 +65,7 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
     wording: testWording,
     simulate: options.simulate,
     playgroundDeadlineMs: options.playgroundDeadlineMs,
+    usage: options.usage,
     reload: () => {
       const reloaded = loadRepo(root);
       return reloaded.ok
@@ -626,6 +630,175 @@ test("the page's own form, sent as a browser sends it, stays under the host's he
     // On the last session the host took, a full prompt box of CJK still gets an answer, not 431.
     const last = await sendForm(host.url, { href, prompt: "中".repeat(800) });
     expect(last.status).not.toBe(431);
+  } finally {
+    await host.close();
+  }
+});
+
+interface FakeUsage {
+  source: UsageSource;
+  onEntries: ((entries: readonly UsageEntry[]) => void) | undefined;
+  stopCalls: number;
+}
+
+/** A usage log that gives `initial` on read and keeps the `onEntries` its watch was given. */
+function fakeUsage(initial: readonly UsageEntry[]): FakeUsage {
+  const fake: FakeUsage = {
+    source: {
+      read: () => Promise.resolve(initial),
+      watch: (onEntries) => {
+        fake.onEntries = onEntries;
+        return () => {
+          fake.stopCalls += 1;
+        };
+      },
+      sizeOf: () => ({ words: 2, tokens: 3 }),
+    },
+    onEntries: undefined,
+    stopCalls: 0,
+  };
+  return fake;
+}
+
+const usageAt = "2026-01-01T00:00:00.000Z";
+
+interface UsageEntryOptions {
+  note: string;
+  reason: UsageEntry["reason"];
+}
+
+function usageEntry(root: string, options: UsageEntryOptions): UsageEntry {
+  return { at: usageAt, repo: root, note: options.note, reason: options.reason };
+}
+
+interface TimeoutOptions {
+  milliseconds: number;
+}
+
+function withTimeout<T>(promise: Promise<T>, options: TimeoutOptions): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`no answer within ${options.milliseconds} ms`));
+    }, options.milliseconds);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
+interface ReadUntilOptions {
+  marker: string;
+}
+
+/** Reads the stream until `marker` arrives, and gives everything read so far. */
+async function readUntil(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  options: ReadUntilOptions,
+): Promise<string> {
+  const decoder = new TextDecoder();
+  let text = "";
+  while (!text.includes(options.marker)) {
+    const chunk = await withTimeout(reader.read(), { milliseconds: 2000 });
+    if (chunk.done) break;
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  return text;
+}
+
+async function openEvents(url: string): Promise<ReadableStreamDefaultReader<Uint8Array>> {
+  const response = await fetch(new URL("/events", url));
+  const reader = response.body?.getReader();
+  if (reader === undefined) throw new Error("the /events answer has no body");
+  return reader;
+}
+
+interface UsedFrameOptions {
+  note: string;
+  reason: UsageEntry["reason"];
+}
+
+/** The `used` frame that the host sends for the note named `options.note` of the repo at `root`. */
+function usedFrame(root: string, options: UsedFrameOptions): string {
+  const loaded = loadRepo(root);
+  if (!loaded.ok) {
+    throw new Error(`loadRepo failed: ${loaded.error.message}`);
+  }
+  const found = loaded.value.notes.find((candidate) => candidate.name === options.note);
+  if (found === undefined) throw new Error(`no note named ${options.note}`);
+  const payload = JSON.stringify({
+    name: found.name,
+    href: notePath(found),
+    reason: options.reason,
+  });
+  return `event: used\ndata: ${payload}\n\n`;
+}
+
+const usageNote = "cache/refresh-today.md";
+
+test("with usage, the entries read once show on /stats as one use of their note", async () => {
+  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const fake = fakeUsage([usageEntry(root, { note: "refresh-today", reason: "load" })]);
+  const host = await startOn(root, { usage: fake.source });
+  try {
+    const response = await fetch(new URL("/stats", host.url));
+    const body = await response.text();
+    expect(body).toMatch(/<a href="[^"]*">refresh-today<\/a><\/td><td>1<\/td>/);
+  } finally {
+    await host.close();
+  }
+});
+
+test("a load entry for a note of this repo reaches an open /events stream as a used event", async () => {
+  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const fake = fakeUsage([]);
+  const host = await startOn(root, { usage: fake.source });
+  try {
+    const expected = usedFrame(root, { note: "refresh-today", reason: "load" });
+    const reader = await openEvents(host.url);
+    fake.onEntries?.([usageEntry(root, { note: "refresh-today", reason: "load" })]);
+    const text = await readUntil(reader, { marker: expected });
+    await reader.cancel();
+    expect(text).toStrictEqual(expected);
+  } finally {
+    await host.close();
+  }
+});
+
+test("an offer entry and an entry of another repo send nothing; the load entry after them is the only frame", async () => {
+  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const fake = fakeUsage([]);
+  const host = await startOn(root, { usage: fake.source });
+  try {
+    const expected = usedFrame(root, { note: "refresh-today", reason: "load" });
+    const reader = await openEvents(host.url);
+    fake.onEntries?.([
+      usageEntry(root, { note: "refresh-today", reason: "offer" }),
+      usageEntry("/elsewhere/repo", { note: "refresh-today", reason: "load" }),
+      usageEntry(root, { note: "refresh-today", reason: "load" }),
+    ]);
+    const text = await readUntil(reader, { marker: expected });
+    await reader.cancel();
+    expect(text).toStrictEqual(expected);
+  } finally {
+    await host.close();
+  }
+});
+
+test("close calls the stop function of the usage watch", async () => {
+  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const fake = fakeUsage([]);
+  const host = await startOn(root, { usage: fake.source });
+  await host.close();
+  expect(fake.stopCalls).toBe(1);
+});
+
+test("without usage, /stats is 404", async () => {
+  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const host = await startOn(root);
+  try {
+    const response = await fetch(new URL("/stats", host.url));
+    expect(response.status).toBe(404);
   } finally {
     await host.close();
   }

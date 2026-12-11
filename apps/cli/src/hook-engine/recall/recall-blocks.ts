@@ -1,4 +1,4 @@
-import { renderBlock, targetVersion } from "../context/render-block.ts";
+import { isTargetShown, renderBlock, targetVersion } from "../context/render-block.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
 import { findNote } from "@zambil/core/find-note";
@@ -64,7 +64,17 @@ function recallBlock(recall: Recall, options: RecallBlockOptions): ContextBlock 
   const load = wording.loadCommand(recall.target);
   const pointer = noteOffer(note, { name: recall.target, reason, load });
   const version = targetVersion(repo, target);
-  return { key: recallKey(recall, { note }), form: "content", text, pointer, version };
+  const block: ContextBlock = {
+    key: recallKey(recall, { note }),
+    form: "content",
+    text,
+    pointer,
+    version,
+  };
+  if (note !== undefined && isTargetShown(repo, target)) {
+    block.use = { note: note.name, reason: "named" };
+  }
+  return block;
 }
 
 /** The block of each `z:<name>` of the prompt. The prompt stays as typed, and this text goes next to it. */
