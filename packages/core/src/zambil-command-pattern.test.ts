@@ -7,11 +7,11 @@ describe("zambilCommandPattern", () => {
     ["a backslash-newline inside double quotes", 'echo "a \\\n b"; zambil hook x'],
     ["a newline between the commands", "echo first\n/usr/bin/zambil hook --repo /r"],
     ["a $( ) inside double quotes", 'echo "$(zambil hook prompt)"'],
-    ["a ; inside a $( ) in double quotes", 'echo "$(date); zambil hook prompt"'],
+    ["a ; inside a $( ) in double quotes", 'echo "$(date; zambil hook prompt)"'],
     ["a backslash before the program", "\\zambil hook"],
     ["a backslash before the program after a ;", "echo x; \\zambil hook"],
     ["a backslash inside the program name", "z\\ambil hook"],
-    ["a $ before a $( inside double quotes", 'echo "$5 $(date); zambil hook x"'],
+    ["a $ before a $( inside double quotes", 'echo "$5 $(date; zambil hook x)"'],
     ["a $( ) closed right after the hook", 'echo "$(zambil hook)"'],
     ["a $( ) closed right after the hook, then a ;", 'echo "$(zambil hook)"; x'],
   ])("finds the zambil hook after %s", (_case, command) => {
