@@ -80,3 +80,40 @@ describe("withIndexLock", () => {
     ]);
   });
 });
+
+describe("withIndexLock errors", () => {
+  test("a lock whose age cannot be read is kept, and the writer waits for it to go", async () => {
+    const mtimes = new Map<string, number>();
+    const disk = fakeLockDisk(mtimes);
+    let attempts = 0;
+    const removed: string[] = [];
+    const lockDisk: LockDisk = {
+      ...disk,
+      createExclusive: (path) => {
+        attempts += 1;
+        if (attempts === 1) return Promise.reject(errorWithCode("EEXIST"));
+        return disk.createExclusive(path);
+      },
+      mtimeMs: () => Promise.reject(errorWithCode("EACCES")),
+      remove: (path) => {
+        removed.push(path);
+        return disk.remove(path);
+      },
+    };
+    const result = await withIndexLock("/cache/index.json", { ...done, disk: lockDisk });
+    expect({ result, attempts, removed }).toEqual({
+      result: right("done"),
+      attempts: 2,
+      removed: ["/cache/index.json.lock"],
+    });
+  });
+
+  test("a lock file that cannot be made, with no error code, names the message", async () => {
+    const result = await withIndexLock("/cache/index.json", {
+      ...failWith(new Error("read-only file system")),
+    });
+    expect(result).toEqual(
+      left("cannot create the lock file /cache/index.json.lock: read-only file system"),
+    );
+  });
+});

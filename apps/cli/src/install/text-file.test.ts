@@ -115,3 +115,41 @@ describe("replaceText", () => {
     });
   });
 });
+
+describe("replaceText errors", () => {
+  test("a file that cannot be resolved or read is an error, and nothing is written", async () => {
+    const path = "/home/ada/notes.txt";
+    const { textFiles, disk } = fakeDisk({
+      files: { [path]: { text: "old", mode: 0o644 } },
+      links: {},
+    });
+    const denied = Object.assign(new Error("EACCES: denied"), { code: "EACCES" });
+    const unresolved = await replaceText(path, {
+      text: "new",
+      files: { ...textFiles, realpath: () => Promise.reject(denied) },
+    });
+    const unstatable = await replaceText(path, {
+      text: "new",
+      files: { ...textFiles, stat: () => Promise.reject(new Error("stat denied")) },
+    });
+    expect({ unresolved, unstatable, text: disk.files.get(path)?.text }).toEqual({
+      unresolved: { ok: false, error: `cannot read ${path}: EACCES: denied` },
+      unstatable: { ok: false, error: `cannot read ${path}: stat denied` },
+      text: "old",
+    });
+  });
+
+  test("when the write fails and the partial file cannot be removed, the error still names the write", async () => {
+    const path = "/home/ada/notes.txt";
+    const { textFiles } = fakeDisk({ files: {}, links: {} });
+    const replaced = await replaceText(path, {
+      text: "new",
+      files: {
+        ...textFiles,
+        rename: () => Promise.reject(new Error("disk full")),
+        remove: () => Promise.reject(new Error("EPERM: not permitted")),
+      },
+    });
+    expect(replaced).toEqual({ ok: false, error: `cannot write ${path}: disk full` });
+  });
+});

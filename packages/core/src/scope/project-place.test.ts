@@ -94,3 +94,38 @@ describe("findProjectPlace", () => {
     ]);
   });
 });
+
+describe("findProjectPlace errors", () => {
+  test("a folder that cannot be resolved is its own path, and a repo that cannot be found is named after the folder", () => {
+    const files: ProjectPlaceFiles = {
+      lstat: () => {
+        throw new Error("EACCES: denied");
+      },
+      readText: () => {
+        throw new Error("EACCES: denied");
+      },
+      realpath: () => {
+        throw new Error("EACCES: denied");
+      },
+    };
+    const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
+    expect(place).toEqual({
+      folder: resolve("/home/ada/webshop/src"),
+      projects: ["src"],
+      home: "/home/ada",
+    });
+  });
+
+  test("a worktree whose .git file cannot be read is named after its folder", () => {
+    const files: ProjectPlaceFiles = {
+      lstat: (path) =>
+        path === "/home/ada/webshop/.git" ? { isDirectory: () => false } : undefined,
+      readText: () => {
+        throw new Error("EACCES: denied");
+      },
+      realpath: (path) => path,
+    };
+    const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
+    expect(place.projects).toEqual(["webshop"]);
+  });
+});

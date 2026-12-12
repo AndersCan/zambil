@@ -75,3 +75,26 @@ describe("fetchModel", () => {
     });
   });
 });
+
+describe("fetchModel errors", () => {
+  test("when a file cannot be written and its partial copy cannot be removed, the error still names the write", async () => {
+    const abc = new Uint8Array([97, 98, 99]);
+    const sha256 = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+    const file = { path: "model.onnx", bytes: 3, sha256 };
+    const model = { ...searchModel, weights: file, vocabulary: file };
+    const disk = {
+      ...fakeDisk(),
+      rename: () => Promise.reject(new Error("disk full")),
+      remove: () => Promise.reject(new Error("EPERM: not permitted")),
+    };
+    const fetched = await fetchModel(model, {
+      cacheFolder: "/zambil-cache",
+      report: () => undefined,
+      download: "allow",
+      disk,
+      fetchUrl: () => Promise.resolve(new Response(abc)),
+    });
+    const target = join("/zambil-cache", "models", model.id, model.revision, "model.onnx");
+    expect(fetched).toEqual({ ok: false, error: `cannot write ${target}: disk full` });
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
 import { nodeFolders, stableProgramPath } from "./node-folders.ts";
+import { findOnPath } from "./find-on-path.ts";
 import type { NodeFoldersFiles } from "./node-folders.ts";
 
 interface FakeTree {
@@ -107,5 +108,32 @@ describe("stableProgramPath", () => {
         stableProgramPath(elsewhere, { searchPath, files }),
       ]),
     ).toEqual([join(installed, "zambil"), join(installed, "zambil"), elsewhere]);
+  });
+});
+
+describe("nodeFolders errors", () => {
+  test("when node cannot be resolved, its own folder is kept", async () => {
+    const files: NodeFoldersFiles = {
+      realpath: (path) =>
+        path === "/usr/bin/node"
+          ? Promise.reject(new Error("EACCES: denied"))
+          : Promise.resolve(path),
+      isExecutable: (path) => path === "/usr/bin/node",
+    };
+    expect(await nodeFolders({ searchPath: ["/usr/bin"], files })).toEqual(["/usr/bin"]);
+  });
+});
+
+describe("findOnPath", () => {
+  test("skips a relative folder and returns the first absolute folder with an executable", () => {
+    const found = findOnPath("node", {
+      searchPath: ["relative/bin", "/opt/bin", "/usr/bin"],
+      isExecutable: (path) => path.startsWith("/opt") || path.startsWith("/usr"),
+    });
+    expect(found).toBe("/opt/bin/node");
+  });
+
+  test("without a fake, the real disk finds a program that the shell runs", () => {
+    expect(findOnPath("sh", { searchPath: ["/nonexistent", "/bin", "/usr/bin"] })).toMatch(/\/sh$/);
   });
 });

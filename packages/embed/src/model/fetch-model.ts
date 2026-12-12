@@ -119,7 +119,7 @@ async function download(
   );
   const moved = written.ok ? await wrap(disk.rename(partial, { target })) : written;
   if (!moved.ok) {
-    await disk.remove(partial);
+    await wrap(disk.remove(partial));
     return left(`cannot write ${target}: ${describe(moved.error)}`);
   }
   return right(target);
