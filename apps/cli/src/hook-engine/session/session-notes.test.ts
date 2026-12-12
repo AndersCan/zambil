@@ -1,14 +1,64 @@
+import { basename, dirname } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import type { HookInput, HookRequest } from "@zambil/core/harness";
 import { keepSessionNotes, readSessionNotes } from "./session-notes.ts";
-import { mkdir, mkdtemp, readdir, utimes, writeFile } from "node:fs/promises";
-import { join } from "node:path";
 import { sessionFileMaxAge } from "./session-file.ts";
-import { tmpdir } from "node:os";
+import type { RenameOptions, SessionFileDisk, WriteFileOptions } from "./session-file.ts";
 const now = new Date(2026, 10, 27, 9, 0);
 
 interface RequestOptions {
   sessionId: string;
+}
+
+/** A file on the fake disk: its text and its modification time. */
+interface FakeFile {
+  text: string;
+  modifiedMs: number;
+}
+
+/** An in-memory disk. Writes are stamped with `stamp`; `files` lets a test age a file. */
+function fakeDisk(stamp: number): { disk: SessionFileDisk; files: Map<string, FakeFile> } {
+  const files = new Map<string, FakeFile>();
+  const disk: SessionFileDisk = {
+    readFile: (path) => {
+      const file = files.get(path);
+      return file === undefined ? Promise.reject(missingFile(path)) : Promise.resolve(file.text);
+    },
+    writeFile: (path, options: WriteFileOptions) => {
+      files.set(path, { text: options.text, modifiedMs: stamp });
+      return Promise.resolve();
+    },
+    rename: (path, options: RenameOptions) => {
+      const file = files.get(path);
+      if (file === undefined) return Promise.reject(missingFile(path));
+      files.delete(path);
+      files.set(options.newPath, file);
+      return Promise.resolve();
+    },
+    remove: (path) => {
+      files.delete(path);
+      return Promise.resolve();
+    },
+    makeFolder: () => Promise.resolve(),
+    readFolder: (path) => {
+      const names: string[] = [];
+      for (const file of files.keys()) {
+        if (dirname(file) === path) names.push(basename(file));
+      }
+      return Promise.resolve(names);
+    },
+    modifiedMs: (path) => {
+      const file = files.get(path);
+      return file === undefined
+        ? Promise.reject(missingFile(path))
+        : Promise.resolve(file.modifiedMs);
+    },
+  };
+  return { disk, files };
+}
+
+function missingFile(path: string): Error {
+  return new Error(`ENOENT: ${path}`);
 }
 
 /** A prompt reads the notes of its context, and a `session-start` starts that context again. */
@@ -21,14 +71,18 @@ function request(hook: "session-start" | "prompt", options: RequestOptions): Hoo
 
 describe("session notes", () => {
   test("reads a broken file as no notes, keeps no file for an unsafe id, and starts again at SessionStart", async () => {
-    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-sessions-"));
-    const options = { environment: { home: "/home/ada", workingFolder: "/", cacheHome }, now };
-    const folder = join(cacheHome, "zambil", "sessions");
-    await mkdir(folder, { recursive: true });
-    await writeFile(join(folder, "broken.json"), "{ not json");
-    await writeFile(join(folder, "old.json"), '{"notes":{"a":"v1"}}\n');
-    const longAgo = new Date(now.getTime() - sessionFileMaxAge - 1000);
-    await utimes(join(folder, "old.json"), longAgo, longAgo);
+    const { disk, files } = fakeDisk(now.getTime());
+    const folder = "/home/ada/.cache/zambil/sessions";
+    const options = {
+      environment: { home: "/home/ada", workingFolder: "/", cacheHome: "/home/ada/.cache" },
+      now,
+      disk,
+    };
+    files.set(`${folder}/broken.json`, { text: "{ not json", modifiedMs: now.getTime() });
+    files.set(`${folder}/old.json`, {
+      text: '{"notes":{"a":"v1"}}\n',
+      modifiedMs: now.getTime() - sessionFileMaxAge - 1000,
+    });
     const unsafe = request("prompt", { sessionId: "../escape" });
     const kept = await keepSessionNotes(unsafe, { ...options, before: {}, added: { a: "v1" } });
     const broken = await readSessionNotes(request("prompt", { sessionId: "broken" }), options);
@@ -46,7 +100,7 @@ describe("session notes", () => {
       beforeStart,
       started,
       unsafe: await readSessionNotes(unsafe, options),
-      files: await readdir(folder),
+      files: await disk.readFolder(folder),
       afterStart: await readSessionNotes(request("prompt", { sessionId: "s1" }), options),
     }).toEqual({
       kept: { ok: true, value: undefined },
@@ -60,9 +114,27 @@ describe("session notes", () => {
     });
   });
 
+  test("a session-start whose file cannot be removed gives the reason, and the hook reports it", async () => {
+    const { disk } = fakeDisk(now.getTime());
+    const options = {
+      environment: { home: "/home/ada", workingFolder: "/", cacheHome: "/home/ada/.cache" },
+      now,
+      disk: {
+        ...disk,
+        remove: () => Promise.reject(new Error("remove failed")),
+      },
+    };
+    const started = await readSessionNotes(request("session-start", { sessionId: "s1" }), options);
+    expect(started).toEqual({ ok: false, error: "remove failed" });
+  });
+
   test("a subagent-start starts the context of its subagent with no note, and a prompt of that subagent reads it", async () => {
-    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-sessions-"));
-    const options = { environment: { home: "/home/ada", workingFolder: "/", cacheHome }, now };
+    const { disk } = fakeDisk(now.getTime());
+    const options = {
+      environment: { home: "/home/ada", workingFolder: "/", cacheHome: "/home/ada/.cache" },
+      now,
+      disk,
+    };
     const subagent: HookRequest = {
       input: { kind: "plain", hook: "subagent-start" },
       session: { sessionId: "s1", agentId: "a1" },
