@@ -9,7 +9,7 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 /** The start of a `[text](` link, or of an `![text](` embed. Its destination is read by `parseDestination`. */
 const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
 /** The optional title and the closing parenthesis that end a link. */
-const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/y;
+const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/y;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -184,7 +184,9 @@ function parseDestination(
   text: string,
   options: ParseDestinationOptions,
 ): { dest: string; end: number } | undefined {
-  const { index, from } = options;
+  const { index } = options;
+  let from = options.from;
+  while (text.charAt(from) === " " || text.charAt(from) === "\t") from++;
   let destEnd: number;
   const angleStop = text.charAt(from) === "<" ? (index.angleEnd[from + 1] ?? 0) : -1;
   if (angleStop !== -1 && text.charAt(angleStop) === ">") {
