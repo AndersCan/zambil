@@ -3,7 +3,9 @@ import { mkdtempSync, symlinkSync } from "node:fs";
 import { freeBackupName } from "./free-backup-name.ts";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { unsafeExists } from "./check-harness-files.ts";
+import { harnessFileProblems, unsafeExists } from "./check-harness-files.ts";
+import { opencodeHarness } from "@zambil/opencode/harness";
+import type { CliConfig } from "../config.ts";
 
 describe("unsafeExists", () => {
   test("keeps a backup name held by a dangling symlink", () => {
@@ -19,5 +21,16 @@ describe("unsafeExists", () => {
     expect(freeBackupName(join(folder, "zambil.js"), { exists: unsafeExists })).toBe(
       join(folder, "zambil.js.mine.1"),
     );
+  });
+});
+
+describe("harnessFileProblems", () => {
+  test("marks a missing OpenCode plugin, so the hook summary can say it cannot run", async () => {
+    const config: CliConfig = {
+      environment: { home: "/nonexistent-zambil-home", workingFolder: "/" },
+    };
+    const result = await harnessFileProblems(opencodeHarness, { config });
+    expect(result.problems.length).toBeGreaterThan(0);
+    expect(result.missing).toBe(true);
   });
 });

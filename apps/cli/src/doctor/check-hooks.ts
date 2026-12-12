@@ -127,9 +127,12 @@ export async function checkHooks(options: CheckHooksOptions): Promise<CheckResul
     };
   }
   if (files.problems.length > 0) {
+    const reason = files.missing
+      ? "but the plugin cannot run them."
+      : "but the files that run them are not.";
     return {
       level: "fail",
-      text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, but the files that run them are not.`,
+      text: `The zambil hooks for ${adapter.name} in ${path} are the ones zambil install writes, ${reason}`,
       details: files.problems,
       fixes: [...files.fixes, install],
     };

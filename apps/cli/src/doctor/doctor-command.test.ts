@@ -379,6 +379,7 @@ describe("zambil doctor", () => {
     const plugin = join(setup.opencode, "plugins", "zambil.ts");
     const text = await readFile(plugin, "utf8");
     const mismatch = `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the files that run them are not.`;
+    const missingMismatch = `The zambil hooks for OpenCode in ${setup.settings} are the ones zambil install writes, but the plugin cannot run them.`;
     const fix = "zambil install --harness opencode";
     async function hooksResult() {
       const results = await runChecks(setup.config, { repoFlag: undefined, nodeVersion: "24.1.0" });
@@ -395,7 +396,7 @@ describe("zambil doctor", () => {
     expect({ missing, edited, foreign, restored }).toEqual({
       missing: {
         level: "fail",
-        text: mismatch,
+        text: missingMismatch,
         details: [`The OpenCode plugin ${plugin} is missing, so OpenCode runs no zambil hook.`],
         fixes: [fix],
       },
