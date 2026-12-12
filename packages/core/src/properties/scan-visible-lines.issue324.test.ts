@@ -1,0 +1,24 @@
+import { describe, expect, test } from "vite-plus/test";
+import { hasUnclosedComment, scanVisibleLines } from "./scan-visible-lines.ts";
+
+describe("scanVisibleLines under a list item", () => {
+  test("an underline at the item's content column is a heading, so an indented line after it is code", () => {
+    expect(scanVisibleLines("- item\n  ===\n      %% open\n\nBody after\n")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "text", text: "  ===" },
+      { kind: "text", text: "      %% open" },
+      { kind: "text", text: "" },
+      { kind: "text", text: "Body after" },
+      { kind: "text", text: "" },
+    ]);
+    expect(hasUnclosedComment("- item\n  ===\n      %% open\n\nBody after\n")).toBe(false);
+  });
+
+  test("a thematic break ends the list paragraph, so a later underline is not lazy", () => {
+    expect(hasUnclosedComment("- item\n---\n===\n    %% code")).toBe(false);
+  });
+
+  test("a plain continuation line keeps the list paragraph open, so an underline stays lazy", () => {
+    expect(hasUnclosedComment("- item\nText\n===\n    %% open\nbody")).toBe(true);
+  });
+});

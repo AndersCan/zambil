@@ -79,6 +79,11 @@ const blockEndPattern = /^ {0,3}(?:=+|-+|(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ 
 // A setext underline that is not also a thematic break: under a list item's or a quote's paragraph it is lazy text.
 const setextOnlyPattern = /^ {0,3}(?:=+|-{1,2})[ \t]*$/;
 const containerStartPattern = /^ {0,3}(?:[-+*]|\d{1,9}[.)]|>)(?:[ \t]|$)/;
+const containerMarkerPattern = /^ {0,3}(?:[-+*]|\d{1,9}[.)]|>)[ \t]*/;
+
+function leadingSpaces(text: string): number {
+  return /^ */.exec(text)?.[0].length ?? 0;
+}
 
 function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   const lines: VisibleLine[] = [];
@@ -87,6 +92,8 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   let mayBeIndentedCode: boolean = true;
   // The open paragraph started on a list item or quote line, so an underline under it continues it.
   let inContainerParagraph: boolean = false;
+  // The indent of the text after the container marker, so an underline at that indent is not lazy.
+  let containerIndent: number = 0;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
       const isClosing = closesFence(text, { fence: openFence });
@@ -107,16 +114,17 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     const isBlank = text.trim() === "";
     const isIndentedCode: boolean =
       !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
-    const isLazyUnderline = inContainerParagraph && setextOnlyPattern.test(text);
-    if (isBlank || isIndentedCode) inContainerParagraph = false;
-    else if (containerStartPattern.test(text)) inContainerParagraph = true;
-    else if (mayBeIndentedCode) inContainerParagraph = false;
+    const isLazyUnderline =
+      inContainerParagraph && setextOnlyPattern.test(text) && leadingSpaces(text) < containerIndent;
+    const isBlockEnd = blockEndPattern.test(text) && !isLazyUnderline;
+    const endsContainerParagraph = isBlank || isBlockEnd;
+    if (endsContainerParagraph) inContainerParagraph = false;
+    else if (containerStartPattern.test(text)) {
+      inContainerParagraph = true;
+      containerIndent = containerMarkerPattern.exec(text)?.[0].length ?? 0;
+    } else if (mayBeIndentedCode) inContainerParagraph = false;
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
-    mayBeIndentedCode =
-      isBlank ||
-      isIndentedCode ||
-      headingPattern.test(text) ||
-      (blockEndPattern.test(text) && !isLazyUnderline);
+    mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text) || isBlockEnd;
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
       lines.push({ kind: "text", text });
