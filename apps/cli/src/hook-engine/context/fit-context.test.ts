@@ -55,7 +55,7 @@ describe("fitContext", () => {
     });
     expect({ fits: text.length < 10_000, empty }).toEqual({
       fits: true,
-      empty: { text: "", shown: [] },
+      empty: { text: "", shown: [], offered: [] },
     });
   });
 });
