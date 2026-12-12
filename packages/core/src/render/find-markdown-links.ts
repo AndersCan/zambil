@@ -59,6 +59,14 @@ function nameOfPath(path: string): string {
   return base === "SKILL.md" ? posix.basename(posix.dirname(path)) : base.slice(0, -".md".length);
 }
 
+/** The index of the first `#` that no backslash escapes, or `-1` when there is none. */
+function indexOfFragment(text: string): number {
+  for (const match of text.matchAll(/\\[\s\S]|#/g)) {
+    if (match[0] === "#") return match.index;
+  }
+  return -1;
+}
+
 /**
  * The note that a local Markdown destination points to, as a link target, or `undefined` when it is not a
  * link to a note. Only a relative path that ends in `.md` counts. A path that is a note resolves to that
@@ -67,7 +75,7 @@ function nameOfPath(path: string): string {
  */
 function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | undefined {
   const inner = dest.startsWith("<") && dest.endsWith(">") ? dest.slice(1, -1) : dest;
-  const hash = inner.indexOf("#");
+  const hash = indexOfFragment(inner);
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);
   const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
   const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
