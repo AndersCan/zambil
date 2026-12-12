@@ -114,6 +114,20 @@ describe("session notes", () => {
     });
   });
 
+  test("a session-start whose file cannot be removed gives the reason, and the hook reports it", async () => {
+    const { disk } = fakeDisk(now.getTime());
+    const options = {
+      environment: { home: "/home/ada", workingFolder: "/", cacheHome: "/home/ada/.cache" },
+      now,
+      disk: {
+        ...disk,
+        remove: () => Promise.reject(new Error("remove failed")),
+      },
+    };
+    const started = await readSessionNotes(request("session-start", { sessionId: "s1" }), options);
+    expect(started).toEqual({ ok: false, error: "remove failed" });
+  });
+
   test("a subagent-start starts the context of its subagent with no note, and a prompt of that subagent reads it", async () => {
     const { disk } = fakeDisk(now.getTime());
     const options = {
