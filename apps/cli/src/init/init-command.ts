@@ -7,7 +7,7 @@ import { join, relative } from "node:path";
 import type { CliConfig } from "../config.ts";
 import type { Either } from "@zambil/core/either";
 import { findObsidianVault } from "./obsidian-vault.ts";
-import { findOnPath } from "../install/find-on-path.ts";
+import { findOnPath } from "../path/find-on-path.ts";
 import type { FolderState } from "./notes-folder.ts";
 import { isNever } from "@zambil/core/is-never";
 import { left } from "@zambil/core/either";

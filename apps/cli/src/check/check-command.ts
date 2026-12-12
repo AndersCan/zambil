@@ -7,7 +7,7 @@ import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { checkHookNames } from "./check-hook-names.ts";
 import { checkHooks } from "../doctor/check-hooks.ts";
-import { findOnPath } from "../install/find-on-path.ts";
+import { findOnPath } from "../path/find-on-path.ts";
 import { checkNoteWidgets } from "./check-note-widgets.ts";
 import { checkRepo } from "@zambil/core/check-repo";
 import { firstNoteHint } from "../save/first-note-hint.ts";

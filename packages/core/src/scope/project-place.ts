@@ -12,9 +12,18 @@ export interface ProjectPlace {
   home: string;
 }
 
-/** The home folder that `~/` stands for. */
+/** The disk actions that find a project place. Each throws when the path cannot be read, except `lstat`, which returns `undefined` when there is no entry. */
+export interface ProjectPlaceFiles {
+  lstat(path: string): { isDirectory(): boolean } | undefined;
+  readText(path: string): string;
+  realpath(path: string): string;
+}
+
+/** The home folder that `~/` stands for, and optionally the disk actions that find the place. */
 export interface FindProjectPlaceOptions {
   home: string;
+  /** The disk actions. Defaults to the real file system, so a test can pass an in-memory fake. */
+  files?: ProjectPlaceFiles;
 }
 
 type GitEntry = "folder" | "file" | "none";
@@ -23,11 +32,26 @@ function unsafeLstat(path: string): Stats | undefined {
   return lstatSync(path, { throwIfNoEntry: false });
 }
 
+function unsafeReadText(path: string): string {
+  return readFileSync(path, "utf8");
+}
+
+function unsafeRealpath(path: string): string {
+  return realpathSync(path);
+}
+
+/** The real file system, for the disk actions that find a project place. */
+export const unsafeDiskProjectPlaceFiles: ProjectPlaceFiles = {
+  lstat: unsafeLstat,
+  readText: unsafeReadText,
+  realpath: unsafeRealpath,
+};
+
 /** A `.git` entry that cannot be read counts as none, so the search goes on upward. */
-function gitEntry(path: string): GitEntry {
-  let info: Stats | undefined;
+function gitEntry(path: string, files: ProjectPlaceFiles): GitEntry {
+  let info: { isDirectory(): boolean } | undefined;
   try {
-    info = unsafeLstat(path);
+    info = files.lstat(path);
   } catch {
     return "none";
   }
@@ -35,20 +59,12 @@ function gitEntry(path: string): GitEntry {
   return info.isDirectory() ? "folder" : "file";
 }
 
-function unsafeReadText(path: string): string {
-  return readFileSync(path, "utf8");
-}
-
-function readText(path: string): string {
+function readText(path: string, files: ProjectPlaceFiles): string {
   try {
-    return unsafeReadText(path);
+    return files.readText(path);
   } catch {
     return "";
   }
-}
-
-function unsafeRealpath(path: string): string {
-  return realpathSync(path);
 }
 
 /** The path with each link resolved, as the agent tool reports its folder, or the path as it is when it does not exist. */
@@ -70,20 +86,30 @@ function storeName(store: string): string {
 }
 
 /** A worktree has a `.git` file that points into the git folder of the main clone, which names the repo. */
-function repoName(root: string): string {
-  if (gitEntry(join(root, ".git")) !== "file") return basename(root);
-  const store = worktreeGitDir.exec(readText(join(root, ".git")))?.groups?.store;
+function repoName(root: string, files: ProjectPlaceFiles): string {
+  if (gitEntry(join(root, ".git"), files) !== "file") return basename(root);
+  const text = readText(join(root, ".git"), files);
+  const store = worktreeGitDir.exec(text)?.groups?.store;
   return store === undefined ? basename(root) : storeName(resolve(root, store));
 }
 
-function findRepoRoot(folder: string): string | undefined {
+function findRepoRoot(folder: string, files: ProjectPlaceFiles): string | undefined {
   let current = folder;
-  while (gitEntry(join(current, ".git")) === "none") {
+  while (gitEntry(join(current, ".git"), files) === "none") {
     const parent = dirname(current);
     if (parent === current) return undefined;
     current = parent;
   }
   return current;
+}
+
+/** The folder with each link resolved, or the path as it is when it cannot be resolved. */
+function placeFolder(folder: string, files: ProjectPlaceFiles): string {
+  try {
+    return files.realpath(folder);
+  } catch {
+    return resolve(folder);
+  }
 }
 
 /**
@@ -92,8 +118,9 @@ function findRepoRoot(folder: string): string | undefined {
  * repo and of its root folder, so they are the same at any depth. Outside a repo, the name is that of the folder.
  */
 export function findProjectPlace(folder: string, options: FindProjectPlaceOptions): ProjectPlace {
-  const full = realPath(folder);
-  const root = findRepoRoot(full);
-  const names = root === undefined ? [basename(full)] : [repoName(root), basename(root)];
+  const files = options.files ?? unsafeDiskProjectPlaceFiles;
+  const full = placeFolder(folder, files);
+  const root = findRepoRoot(full, files);
+  const names = root === undefined ? [basename(full)] : [repoName(root, files), basename(root)];
   return { folder: full, projects: [...new Set(names)], home: options.home };
 }
