@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
 import { nodeFolders, stableProgramPath } from "./node-folders.ts";
-import { findOnPath } from "./find-on-path.ts";
+import { findOnPath } from "../path/find-on-path.ts";
 import type { NodeFoldersFiles } from "./node-folders.ts";
 
 interface FakeTree {

@@ -1,7 +1,7 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
 import { harnessUsage, parseHarness } from "../harness.ts";
 import { harnessOption, harnessOptionHelp, sharedOptions } from "../parse-command-args.ts";
-import { findOnPath } from "./find-on-path.ts";
+import { findOnPath } from "../path/find-on-path.ts";
 import { linkHint } from "./link-hint.ts";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";

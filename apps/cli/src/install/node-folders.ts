@@ -1,5 +1,5 @@
 import { basename, dirname, join } from "node:path";
-import { findOnPath, isExecutableFile } from "./find-on-path.ts";
+import { findOnPath, isExecutableFile } from "../path/find-on-path.ts";
 import { realpath } from "node:fs/promises";
 import { wrap } from "@zambil/core/either";
 

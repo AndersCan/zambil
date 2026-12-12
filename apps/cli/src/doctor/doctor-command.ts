@@ -12,7 +12,7 @@ import { checkZambilLink } from "./check-zambil-link.ts";
 import type { CliConfig } from "../config.ts";
 import type { Harness } from "@zambil/core/harness";
 import { existsSync } from "node:fs";
-import { findOnPath } from "../install/find-on-path.ts";
+import { findOnPath } from "../path/find-on-path.ts";
 import { readSettings } from "../install/settings-file.ts";
 
 /** The Node version that runs zambil, such as `24.3.0`. Tests pass their own. */
