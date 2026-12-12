@@ -22,6 +22,8 @@ export interface RenameNoteRequest {
 export interface RenameNoteTextOptions {
   reload: () => Either<string, ConfigurationRepo>;
   read: (path: string) => string | undefined;
+  /** Whether a file's bytes are valid UTF-8. Checked only for the files the rename writes; defaults to true. */
+  isUtf8?: (path: string) => boolean;
   files: RenameFiles;
   index: (repo: ConfigurationRepo) => Promise<Either<string, unknown>>;
   warn: (message: string) => void;
@@ -78,6 +80,18 @@ export async function renameNoteText(
     read: (path) => (path === request.note.path ? checkedText : options.read(path)),
   });
   if (!planned.ok) return left({ kind: "refused", message: planned.error });
+  const isUtf8 = options.isUtf8 ?? (() => true);
+  for (const path of [
+    planned.value.from,
+    ...planned.value.rewrites.map((rewrite) => rewrite.path),
+  ]) {
+    if (!isUtf8(path)) {
+      return left({
+        kind: "refused",
+        message: `${path} is not valid UTF-8, so zambil cannot rewrite it.`,
+      });
+    }
+  }
   const applied = applyRename(planned.value, { files: options.files });
   if (!applied.ok) return left({ kind: "refused", message: applied.error });
 

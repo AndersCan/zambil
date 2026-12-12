@@ -100,6 +100,9 @@ export async function runHost(
   function readRepoFile(path: string): string | undefined {
     return readTextOrUndefined(joinPath(repoRoot, path));
   }
+  function isUtf8RepoFile(path: string): boolean {
+    return isUtf8File(joinPath(repoRoot, path));
+  }
   const started = await wrap(
     startHost(repo.value, {
       port,
@@ -108,7 +111,10 @@ export async function runHost(
       save: saveNoteText(writes),
       create: (request) => createNoteText(request, writes),
       rename: (note, request) =>
-        renameNoteText({ note, ...request }, { ...writes, read: readRepoFile, files: noteFiles }),
+        renameNoteText(
+          { note, ...request },
+          { ...writes, read: readRepoFile, isUtf8: isUtf8RepoFile, files: noteFiles },
+        ),
       wording,
       reload: () => openRepo({ flag: values.repo, config: options.config }),
       now: () => new Date(),
@@ -141,13 +147,35 @@ export async function runHost(
   return 0;
 }
 
-/** A file's text, or undefined when it cannot be read or is not valid UTF-8. */
-export function readTextOrUndefined(absolutePath: string): string | undefined {
+function unsafeReadBytes(absolutePath: string): Buffer {
+  return readFileSync(absolutePath);
+}
+
+/** How to read a file's bytes; defaults to reading the disk. */
+interface ReadBytesOptions {
+  readBytes?: (path: string) => Buffer;
+}
+
+/** A file's text (invalid UTF-8 bytes read as replacement characters), or undefined when it cannot be read. */
+export function readTextOrUndefined(
+  absolutePath: string,
+  options: ReadBytesOptions = {},
+): string | undefined {
+  const readBytes = options.readBytes ?? unsafeReadBytes;
   try {
-    const bytes = readFileSync(absolutePath);
-    return isValidUtf8(bytes) ? bytes.toString("utf8") : undefined;
+    return readBytes(absolutePath).toString("utf8");
   } catch {
     return undefined;
+  }
+}
+
+/** Whether a file's bytes are valid UTF-8. False when it cannot be read. */
+export function isUtf8File(absolutePath: string, options: ReadBytesOptions = {}): boolean {
+  const readBytes = options.readBytes ?? unsafeReadBytes;
+  try {
+    return isValidUtf8(readBytes(absolutePath));
+  } catch {
+    return false;
   }
 }
 
