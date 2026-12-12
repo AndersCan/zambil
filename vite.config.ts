@@ -20,6 +20,7 @@ export default defineConfig({
     cache: true,
   },
   test: {
+    globalSetup: ["./scripts/config/isolate-test-home.ts"],
     projects: [...packageFolders, { test: { name: "scripts", include: ["scripts/**/*.test.ts"] } }],
   },
 });
