@@ -18,9 +18,25 @@ const staleMs = 5000;
 /** `taken`: this process holds the lock. `busy`: another process holds it. `failed`: the lock file cannot be made. */
 type LockAttempt = { kind: "taken" } | { kind: "busy" } | { kind: "failed"; reason: string };
 
-/** The work to do while this process holds the lock. */
+/** The disk that the lock uses. `createExclusive` fails with code `EEXIST` when the file is already there. */
+export interface LockDisk {
+  createExclusive(path: string): Promise<void>;
+  mtimeMs(path: string): Promise<number>;
+  remove(path: string): Promise<void>;
+  makeFolder(path: string): Promise<void>;
+}
+
+const unsafeDiskLock: LockDisk = {
+  createExclusive: (path) => open(path, "wx").then((handle) => handle.close()),
+  mtimeMs: (path) => stat(path).then((stats) => stats.mtimeMs),
+  remove: (path) => rm(path, { force: true }),
+  makeFolder: (path) => mkdir(path, { recursive: true }).then(() => undefined),
+};
+
+/** The work to do while this process holds the lock, and the disk that holds the lock file. */
 export interface WithIndexLockOptions<Result> {
   action: () => Promise<Either<string, Result>>;
+  disk?: LockDisk;
 }
 
 function errorCode(error: unknown): unknown {
@@ -31,23 +47,20 @@ function describe(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function takeLock(path: string): Promise<LockAttempt> {
-  const handle = await wrap(open(path, "wx"));
-  if (handle.ok) {
-    await wrap(handle.value.close());
-    return { kind: "taken" };
-  }
-  const isBusy = errorCode(handle.error) === "EEXIST";
-  const code = errorCode(handle.error);
-  const reason = typeof code === "string" ? code : describe(handle.error);
+async function takeLock(path: string, disk: LockDisk): Promise<LockAttempt> {
+  const created = await wrap(disk.createExclusive(path));
+  if (created.ok) return { kind: "taken" };
+  const isBusy = errorCode(created.error) === "EEXIST";
+  const code = errorCode(created.error);
+  const reason = typeof code === "string" ? code : describe(created.error);
   return isBusy ? { kind: "busy" } : { kind: "failed", reason };
 }
 
-async function removeIfStale(path: string): Promise<void> {
-  const stats = await wrap(stat(path));
-  const age = stats.ok ? Math.abs(Date.now() - stats.value.mtimeMs) : 0;
+async function removeIfStale(path: string, disk: LockDisk): Promise<void> {
+  const mtime = await wrap(disk.mtimeMs(path));
+  const age = mtime.ok ? Math.abs(Date.now() - mtime.value) : 0;
   const isStale = age > staleMs;
-  if (isStale) await wrap(rm(path, { force: true }));
+  if (isStale) await wrap(disk.remove(path));
 }
 
 /**
@@ -60,13 +73,14 @@ export async function withIndexLock<Result>(
   options: WithIndexLockOptions<Result>,
 ): Promise<Either<string, Result>> {
   const lockPath = `${indexPath}.lock`;
-  await wrap(mkdir(dirname(lockPath), { recursive: true }));
+  const disk = options.disk ?? unsafeDiskLock;
+  await wrap(disk.makeFolder(dirname(lockPath)));
   const deadline = Date.now() + waitMs;
-  let attempt = await takeLock(lockPath);
+  let attempt = await takeLock(lockPath, disk);
   while (attempt.kind === "busy" && Date.now() < deadline) {
-    await removeIfStale(lockPath);
+    await removeIfStale(lockPath, disk);
     await sleep(retryMs);
-    attempt = await takeLock(lockPath);
+    attempt = await takeLock(lockPath, disk);
   }
   switch (attempt.kind) {
     case "busy":
@@ -79,6 +93,6 @@ export async function withIndexLock<Result>(
       return isNever(attempt);
   }
   const result = await wrap(Promise.resolve().then(options.action));
-  await wrap(rm(lockPath, { force: true }));
+  await wrap(disk.remove(lockPath));
   return result.ok ? result.value : left(describe(result.error));
 }

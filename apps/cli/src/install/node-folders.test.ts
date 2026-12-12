@@ -1,31 +1,80 @@
-import { chmod, mkdir, mkdtemp, realpath, symlink, writeFile } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { nodeFolders, stableProgramPath } from "./node-folders.ts";
-import { tmpdir } from "node:os";
+import type { NodeFoldersFiles } from "./node-folders.ts";
+
+interface FakeTree {
+  /** The folders and files that exist, by their real path; their parent folders exist too. */
+  paths: string[];
+  /** The executable files, by their real path. */
+  executables: string[];
+  /** The symbolic links, by path. */
+  links: Record<string, string>;
+}
+
+/** An in-memory tree: a path resolves through its links, and every folder on the way must exist. */
+function fakeNodeFiles(tree: FakeTree): NodeFoldersFiles {
+  const known = new Set<string>();
+  for (const path of [...tree.paths, ...tree.executables]) {
+    for (let folder = path; folder !== "/"; folder = dirname(folder)) known.add(folder);
+  }
+  const executables = new Set(tree.executables);
+  const links = new Map(Object.entries(tree.links));
+  function resolve(path: string): string {
+    let current = "/";
+    for (const part of path.split("/").filter((name) => name !== "")) {
+      current = join(current, part);
+      const link = links.get(current);
+      if (link !== undefined) current = resolve(link);
+      else if (!known.has(current)) {
+        throw Object.assign(new Error(`ENOENT: ${current}`), { code: "ENOENT" });
+      }
+    }
+    return current;
+  }
+  return {
+    realpath: (path) => new Promise((done) => done(resolve(path))),
+    isExecutable: (path) => {
+      try {
+        return executables.has(resolve(path));
+      } catch {
+        return false;
+      }
+    },
+  };
+}
 
 describe("nodeFolders", () => {
   test("keeps a folder that a manager updates, also below a linked home, and leaves out a shell link", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "zambil-node-")));
-    const installed = join(root, "installs", "24.1.0", "bin");
-    await mkdir(installed, { recursive: true });
-    await writeFile(join(installed, "node"), "#!/bin/sh\n");
-    await chmod(join(installed, "node"), 0o755);
+    const root = "/srv/zambil";
+    const installs = join(root, "installs");
+    const installed = join(installs, "24.1.0", "bin");
     const shims = join(root, "shims");
-    await mkdir(shims);
-    await symlink(join(installed, "node"), join(shims, "node"));
     const shell = join(root, "multishells", "4242_1");
-    await mkdir(join(root, "multishells"));
-    await symlink(join(root, "installs", "24.1.0"), shell);
     const linkedHome = join(root, "home");
-    await symlink(root, linkedHome);
+    const files = fakeNodeFiles({
+      paths: [
+        root,
+        installs,
+        join(installs, "24.1.0"),
+        installed,
+        shims,
+        join(root, "multishells"),
+      ],
+      executables: [join(installed, "node")],
+      links: {
+        [join(shims, "node")]: join(installed, "node"),
+        [shell]: join(installs, "24.1.0"),
+        [linkedHome]: root,
+      },
+    });
     expect(
       await Promise.all([
-        nodeFolders({ searchPath: [shims] }),
-        nodeFolders({ searchPath: [join(shell, "bin")] }),
-        nodeFolders({ searchPath: [installed] }),
-        nodeFolders({ searchPath: [root] }),
-        nodeFolders({ searchPath: [join(linkedHome, "shims")] }),
+        nodeFolders({ searchPath: [shims], files }),
+        nodeFolders({ searchPath: [join(shell, "bin")], files }),
+        nodeFolders({ searchPath: [installed], files }),
+        nodeFolders({ searchPath: [root], files }),
+        nodeFolders({ searchPath: [join(linkedHome, "shims")], files }),
       ]),
     ).toEqual([
       [shims, installed],
@@ -37,31 +86,25 @@ describe("nodeFolders", () => {
   });
 });
 
-async function writeProgram(path: string): Promise<void> {
-  await writeFile(path, "#!/bin/sh\n");
-  await chmod(path, 0o755);
-}
-
 describe("stableProgramPath", () => {
   test("goes through the installed folder when zambil is next to node in a shell link", async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), "zambil-program-")));
-    const installed = join(root, "installs", "24.1.0", "bin");
-    await mkdir(installed, { recursive: true });
-    await Promise.all([
-      writeProgram(join(installed, "node")),
-      writeProgram(join(installed, "zambil")),
-    ]);
+    const root = "/srv/zambil";
+    const installs = join(root, "installs");
+    const installed = join(installs, "24.1.0", "bin");
     const shell = join(root, "multishells", "4242_1");
-    await mkdir(join(root, "multishells"));
-    await symlink(join(root, "installs", "24.1.0"), shell);
     const throughShell = join(shell, "bin", "zambil");
     const elsewhere = join(root, "pnpm", "zambil");
+    const files = fakeNodeFiles({
+      paths: [root, installs, join(installs, "24.1.0"), installed, join(root, "multishells")],
+      executables: [join(installed, "node"), join(installed, "zambil")],
+      links: { [shell]: join(installs, "24.1.0") },
+    });
     const searchPath = [join(shell, "bin")];
     expect(
       await Promise.all([
-        stableProgramPath(throughShell, { searchPath }),
-        stableProgramPath(join(installed, "zambil"), { searchPath: [installed] }),
-        stableProgramPath(elsewhere, { searchPath }),
+        stableProgramPath(throughShell, { searchPath, files }),
+        stableProgramPath(join(installed, "zambil"), { searchPath: [installed], files }),
+        stableProgramPath(elsewhere, { searchPath, files }),
       ]),
     ).toEqual([join(installed, "zambil"), join(installed, "zambil"), elsewhere]);
   });

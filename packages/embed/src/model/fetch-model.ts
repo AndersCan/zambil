@@ -15,19 +15,56 @@ export interface ModelPaths {
 /** `never`: a file that is not in the cache is an error, so that an agent hook never waits for a download. */
 export type ModelDownload = "allow" | "never";
 
-/** The zambil cache folder, where to tell the user that a download starts, and whether to download. */
+/** The bytes to write to a file. */
+export interface WriteFileOptions {
+  bytes: Uint8Array;
+}
+
+/** The new path of a file that is renamed. */
+export interface RenameOptions {
+  target: string;
+}
+
+/** The files that a model fetch reads and writes in the cache. */
+export interface ModelDisk {
+  fileSize(path: string): number | undefined;
+  makeFolder(path: string): Promise<unknown>;
+  writeFile(path: string, options: WriteFileOptions): Promise<unknown>;
+  rename(from: string, options: RenameOptions): Promise<unknown>;
+  remove(path: string): Promise<unknown>;
+}
+
+const unsafeDiskModel: ModelDisk = {
+  fileSize: (path) => statSync(path, { throwIfNoEntry: false })?.size,
+  makeFolder: (path) => mkdir(path, { recursive: true }),
+  writeFile: (path: string, options: WriteFileOptions) => writeFile(path, options.bytes),
+  rename: (from: string, options: RenameOptions) => rename(from, options.target),
+  remove: (path) => rm(path, { force: true }),
+};
+
+/** The signal that stops a download that takes too long. */
+export interface FetchUrlOptions {
+  signal: AbortSignal;
+}
+
+/** Fetches a URL over the network. */
+export type FetchUrl = (url: string, options: FetchUrlOptions) => Promise<Response>;
+
+function unsafeFetchUrl(url: string, options: FetchUrlOptions): Promise<Response> {
+  return fetch(url, options);
+}
+
+/** The zambil cache folder, where to tell the user that a download starts, whether to download, the disk and the network. */
 export interface FetchModelOptions {
   cacheFolder: string;
   report: (message: string) => void;
   download: ModelDownload;
+  disk?: ModelDisk;
+  fetchUrl?: FetchUrl;
 }
 
 /** The longest time that one model file can take to download, in milliseconds. */
 const downloadTimeout = 600_000;
-
-function sizeOf(path: string): number | undefined {
-  return statSync(path, { throwIfNoEntry: false })?.size;
-}
 
 function describe(reason: unknown): string {
   return reason instanceof Error ? reason.message : String(reason);
@@ -48,15 +85,17 @@ export function modelFilePath(model: EmbeddingModel, options: ModelFileOptions):
 interface DownloadOptions {
   file: ModelFile;
   target: string;
+  disk: ModelDisk;
+  fetchUrl: FetchUrl;
 }
 
 async function download(
   model: EmbeddingModel,
   options: DownloadOptions,
 ): Promise<Either<string, string>> {
-  const { file, target } = options;
+  const { file, target, disk, fetchUrl } = options;
   const url = `https://huggingface.co/${model.repository}/resolve/${model.revision}/${file.path}`;
-  const response = await wrap(fetch(url, { signal: AbortSignal.timeout(downloadTimeout) }));
+  const response = await wrap(fetchUrl(url, { signal: AbortSignal.timeout(downloadTimeout) }));
   if (!response.ok) {
     const reason = describe(response.error);
     return left(
@@ -76,11 +115,11 @@ async function download(
   }
   const partial = `${target}.${randomUUID()}.partial`;
   const written = await wrap(
-    mkdir(dirname(target), { recursive: true }).then(() => writeFile(partial, bytes)),
+    disk.makeFolder(dirname(target)).then(() => disk.writeFile(partial, { bytes })),
   );
-  const moved = written.ok ? await wrap(rename(partial, target)) : written;
+  const moved = written.ok ? await wrap(disk.rename(partial, { target })) : written;
   if (!moved.ok) {
-    await rm(partial, { force: true });
+    await disk.remove(partial);
     return left(`cannot write ${target}: ${describe(moved.error)}`);
   }
   return right(target);
@@ -102,9 +141,11 @@ export async function fetchModel(
   options: FetchModelOptions,
 ): Promise<Either<string, ModelPaths>> {
   const { cacheFolder } = options;
+  const disk = options.disk ?? unsafeDiskModel;
+  const fetchUrl = options.fetchUrl ?? unsafeFetchUrl;
   const files = [model.weights, model.vocabulary];
   const missing = files.filter(
-    (file) => sizeOf(modelFilePath(model, { file, cacheFolder })) !== file.bytes,
+    (file) => disk.fileSize(modelFilePath(model, { file, cacheFolder })) !== file.bytes,
   );
   const folder = dirname(modelFilePath(model, { file: model.weights, cacheFolder }));
   if (missing.length > 0 && options.download === "never") {
@@ -117,7 +158,12 @@ export async function fetchModel(
   }
   const downloads = await Promise.all(
     missing.map((file) =>
-      download(model, { file, target: modelFilePath(model, { file, cacheFolder }) }),
+      download(model, {
+        file,
+        target: modelFilePath(model, { file, cacheFolder }),
+        disk,
+        fetchUrl,
+      }),
     ),
   );
   for (const downloaded of downloads) {

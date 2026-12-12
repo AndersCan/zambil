@@ -1,36 +1,65 @@
 import { describe, expect, test } from "vite-plus/test";
 import { left, right } from "@zambil/core/either";
-import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import type { LockDisk } from "./index-lock.ts";
 import { withIndexLock } from "./index-lock.ts";
+
+function errorWithCode(code: string): Error {
+  return Object.assign(new Error(code), { code });
+}
+
+/** The lock options with a disk that cannot make the lock file, for this error. */
+function failWith(error: Error) {
+  return {
+    ...done,
+    disk: { ...fakeLockDisk(new Map()), createExclusive: () => Promise.reject(error) },
+  };
+}
+
+/** A lock disk over a map from path to modification time. */
+function fakeLockDisk(mtimes: Map<string, number>): LockDisk {
+  return {
+    createExclusive: (path) => {
+      if (mtimes.has(path)) return Promise.reject(errorWithCode("EEXIST"));
+      mtimes.set(path, Date.now());
+      return Promise.resolve();
+    },
+    mtimeMs: (path) => {
+      const mtime = mtimes.get(path);
+      return mtime === undefined ? Promise.reject(errorWithCode("ENOENT")) : Promise.resolve(mtime);
+    },
+    remove: (path) => {
+      mtimes.delete(path);
+      return Promise.resolve();
+    },
+    makeFolder: () => Promise.resolve(),
+  };
+}
 
 const done = { action: () => Promise.resolve(right("done")) };
 
 describe("withIndexLock", () => {
   test("waits for a lock that another writer holds, removes one that a stopped process left, and releases it after a failure", async () => {
-    const folder = await mkdtemp(join(tmpdir(), "zambil-lock-"));
-    const indexPath = join(folder, "repo.index");
+    const mtimes = new Map<string, number>();
+    const disk = fakeLockDisk(mtimes);
+    const indexPath = "/home/ada/.cache/zambil/repo.index";
     const lockPath = `${indexPath}.lock`;
-    await writeFile(lockPath, "");
-    setTimeout(() => void rm(lockPath, { force: true }), 100);
+    mtimes.set(lockPath, Date.now());
+    setTimeout(() => mtimes.delete(lockPath), 100);
     const started = performance.now();
-    const waited = await withIndexLock(indexPath, done);
+    const waited = await withIndexLock(indexPath, { ...done, disk });
     const waitedMs = performance.now() - started;
-    await writeFile(lockPath, "");
-    const pastStale = new Date(Date.now() - 6000);
-    await utimes(lockPath, pastStale, pastStale);
-    const stale = await withIndexLock(indexPath, done);
+    mtimes.set(lockPath, Date.now() - 6000);
+    const stale = await withIndexLock(indexPath, { ...done, disk });
     const failed = await withIndexLock(indexPath, {
       action: () => Promise.reject(new Error("disk full")),
+      disk,
     });
     expect({
       waited,
       hasWaited: waitedMs >= 90,
       stale,
       failed,
-      isReleased: existsSync(lockPath),
+      isReleased: mtimes.has(lockPath),
     }).toEqual({
       waited: right("done"),
       hasWaited: true,
@@ -38,5 +67,16 @@ describe("withIndexLock", () => {
       failed: left("disk full"),
       isReleased: false,
     });
+  });
+
+  test("names the error code, or the message of an error without one, when the lock file cannot be made", async () => {
+    const indexPath = "/home/ada/.cache/zambil/repo.index";
+    expect([
+      await withIndexLock(indexPath, failWith(errorWithCode("EACCES"))),
+      await withIndexLock(indexPath, failWith(new Error("read-only file system"))),
+    ]).toEqual([
+      left(`cannot create the lock file ${indexPath}.lock: EACCES`),
+      left(`cannot create the lock file ${indexPath}.lock: read-only file system`),
+    ]);
   });
 });
