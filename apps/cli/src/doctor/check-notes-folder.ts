@@ -2,7 +2,7 @@ import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { dirname } from "node:path";
-import { existsSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { freeBackupName } from "./free-backup-name.ts";
 import { isNever } from "@zambil/core/is-never";
 import { locateRepo } from "@zambil/core/locate-repo";
@@ -24,6 +24,7 @@ export interface NotesFolderCheck {
 interface SourceFixesOptions {
   notAFolder: boolean;
   exists: (candidate: string) => boolean;
+  entryExists: (candidate: string) => boolean;
 }
 
 interface BlockingEntryOptions {
@@ -40,6 +41,20 @@ export function blockingEntry(path: string, options: BlockingEntryOptions): stri
   return candidate;
 }
 
+/** Whether anything sits at the path, a dangling symlink included. */
+function unsafeEntryExists(candidate: string): boolean {
+  try {
+    return Boolean(lstatSync(candidate));
+  } catch {
+    return false;
+  }
+}
+
+/** Whether a file or folder resolves at the path. */
+function unsafeExists(candidate: string): boolean {
+  return existsSync(candidate);
+}
+
 function sourceFixes(location: RepoLocation, options: SourceFixesOptions): string[] {
   const { source } = location;
   switch (source) {
@@ -47,7 +62,7 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
       if (options.notAFolder) {
         const blocking = blockingEntry(location.root, { exists: options.exists });
         const quoted = quoteArgument(blocking);
-        const backup = quoteArgument(freeBackupName(blocking, { exists: options.exists }));
+        const backup = quoteArgument(freeBackupName(blocking, { exists: options.entryExists }));
         return [
           "zambil init <new folder>   # if you moved the folder",
           `mv ${quoted} ${backup}   # move the file out of the way, then run zambil init to start over`,
@@ -65,7 +80,7 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
       if (options.notAFolder) {
         const blocking = blockingEntry(location.root, { exists: options.exists });
         const moved = quoteArgument(blocking);
-        const backup = quoteArgument(freeBackupName(blocking, { exists: options.exists }));
+        const backup = quoteArgument(freeBackupName(blocking, { exists: options.entryExists }));
         return [
           `mv ${moved} ${backup}   # move the file out of the way, then create the folder`,
           `mkdir -p ${folder}   # or run zambil doctor --repo <the right folder>`,
@@ -103,6 +118,10 @@ export function checkNotesFolder(
   }
   const [text = "", ...details] = opened.error.split("\n");
   const notAFolder = text === `The configuration repo ${located.value.root} is not a folder.`;
-  const fixes = sourceFixes(located.value, { notAFolder, exists: existsSync });
+  const fixes = sourceFixes(located.value, {
+    notAFolder,
+    exists: unsafeExists,
+    entryExists: unsafeEntryExists,
+  });
   return { result: { level: "fail", text, details, fixes }, repo: undefined };
 }
