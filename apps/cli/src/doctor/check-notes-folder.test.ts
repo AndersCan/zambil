@@ -31,7 +31,7 @@ describe("checkNotesFolder", () => {
     const config = await configWithRepo(repo);
     const { result } = checkNotesFolder(config, { repoFlag: undefined });
     expect(result.fixes).toEqual([
-      "zambil init <new folder>   # if you moved the folder",
+      "zambil init '<new folder>'   # if you moved the folder",
       `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
     ]);
     expect(await readFile(`${repo}.mine`, "utf8")).toBe("older backup\n");

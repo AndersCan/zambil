@@ -49,12 +49,12 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
         const quoted = quoteArgument(blocking);
         const backup = quoteArgument(freeBackupName(blocking, { exists: options.exists }));
         return [
-          "zambil init <new folder>   # if you moved the folder",
+          "zambil init '<new folder>'   # if you moved the folder",
           `mv ${quoted} ${backup}   # move the file out of the way, then run zambil init to start over`,
         ];
       }
       return [
-        "zambil init <new folder>   # if you moved the folder",
+        "zambil init '<new folder>'   # if you moved the folder",
         "zambil init   # to start over with a new, empty folder there",
       ];
     }
