@@ -10,6 +10,8 @@ import { readOptionalText } from "../install/text-file.ts";
 export interface HarnessFileCheck {
   problems: string[];
   fixes: string[];
+  /** The noun of a file that the harness needs and that is gone, so the harness cannot run the hooks. */
+  missingNoun?: string | undefined;
 }
 
 const none: HarnessFileCheck = { problems: [], fixes: [] };
@@ -54,6 +56,7 @@ async function fileProblems(input: FileProblemsInput): Promise<HarnessFileCheck>
     return {
       ...none,
       problems: [`The ${name} ${noun} ${path} is missing, so ${name} runs no zambil hook.`],
+      missingNoun: noun,
     };
   }
   if (!file.isZambils(text.value)) {
@@ -96,5 +99,6 @@ export async function harnessFileProblems(
   return {
     problems: checks.flatMap((check) => check.problems),
     fixes: checks.flatMap((check) => check.fixes),
+    missingNoun: checks.find((check) => check.missingNoun !== undefined)?.missingNoun,
   };
 }
