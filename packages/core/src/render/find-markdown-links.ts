@@ -60,7 +60,7 @@ function nameOfPath(path: string): string {
 }
 
 /** The index of the first `#` that no backslash escapes, or `-1` when there is none. */
-function indexOfFragment(text: string): number {
+export function indexOfFragment(text: string): number {
   for (const match of text.matchAll(/\\[\s\S]|#/g)) {
     if (match[0] === "#") return match.index;
   }

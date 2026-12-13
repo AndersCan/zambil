@@ -1,4 +1,4 @@
-import { findMarkdownLinks } from "../render/find-markdown-links.ts";
+import { findMarkdownLinks, indexOfFragment } from "../render/find-markdown-links.ts";
 import { findNoteLinks } from "./find-note-links.ts";
 import type { MarkdownLinkOptions } from "../render/find-markdown-links.ts";
 import { nameKey } from "../repo/index-names.ts";
@@ -63,7 +63,7 @@ function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string 
   const dest = padded.slice(lead.length);
   const isAngle = dest.startsWith("<");
   const inner = isAngle ? dest.slice(1, -1) : dest;
-  const hash = inner.indexOf("#");
+  const hash = indexOfFragment(inner);
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);
   const fragment = hash === -1 ? "" : inner.slice(hash);
   const slash = pathPart.lastIndexOf("/") + 1;
