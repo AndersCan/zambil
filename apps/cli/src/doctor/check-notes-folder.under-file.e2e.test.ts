@@ -27,8 +27,9 @@ describe("checkNotesFolder when the configured folder sits under a file", () => 
     const { result } = checkNotesFolder(config, { repoFlag: undefined });
     const move = (result.fixes ?? []).find((fix) => fix.startsWith("mv "));
     expect(move).toBeDefined();
-    expect(move).toContain(`mv ${quoteArgument(blocker)} `);
-    expect(move).not.toContain(quoteArgument(repo));
+    expect(move).toBe(
+      `mv ${quoteArgument(blocker)} ${quoteArgument(`${blocker}.mine`)}   # move the file out of the way, then run zambil init to start over`,
+    );
     const moved = spawnSync("/bin/sh", ["-c", move ?? ""], { encoding: "utf8" });
     expect(moved.status).toBe(0);
     expect(await readFile(`${blocker}.mine`, "utf8")).toBe("blocking file\n");

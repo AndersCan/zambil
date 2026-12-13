@@ -142,7 +142,7 @@ A reranker is a second model that reads the text and a note together and scores 
 `pnpm test` runs the tests of this package with the rest of the repo:
 
 - `src/search/search-notes.test.ts` is the prose test. It runs the cases with the real model and the threshold. If the count of found notes or the list of false matches changes, or if "iterating" no longer finds the for-loops note, the test fails.
-- `apps/cli/src/search/search-command.test.ts` runs `zambil hook`, `zambil index`, `zambil search` and `zambil hook` again with an empty `XDG_CACHE_HOME`. So it downloads the model on each run, the same as a new machine.
+- `apps/cli/src/search/search-command.real-cli.e2e.test.ts` runs `zambil hook`, `zambil index`, `zambil search` and `zambil hook` again with an empty `XDG_CACHE_HOME`. So it downloads the model on each run, the same as a new machine.
 - The other tests use a small fake embedder and need no model.
 
 The tests need a connection to huggingface.co. The prose test keeps the model in your cache folder, so it downloads the model once. CI gets the model the same way: a CI machine starts with an empty cache, and the first test downloads the model.
