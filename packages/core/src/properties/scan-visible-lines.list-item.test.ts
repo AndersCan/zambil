@@ -21,4 +21,12 @@ describe("scanVisibleLines under a list item", () => {
   test("a plain continuation line keeps the list paragraph open, so an underline stays lazy", () => {
     expect(hasUnclosedComment("- item\nText\n===\n    %% open\nbody")).toBe(true);
   });
+
+  test("an underline at the item's content column is a heading, so a shallower indent is a paragraph", () => {
+    expect(hasUnclosedComment("- item\n  ===\n    %% open\n\nbody")).toBe(true);
+  });
+
+  test("a tab after a list item's blank line is a paragraph indent, not code", () => {
+    expect(hasUnclosedComment("- item\n\n\t%% open")).toBe(true);
+  });
 });

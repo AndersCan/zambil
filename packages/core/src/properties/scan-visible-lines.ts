@@ -94,6 +94,8 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   let inContainerParagraph: boolean = false;
   // The indent of the text after the container marker, so an underline at that indent is not lazy.
   let containerIndent: number = 0;
+  // The content indent of the list item still open, so indented code is measured from it; 0 outside an item.
+  let itemIndent: number = 0;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
       const isClosing = closesFence(text, { fence: openFence });
@@ -112,17 +114,25 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
       continue;
     }
     const isBlank = text.trim() === "";
-    const isIndentedCode: boolean =
-      !state.inComment && mayBeIndentedCode && indentedPattern.test(text);
+    const codeIndented: boolean =
+      leadingSpaces(text) - itemIndent >= 4 || (itemIndent === 0 && indentedPattern.test(text));
+    const isIndentedCode: boolean = !state.inComment && mayBeIndentedCode && codeIndented;
     const isLazyUnderline =
       inContainerParagraph && setextOnlyPattern.test(text) && leadingSpaces(text) < containerIndent;
     const isBlockEnd = blockEndPattern.test(text) && !isLazyUnderline;
     const endsContainerParagraph = isBlank || isBlockEnd;
+    const continuesContainerParagraph = inContainerParagraph && !endsContainerParagraph;
+    const startsItem = !endsContainerParagraph && containerStartPattern.test(text);
     if (endsContainerParagraph) inContainerParagraph = false;
-    else if (containerStartPattern.test(text)) {
+    else if (startsItem) {
       inContainerParagraph = true;
       containerIndent = containerMarkerPattern.exec(text)?.[0].length ?? 0;
     } else if (mayBeIndentedCode) inContainerParagraph = false;
+    // A line indented less than the item's content, and not a lazy paragraph line, ends the item.
+    const indentsPastItem = leadingSpaces(text) >= itemIndent;
+    const endsItem = !isBlank && !continuesContainerParagraph && !indentsPastItem;
+    if (startsItem) itemIndent = containerIndent;
+    else if (endsItem) itemIndent = 0;
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
     mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text) || isBlockEnd;
     if (isIndentedCode) {
