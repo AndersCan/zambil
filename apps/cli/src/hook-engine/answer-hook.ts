@@ -103,6 +103,9 @@ export function answerHook(repo: HookRepo, options: AnswerHookOptions): HookAnsw
     shown[key] = block.version;
     if (block.use !== undefined) used.push(block.use);
   }
+  for (const block of fitted.offered) {
+    if (block.use !== undefined) used.push(block.use);
+  }
   const result: HookResult = { context: fitted.text };
   if (options.systemMessage !== undefined) result.systemMessage = options.systemMessage;
   return { result, shown, used };

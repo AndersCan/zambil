@@ -50,27 +50,38 @@ interface LeftOutOptions extends FitContextOptions {
   used: number;
 }
 
-function leftOutList(pointers: string[], options: LeftOutOptions): string {
+interface LeftOut {
+  text: string;
+  listed: ContextBlock[];
+}
+
+function leftOutList(pointers: ContextBlock[], options: LeftOutOptions): LeftOut {
   const lines: string[] = [];
+  const listed: ContextBlock[] = [];
   const room = options.budget.total - unlistedBlockRoom;
   let used = options.used;
-  for (const pointer of pointers) {
-    const cost = pointer.length + 1;
+  for (const block of pointers) {
+    const cost = block.pointer.length + 1;
     if (used + cost > room) break;
-    lines.push(pointer);
+    lines.push(block.pointer);
+    listed.push(block);
     used += cost;
   }
   const unlisted = pointers.length - lines.length;
   const count = unlisted === 1 ? "1 more note is" : `${unlisted} more notes are`;
   const unlistedBlock = `<zambil-more>${count} not listed. ${options.findMore}</zambil-more>`;
   if (unlisted > 0) lines.push(unlistedBlock);
-  return lines.join("\n");
+  return { text: lines.join("\n"), listed };
 }
 
-/** The text for the context, and the blocks that it holds in full. A block that became its pointer is not in `shown`. */
+/**
+ * The text for the context, and the blocks that it holds in full. A block that became its pointer is not in `shown`,
+ * but its pointer that is listed in the text reaches the agent, so it is in `offered`.
+ */
 export interface FittedContext {
   text: string;
   shown: ContextBlock[];
+  offered: ContextBlock[];
 }
 
 /**
@@ -79,7 +90,7 @@ export interface FittedContext {
  */
 export function fitContext(blocks: ContextBlock[], options: FitContextOptions): FittedContext {
   const parts: string[] = [];
-  const pointers: string[] = [];
+  const pointers: ContextBlock[] = [];
   const shown: ContextBlock[] = [];
   const keys = new Set<string>();
   let used = 0;
@@ -88,7 +99,7 @@ export function fitContext(blocks: ContextBlock[], options: FitContextOptions): 
     keys.add(block.key);
     const cost = block.text.length + paragraphBreak;
     if (used + cost > options.budget.full) {
-      pointers.push(block.pointer);
+      pointers.push(block);
       continue;
     }
     parts.push(block.text);
@@ -96,6 +107,6 @@ export function fitContext(blocks: ContextBlock[], options: FitContextOptions): 
     used += cost;
   }
   const leftOut = leftOutList(pointers, { ...options, used });
-  if (leftOut !== "") parts.push(leftOut);
-  return { text: parts.join("\n\n"), shown };
+  if (leftOut.text !== "") parts.push(leftOut.text);
+  return { text: parts.join("\n\n"), shown, offered: leftOut.listed };
 }
