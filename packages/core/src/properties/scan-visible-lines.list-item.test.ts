@@ -26,6 +26,10 @@ describe("scanVisibleLines under a list item", () => {
     expect(hasUnclosedComment("- item\n  ===\n    %% open\n\nbody")).toBe(true);
   });
 
+  test("an indented line that continues a paragraph is not code, so its comment mark opens a comment", () => {
+    expect(hasUnclosedComment("Text\n    %% open\nbody")).toBe(true);
+  });
+
   test("a tab after a list item's blank line is a paragraph indent, not code", () => {
     expect(hasUnclosedComment("- item\n\n\t%% open")).toBe(true);
   });
