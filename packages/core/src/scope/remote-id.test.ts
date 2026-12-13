@@ -49,12 +49,12 @@ describe("remoteIdOfConfig", () => {
     expect(remoteIdOfConfig(config)).toBe("acme/webshop");
   });
 
-  test("takes the first remote without origin, and gives no ID without a remote", () => {
+  test("takes the first remote without origin, and gives no ID for a url outside a remote", () => {
     const config =
       '[remote "upstream"]\n\turl = https://github.com/upstream/webshop.git\n[branch "main"]\n\turl = x\n';
     expect([
       remoteIdOfConfig(config),
-      remoteIdOfConfig("[core]\n\tbare = false\n"),
+      remoteIdOfConfig("[core]\n\turl = https://github.com/acme/core.git\n"),
       remoteIdOfConfig(""),
     ]).toEqual(["upstream/webshop", undefined, undefined]);
   });
