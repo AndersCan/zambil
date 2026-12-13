@@ -153,3 +153,19 @@ describe("rewriteLinks: Markdown links", () => {
     expect(await rewriteMarkdown("[[old]] and [md](old.md)")).toBe("[[new]] and [md](new.md)");
   });
 });
+
+describe("rewriteLinks: escaped hash in a Markdown link", () => {
+  test("a rename of a note whose name has an escaped # keeps the escape and renames the file", async () => {
+    const loaded = loadRepo(
+      await writeTestRepo({ "Sub/x#y.md": "Hash.\n", "Sub/host.md": "Host.\n" }),
+    );
+    if (!loaded.ok) throw new Error(loaded.error.message);
+    const text = String.raw`See [a](<Sub/x\#y.md>).` + "\n";
+    const result = rewriteLinks(text, {
+      from: "x#y",
+      to: "new",
+      markdown: { notePath: "Sub/host.md", repo: loaded.value },
+    });
+    expect(result).toBe("See [a](<Sub/new.md>).\n");
+  });
+});

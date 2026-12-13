@@ -9,7 +9,7 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 /** The start of a `[text](` link, or of an `![text](` embed. Its destination is read by `parseDestination`. */
 const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
 /** The optional title and the closing parenthesis that end a link. */
-const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)/y;
+const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/y;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -59,6 +59,14 @@ function nameOfPath(path: string): string {
   return base === "SKILL.md" ? posix.basename(posix.dirname(path)) : base.slice(0, -".md".length);
 }
 
+/** The index of the first `#` that no backslash escapes, or `-1` when there is none. */
+export function indexOfFragment(text: string): number {
+  for (const match of text.matchAll(/\\[\s\S]|#/g)) {
+    if (match[0] === "#") return match.index;
+  }
+  return -1;
+}
+
 /**
  * The note that a local Markdown destination points to, as a link target, or `undefined` when it is not a
  * link to a note. Only a relative path that ends in `.md` counts. A path that is a note resolves to that
@@ -67,7 +75,7 @@ function nameOfPath(path: string): string {
  */
 function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | undefined {
   const inner = dest.startsWith("<") && dest.endsWith(">") ? dest.slice(1, -1) : dest;
-  const hash = inner.indexOf("#");
+  const hash = indexOfFragment(inner);
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);
   const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
   const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
@@ -176,7 +184,9 @@ function parseDestination(
   text: string,
   options: ParseDestinationOptions,
 ): { dest: string; end: number } | undefined {
-  const { index, from } = options;
+  const { index } = options;
+  let from = options.from;
+  while (text.charAt(from) === " " || text.charAt(from) === "\t") from++;
   let destEnd: number;
   const angleStop = text.charAt(from) === "<" ? (index.angleEnd[from + 1] ?? 0) : -1;
   if (angleStop !== -1 && text.charAt(angleStop) === ">") {

@@ -1,4 +1,4 @@
-import { findMarkdownLinks } from "../render/find-markdown-links.ts";
+import { findMarkdownLinks, indexOfFragment } from "../render/find-markdown-links.ts";
 import { findNoteLinks } from "./find-note-links.ts";
 import type { MarkdownLinkOptions } from "../render/find-markdown-links.ts";
 import { nameKey } from "../repo/index-names.ts";
@@ -56,12 +56,14 @@ function renamedRaw(link: Wikilink, options: RenamedRawOptions): string {
 /** The Markdown link's destination, with the `<` and `>` of an angle-bracket one, and the file name in it. */
 function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string {
   const destStart = link.raw.indexOf("](") + 2;
-  const tail = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?\)$/.exec(link.raw);
+  const tail = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)$/.exec(link.raw);
   const destEnd = tail?.index ?? link.raw.length;
-  const dest = link.raw.slice(destStart, destEnd);
+  const padded = link.raw.slice(destStart, destEnd);
+  const lead = /^[ \t]*/.exec(padded)?.[0] ?? "";
+  const dest = padded.slice(lead.length);
   const isAngle = dest.startsWith("<");
   const inner = isAngle ? dest.slice(1, -1) : dest;
-  const hash = inner.indexOf("#");
+  const hash = indexOfFragment(inner);
   const pathPart = hash === -1 ? inner : inner.slice(0, hash);
   const fragment = hash === -1 ? "" : inner.slice(hash);
   const slash = pathPart.lastIndexOf("/") + 1;
@@ -72,7 +74,7 @@ function renamedMarkdownRaw(link: Wikilink, options: RenamedRawOptions): string 
     : encodeBareName(options.newName) + extension;
   const newInner = pathPart.slice(0, slash) + newFile + fragment;
   const newDest = isAngle ? `<${newInner}>` : newInner;
-  return link.raw.slice(0, destStart) + newDest + link.raw.slice(destEnd);
+  return link.raw.slice(0, destStart) + lead + newDest + link.raw.slice(destEnd);
 }
 
 /** A file name written in a bare destination: percent-encoded, with the parentheses that would end the link too. */
