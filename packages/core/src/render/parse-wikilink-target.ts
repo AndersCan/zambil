@@ -1,3 +1,5 @@
+import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
+import { findNote } from "../repo/find-note.ts";
 import { parseLinkTarget } from "../properties/parse-link-target.ts";
 
 /** The part of a note that a link points to: all of it, a heading path such as `#Steps#Build`, or a block `#^id`. */
@@ -40,4 +42,19 @@ export function parseWikilinkTarget(text: string): WikilinkTarget {
   const namePart = hash === -1 ? target : target.slice(0, hash);
   const subpathPart = hash === -1 ? "" : target.slice(hash);
   return { text: target, name: parseLinkTarget(namePart), subpath: parseSubpath(subpathPart) };
+}
+
+/**
+ * Like `parseWikilinkTarget`, but a target that names a whole note is kept whole. `C# notes` is a note
+ * named `C# notes` when the repo has one, so the `#` is not read as a heading; otherwise it is split.
+ */
+export function parseTargetInRepo(
+  text: string,
+  repo: Pick<ConfigurationRepo, "names">,
+): WikilinkTarget {
+  const whole = text.trim();
+  if (whole !== "" && findNote(repo, { name: whole }).kind === "found") {
+    return { text: whole, name: whole, subpath: { kind: "whole" } };
+  }
+  return parseWikilinkTarget(text);
 }

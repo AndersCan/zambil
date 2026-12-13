@@ -1,6 +1,6 @@
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { findNote } from "@zambil/core/find-note";
-import { parseWikilinkTarget } from "@zambil/core/parse-wikilink-target";
+import { parseTargetInRepo } from "@zambil/core/parse-wikilink-target";
 import type { UsageEntry } from "@zambil/core/usage-entry";
 
 /** What `zambil load` was given, and the clock. */
@@ -17,7 +17,7 @@ export function loadUsage(
   repo: Pick<ConfigurationRepo, "root" | "names">,
   options: LoadUsageOptions,
 ): UsageEntry | undefined {
-  const lookup = findNote(repo, { name: parseWikilinkTarget(options.target).name });
+  const lookup = findNote(repo, { name: parseTargetInRepo(options.target, repo).name });
   if (lookup.kind !== "found") return undefined;
   return {
     at: options.now.toISOString(),

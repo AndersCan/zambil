@@ -15,7 +15,7 @@ import { isFile } from "../repo/is-file.ts";
 import { isNever } from "../is-never.ts";
 import type { MarkdownLine } from "./scan-lines.ts";
 import { nameKey } from "../repo/index-names.ts";
-import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
+import { parseTargetInRepo, parseWikilinkTarget } from "./parse-wikilink-target.ts";
 import { quoteArgument } from "../quote-argument.ts";
 import type { RenderContext } from "./describe-link.ts";
 import type { Wikilink } from "./find-wikilinks.ts";
@@ -320,7 +320,7 @@ export function renderNote(
   repo: Pick<ConfigurationRepo, "root" | "names" | "notes">,
   options: RenderNoteOptions,
 ): RenderedNote {
-  const target = parseWikilinkTarget(options.target);
+  const target = parseTargetInRepo(options.target, repo);
   const { now, wording, reason } = options;
   const context = { repo, now, wording, reason, trail: [] };
   const expired = options.expired ?? "warn";
