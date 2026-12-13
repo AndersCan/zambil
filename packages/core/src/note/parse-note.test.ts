@@ -119,7 +119,7 @@ describe("parseNote", () => {
 
   test("warns about properties that do nothing and names that Obsidian cannot link", () => {
     const parsed = parseNote(
-      "---\nwhen-expired: '[[refresh]]'\nrun-with: node\naliases: [a|b]\npaths: [git/shop, ~/git/blog, '~']\nprojects: [~/git/shop]\n---\n",
+      "---\nwhen-expired: '[[refresh]]'\nrun-with: node\naliases: [a|b]\npaths: [git/shop, ~/git/blog, '~']\nprojects: [~/git/shop, acme/webshop, a/b/c]\n---\n",
       {
         file: noteFile,
       },
@@ -127,7 +127,8 @@ describe("parseNote", () => {
     expect(parsed.problems.map((problem) => problem.message)).toEqual([
       "`when-expired` has no effect without `expires`",
       '`paths` holds "git/shop", but each path must be a full path or start with ~/. The path matches no folder, so the note applies only through its other paths or projects',
-      '`projects` holds "~/git/shop", but a project is the name of a repo or a folder, so it matches no project. Put a path in `paths`',
+      '`projects` holds "~/git/shop", but a project is the name of a repo or a folder, or a remote as owner/name, so it matches no project. Put a path in `paths`',
+      '`projects` holds "a/b/c", but a project is the name of a repo or a folder, or a remote as owner/name, so it matches no project. Put a path in `paths`',
       'Obsidian cannot link to "a|b": it has #, ^, [, ] or |',
       "`run-with` has no effect without `script`",
     ]);

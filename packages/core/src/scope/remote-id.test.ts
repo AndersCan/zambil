@@ -1,0 +1,69 @@
+import { describe, expect, test } from "vite-plus/test";
+import { isRemoteId, remoteId, remoteIdOfConfig } from "./remote-id.ts";
+
+describe("remoteId", () => {
+  test("gives owner/name for the https, ssh and short ssh forms of a URL", () => {
+    expect([
+      remoteId("https://github.com/acme/webshop.git"),
+      remoteId("https://github.com/acme/webshop"),
+      remoteId("https://token@github.com/acme/webshop/"),
+      remoteId("git@github.com:acme/webshop.git"),
+      remoteId("ssh://git@github.com:22/acme/webshop.git"),
+      remoteId("http://127.0.0.1:8080/git/acme/webshop"),
+      remoteId('"git@gitlab.com:acme/shops/webshop.git"'),
+    ]).toEqual([
+      "acme/webshop",
+      "acme/webshop",
+      "acme/webshop",
+      "acme/webshop",
+      "acme/webshop",
+      "acme/webshop",
+      "shops/webshop",
+    ]);
+  });
+
+  test("gives no ID for a local path or a URL with only one folder", () => {
+    expect([
+      remoteId("/srv/git/webshop.git"),
+      remoteId("../webshop"),
+      remoteId("file:///srv/git/acme/webshop.git"),
+      remoteId(String.raw`C:\git\acme\webshop`),
+      remoteId("https://example.com/webshop.git"),
+      remoteId(""),
+    ]).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
+  });
+});
+
+describe("remoteIdOfConfig", () => {
+  test("takes origin over other remotes, and the first url of a remote", () => {
+    const config = [
+      "[core]",
+      "\turl = https://github.com/acme/core.git",
+      '[remote "upstream"]',
+      "\turl = https://github.com/upstream/webshop.git",
+      '[remote "origin"]',
+      "\tURL = git@github.com:acme/webshop.git",
+      "\turl = git@github.com:acme/mirror.git",
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*",
+    ].join("\n");
+    expect(remoteIdOfConfig(config)).toBe("acme/webshop");
+  });
+
+  test("takes the first remote without origin, and gives no ID without a remote", () => {
+    const config =
+      '[remote "upstream"]\n\turl = https://github.com/upstream/webshop.git\n[branch "main"]\n\turl = x\n';
+    expect([
+      remoteIdOfConfig(config),
+      remoteIdOfConfig("[core]\n\tbare = false\n"),
+      remoteIdOfConfig(""),
+    ]).toEqual(["upstream/webshop", undefined, undefined]);
+  });
+});
+
+describe("isRemoteId", () => {
+  test("accepts owner/name only", () => {
+    expect(
+      ["acme/webshop", "webshop", "~/git/shop", "/srv/webshop", "a/b/c", "./a"].map(isRemoteId),
+    ).toEqual([true, false, false, false, false, false]);
+  });
+});

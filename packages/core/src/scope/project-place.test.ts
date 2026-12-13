@@ -95,6 +95,32 @@ describe("findProjectPlace", () => {
   });
 });
 
+describe("findProjectPlace remote ID", () => {
+  test("names a repo by its origin as owner/name in every clone and worktree, whatever the folder", () => {
+    const root = "/fake";
+    const clone = join(root, "git", "shop-copy");
+    const worktree = join(root, "trees", "custom-name");
+    const files = fakeFiles({
+      folders: [clone, join(clone, ".git"), join(clone, "src"), worktree],
+      texts: {
+        [join(clone, ".git", "config")]:
+          '[remote "origin"]\n\turl = git@github.com:acme/webshop.git\n',
+        [join(worktree, ".git")]: `gitdir: ${join(clone, ".git", "worktrees", "custom-name")}\n`,
+        [join(clone, ".git", "worktrees", "custom-name", "commondir")]: "../..\n",
+      },
+      links: {},
+    });
+    const home = "/home/ada";
+    expect([
+      findProjectPlace(join(clone, "src"), { home, files }).projects,
+      findProjectPlace(worktree, { home, files }).projects,
+    ]).toEqual([
+      ["acme/webshop", "shop-copy"],
+      ["acme/webshop", "shop-copy", "custom-name"],
+    ]);
+  });
+});
+
 describe("findProjectPlace errors", () => {
   test("a folder that cannot be resolved is its own path, and a repo that cannot be found is named after the folder", () => {
     const files: ProjectPlaceFiles = {
