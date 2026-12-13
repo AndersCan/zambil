@@ -6,6 +6,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { createNoteText } from "./create-note-text.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
+import { hostInstallHint } from "../save/install-hint.ts";
 import { indexHint } from "../index/index-hint.ts";
 import { hostUsage } from "../usage/host-usage.ts";
 import { loadWording } from "../load/load-wording.ts";
@@ -89,6 +90,11 @@ export async function runHost(
     return 2;
   }
   const wording = loadWording({ repo: values.repo === undefined ? undefined : repo.value.root });
+  const install = await hostInstallHint(repo.value, {
+    config: options.config,
+    load: () => openRepo({ flag: values.repo, config: options.config }),
+    repoFlag: values.repo,
+  });
   const writes = {
     reload: () => openRepo({ flag: values.repo, config: options.config }),
     index: (loaded: ConfigurationRepo) => updateIndex(loaded, { config: options.config }),
@@ -116,7 +122,8 @@ export async function runHost(
           { ...writes, read: readRepoFile, isUtf8: isUtf8RepoFile, files: noteFiles },
         ),
       wording,
-      reload: () => openRepo({ flag: values.repo, config: options.config }),
+      reload: install.reload,
+      hookHint: install.hookHint,
       now: () => new Date(),
       warn: (message) => output.error(`${message}\n`),
       editorScript: await files.readEditorScript(),

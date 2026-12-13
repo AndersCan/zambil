@@ -1,3 +1,4 @@
+import type { Note } from "@zambil/core/note";
 import type {
   CreateNoteText,
   HostResponse,
@@ -61,6 +62,8 @@ export interface StartHostOptions {
   simulate?: SimulateSession | undefined;
   /** How long one playground replay may take before it is abandoned; defaults to 30 s. */
   playgroundDeadlineMs?: number | undefined;
+  /** The hook lines for a note just saved, by the note; undefined when there are none to give. */
+  hookHint?: ((note: Note) => string | undefined) | undefined;
   /** The usage log for `/stats`, the note pages and the `used` events; undefined when there is none. */
   usage?: UsageSource | undefined;
 }
@@ -152,6 +155,7 @@ export function startHost(
         rename: options.rename,
         editorScript: options.editorScript,
         simulate: options.simulate,
+        hookHint: options.hookHint,
         usage:
           options.usage === undefined
             ? undefined
