@@ -2,7 +2,8 @@ import { blockingEntry, checkNotesFolder } from "./check-notes-folder.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { mkdir, mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { quoteArgument } from "@zambil/core/quote-argument";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -31,11 +32,36 @@ describe("checkNotesFolder", () => {
     const config = await configWithRepo(repo);
     const { result } = checkNotesFolder(config, { repoFlag: undefined });
     expect(result.fixes).toEqual([
-      "zambil init '<new folder>'   # if you moved the folder",
+      'zambil init "${NEW_FOLDER:?set NEW_FOLDER to the new folder first}"   # if you moved the folder',
       `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
     ]);
     expect(await readFile(`${repo}.mine`, "utf8")).toBe("older backup\n");
   });
+
+  test.each([
+    ["is a file", fileURLToPath(import.meta.url)],
+    ["is missing", join(dirname(fileURLToPath(import.meta.url)), "no-such-notes-folder")],
+  ])(
+    "the printed init line stops before zambil runs until the new folder is named, when the notes folder %s",
+    async (_label, repo) => {
+      const config = await configWithRepo(repo);
+      const { result } = checkNotesFolder(config, { repoFlag: undefined });
+      const [initLine = ""] = result.fixes ?? [];
+      const env: NodeJS.ProcessEnv = { ...process.env };
+      delete env.NEW_FOLDER;
+      const unset = spawnSync("/bin/sh", ["-c", initLine], { encoding: "utf8", env });
+      expect({ ran: unset.status === 0, stdout: unset.stdout }).toEqual({ ran: false, stdout: "" });
+      const named = {
+        ...env,
+        NEW_FOLDER: "/notes/new",
+      };
+      const set = spawnSync("/bin/sh", ["-c", `zambil() { echo "ran zambil $*"; }; ${initLine}`], {
+        encoding: "utf8",
+        env: named,
+      });
+      expect(set.stdout).toBe("ran zambil init /notes/new\n");
+    },
+  );
 
   test("prints a fix for a notes path given by --repo that is a file, and the printed commands work", async () => {
     const dir = await mkdtemp(join(tmpdir(), "zambil-notes-flag-"));
