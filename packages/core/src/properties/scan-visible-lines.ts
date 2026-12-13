@@ -131,8 +131,13 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     // A line indented less than the item's content, and not a lazy paragraph line, ends the item.
     const indentsPastItem = leadingSpaces(text) >= itemIndent;
     const endsItem = !isBlank && !continuesContainerParagraph && !indentsPastItem;
-    if (startsItem) itemIndent = containerIndent;
-    else if (endsItem) itemIndent = 0;
+    // A quote outside a list item has no content indent: its blank line ends it, so indented code follows.
+    if (startsItem) {
+      const isTopQuote = itemIndent === 0 && text.trimStart().startsWith(">");
+      itemIndent = isTopQuote ? 0 : containerIndent;
+    } else if (endsItem) {
+      itemIndent = 0;
+    }
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
     mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text) || isBlockEnd;
     if (isIndentedCode) {
