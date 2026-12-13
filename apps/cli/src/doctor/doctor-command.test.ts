@@ -141,7 +141,7 @@ describe("zambil doctor", () => {
           "Fix the path in that file, or run `zambil init` to set up zambil.",
         ],
         fixes: [
-          "zambil init <new folder>   # if you moved the folder",
+          'zambil init "${NEW_FOLDER:?set NEW_FOLDER to the new folder first}"   # if you moved the folder',
           "zambil init   # to start over with a new, empty folder there",
         ],
       },
@@ -175,7 +175,7 @@ describe("zambil doctor", () => {
         "Fix the path in that file, or run `zambil init` to set up zambil.",
       ],
       fixes: [
-        "zambil init <new folder>   # if you moved the folder",
+        'zambil init "${NEW_FOLDER:?set NEW_FOLDER to the new folder first}"   # if you moved the folder',
         `mv ${quoted} ${quoteArgument(`${setup.repo}.mine`)}   # move the file out of the way, then run zambil init to start over`,
       ],
     });
@@ -191,7 +191,7 @@ describe("zambil doctor", () => {
     const quoted = quoteArgument(setup.repo);
     expect(notes).toMatchObject({
       fixes: [
-        "zambil init <new folder>   # if you moved the folder",
+        'zambil init "${NEW_FOLDER:?set NEW_FOLDER to the new folder first}"   # if you moved the folder',
         `mv ${quoted} ${quoteArgument(`${setup.repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
       ],
     });
