@@ -192,3 +192,13 @@ describe("planRename unit", () => {
     expect(planned.ok).toBe(false);
   });
 });
+
+describe("planRename keeps an existing error that the rename does not change", () => {
+  test("a note whose invalid expires quotes its own old name is renamed", async () => {
+    const result = await planAt(
+      { "old.md": "---\nexpires: old\n---\nBody.\n" },
+      { path: "old.md", newName: "new" },
+    );
+    expect(result.ok).toBe(true);
+  });
+});
