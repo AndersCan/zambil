@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "mutate": ["packages/host/src/page/*.ts", "!packages/host/src/page/*.test.ts"],
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "./node_modules/.bin/vp test run packages/host/src/page"
+  },
+  "coverageAnalysis": "off",
+  "reporters": ["clear-text"]
+}
