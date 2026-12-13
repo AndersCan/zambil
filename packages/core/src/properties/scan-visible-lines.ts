@@ -133,7 +133,8 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     const endsItem = !isBlank && !continuesContainerParagraph && !indentsPastItem;
     // A quote outside a list item has no content indent: its blank line ends it, so indented code follows.
     if (startsItem) {
-      const isTopQuote = itemIndent === 0 && text.trimStart().startsWith(">");
+      const isTopQuote =
+        text.trimStart().startsWith(">") && leadingSpaces(text) < Math.max(itemIndent, 1);
       itemIndent = isTopQuote ? 0 : containerIndent;
     } else if (endsItem) {
       itemIndent = 0;
