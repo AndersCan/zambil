@@ -6,6 +6,8 @@ import type { NoteView } from "../server/host-types.ts";
 export interface NotePageOptions {
   editHref: string;
   saved?: boolean | undefined;
+  /** Lines that follow the saved notice: what the note's hooks need, from the caller. Shown only with the notice. */
+  hint?: string | undefined;
   renameHref?: string | undefined;
   backlinks?: string | undefined;
   usage?: NoteUsageText | undefined;
@@ -18,7 +20,12 @@ export interface NotePageOptions {
  */
 export function notePage(view: NoteView, options: NotePageOptions): string {
   const problemLines = view.problems.map((problem) => `${problem.severity}: ${problem.message}`);
-  const notice = options.saved === true ? `<p class="notice" role="status">Saved.</p>\n` : "";
+  let hint = "";
+  for (const line of (options.hint ?? "").split("\n")) {
+    if (line !== "") hint += `<p>${escapeHtml(line)}</p>\n`;
+  }
+  const notice =
+    options.saved === true ? `<p class="notice" role="status">Saved.</p>\n${hint}` : "";
   const rename = renameLink(options.renameHref);
   const backlinks = options.backlinks ?? "";
   return `${notice}<p class="note-actions"><a href="${escapeHtml(options.editHref)}">Edit</a>${rename}</p>

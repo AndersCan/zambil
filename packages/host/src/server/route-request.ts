@@ -60,6 +60,8 @@ export interface RouteRequestOptions {
   editorScript?: string | undefined;
   /** How the playground replays a session; undefined means no playground: `/playground` is 404. */
   simulate?: SimulateSession | undefined;
+  /** The hook lines for a note the user has just saved (`?saved=1`); undefined means no lines are shown. */
+  hookHint?: ((note: Note) => string | undefined) | undefined;
   /** The usage log; undefined means no log: `/stats` is 404 and a note page shows no usage. */
   usage?: HostUsage | undefined;
 }
@@ -105,7 +107,8 @@ function pathResponse(path: string, context: PathResponseOptions): HostResponse 
   if (path.startsWith("/edit/")) return editResponse(path, options);
   if (isFormPath(path)) return routeFormPage(path, options);
   const saved = params.get("saved") === "1" || params.get("saved") === "2";
-  return noteResponse(path, { options, tree, saved });
+  const justSaved = params.get("saved") === "1";
+  return noteResponse(path, { options, tree, saved, justSaved });
 }
 
 /** The search an old `?tag=&hook=` link meant: the tag filter, then the hook filter, each only when set (a lone `#` is no tag). */
@@ -179,6 +182,8 @@ interface ResponseContext {
   options: RouteRequestOptions;
   tree: NoteFolder;
   saved?: boolean;
+  /** True only for `?saved=1`, the save's own redirect: the hook hint is asked for then, and not on a reload. */
+  justSaved?: boolean;
 }
 
 function folderResponse(path: string, tree: NoteFolder): HostResponse {
@@ -220,7 +225,7 @@ function noteUsageOf(note: Note, options: RouteRequestOptions): NoteUsageText | 
 }
 
 function noteResponse(path: string, context: ResponseContext): HostResponse {
-  const { options, tree, saved } = context;
+  const { options, tree, saved, justSaved } = context;
   const routed = routeNote(path, { notes: options.repo.notes });
   if (!routed.ok) return plain(400, { text: "Bad Request" });
   const note = routed.value;
@@ -238,6 +243,8 @@ function noteResponse(path: string, context: ResponseContext): HostResponse {
     body: notePage(view, {
       editHref: editPath(note),
       saved,
+      hint:
+        justSaved === true && options.hookHint !== undefined ? options.hookHint(note) : undefined,
       renameHref: renameHrefOf(note),
       backlinks: backlinksOf(note, options),
       usage: noteUsageOf(note, options),
