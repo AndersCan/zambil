@@ -24,7 +24,6 @@
 - _(patch)_
   `zambil rename` no longer refuses an agent note whose name already differs from its filename, and counts the renamed note when its own links to itself change.
 - _(patch)_ `zambil search` quotes the note name in its hint for an expired match, so `zambil load 'My Note'` runs as printed.
-- _(patch)_ The page of `zambil host` after a save shows only "Saved." and no longer shows text from a `hint` in the URL.
 - _(patch)_
   `zambil check` and `doctor` no longer say the plugin cannot run the hooks when the plugin only differs from what `zambil install` writes; they say the files that run the hooks are not the ones install writes.
 - _(patch)_ `zambil doctor` no longer prints an `mv` onto a backup name held by a symlink whose target is gone.
