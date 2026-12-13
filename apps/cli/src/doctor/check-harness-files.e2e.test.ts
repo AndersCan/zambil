@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { harnessFileProblems, unsafeExists } from "./check-harness-files.ts";
 import { opencodeHarness } from "@zambil/opencode/harness";
+import { piHarness } from "@zambil/pi/harness";
 import type { CliConfig } from "../config.ts";
 
 describe("unsafeExists", () => {
@@ -31,6 +32,14 @@ describe("harnessFileProblems", () => {
     };
     const result = await harnessFileProblems(opencodeHarness, { config });
     expect(result.problems.length).toBeGreaterThan(0);
-    expect(result.missing).toBe(true);
+    expect(result.missingNoun).toBe("plugin");
+  });
+
+  test("names the Pi extension as the missing file, so the hook summary says the extension cannot run", async () => {
+    const config: CliConfig = {
+      environment: { home: "/nonexistent-zambil-home", workingFolder: "/" },
+    };
+    const result = await harnessFileProblems(piHarness, { config });
+    expect(result.missingNoun).toBe("extension");
   });
 });
