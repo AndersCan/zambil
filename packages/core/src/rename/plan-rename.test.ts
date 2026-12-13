@@ -201,4 +201,16 @@ describe("planRename keeps an existing error that the rename does not change", (
     );
     expect(result.ok).toBe(true);
   });
+
+  test("a rename to a name with replacement patterns keeps an unchanged error", async () => {
+    const results = await Promise.all(
+      ["a$&b", "a$'b"].map((newName) =>
+        planAt(
+          { "old.md": "---\nagent: true\nname: other\ndescription: d\n---\nBody.\n" },
+          { path: "old.md", newName },
+        ),
+      ),
+    );
+    for (const result of results) expect(result.ok).toBe(true);
+  });
 });

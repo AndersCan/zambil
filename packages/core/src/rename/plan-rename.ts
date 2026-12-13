@@ -61,7 +61,7 @@ function addedErrors(planned: PlannedFile): string[] {
   const existingMessages = errorMessages({ text: planned.before, file: planned.fileBefore });
   const existing = new Set([
     ...existingMessages,
-    ...existingMessages.map((message) => message.replaceAll(fromName, toName)),
+    ...existingMessages.map((message) => message.split(fromName).join(toName)),
   ]);
   const errors = errorMessages({ text: planned.after, file: planned.fileAfter });
   return errors.filter((message) => !existing.has(message));
