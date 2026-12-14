@@ -10,7 +10,7 @@ import {
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import type { NoteFolder } from "../nav/note-tree.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const treeRoot: NoteFolder = { name: "", path: "", folders: [], notes: [] };
 const treeA: NoteFolder = { name: "a", path: "a", folders: [], notes: [] };
@@ -75,23 +75,24 @@ describe("routeFolder branches", () => {
   });
 });
 
-async function sampleNotes(): Promise<readonly Note[]> {
-  const root = await writeTestRepo({
-    "coding/typescript-style.md": "---\ndescription: Style.\n---\nUse strict types.\n",
-    "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
-    "notes/café.md": "---\ndescription: Accented.\n---\nBody.\n",
-    "notes/100%.md": "---\ndescription: Percent.\n---\nBody.\n",
-    'notes/a&b<c>"d.md': "---\ndescription: Escapes.\n---\nBody.\n",
-    "notes/Plain.md": "---\ndescription: Capital.\n---\nBody.\n",
+function sampleNotes(): readonly Note[] {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "coding/typescript-style.md": "---\ndescription: Style.\n---\nUse strict types.\n",
+      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+      "notes/café.md": "---\ndescription: Accented.\n---\nBody.\n",
+      "notes/100%.md": "---\ndescription: Percent.\n---\nBody.\n",
+      'notes/a&b<c>"d.md': "---\ndescription: Escapes.\n---\nBody.\n",
+      "notes/Plain.md": "---\ndescription: Capital.\n---\nBody.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value.notes;
 }
 
 describe("routeNote round trip", () => {
-  test("routeNote gives back each sample note from its notePath", async () => {
-    const notes = await sampleNotes();
+  test("routeNote gives back each sample note from its notePath", () => {
+    const notes = sampleNotes();
     for (const note of notes) {
       expect(routeNote(notePath(note), { notes })).toStrictEqual({ ok: true, value: note });
     }
@@ -99,29 +100,29 @@ describe("routeNote round trip", () => {
 });
 
 describe("routeNote branches", () => {
-  test("gives undefined when the request path is only the prefix without its slash", async () => {
-    const notes = await sampleNotes();
+  test("gives undefined when the request path is only the prefix without its slash", () => {
+    const notes = sampleNotes();
     expect(routeNote("/path", { notes })).toStrictEqual({ ok: true, value: undefined });
   });
 
-  test("gives undefined for another prefix even when the rest names a note", async () => {
-    const notes = await sampleNotes();
+  test("gives undefined for another prefix even when the rest names a note", () => {
+    const notes = sampleNotes();
     expect(routeNote("/other/notes%2Fa%20b.md", { notes })).toStrictEqual({
       ok: true,
       value: undefined,
     });
   });
 
-  test("gives undefined when the decoded text is only a prefix of a note path", async () => {
-    const notes = await sampleNotes();
+  test("gives undefined when the decoded text is only a prefix of a note path", () => {
+    const notes = sampleNotes();
     expect(routeNote("/path/notes%2Fa.md", { notes })).toStrictEqual({
       ok: true,
       value: undefined,
     });
   });
 
-  test("gives an error with the request path for an escape that does not decode", async () => {
-    const notes = await sampleNotes();
+  test("gives an error with the request path for an escape that does not decode", () => {
+    const notes = sampleNotes();
     expect(routeNote("/path/%E0%A4%A", { notes })).toStrictEqual({
       ok: false,
       error: "cannot decode /path/%E0%A4%A",
@@ -140,8 +141,8 @@ describe("newNotePath", () => {
 });
 
 describe("renamePath", () => {
-  test("encodes the note's path as one component after /rename/", async () => {
-    const notes = await sampleNotes();
+  test("encodes the note's path as one component after /rename/", () => {
+    const notes = sampleNotes();
     const spaced = notes.find((note) => note.path === "notes/a b.md");
     if (spaced === undefined) throw new Error("the sample has notes/a b.md");
     expect(renamePath(spaced)).toStrictEqual("/rename/notes%2Fa%20b.md");
