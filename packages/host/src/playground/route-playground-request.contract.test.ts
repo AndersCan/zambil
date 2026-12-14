@@ -1,15 +1,13 @@
-import { afterEach, describe, expect, test } from "vite-plus/test";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { describe, expect, test } from "vite-plus/test";
 import type { HostRequest, SimulateSession } from "../server/host-types.ts";
 import { routePlaygroundRequest, type RouteRequestOptions } from "../server/route-request.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { formFakes } from "../server/form-fakes.ts";
-import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { ReadNoteFile } from "../server/host-types.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { right } from "@zambil/core/either";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const testPort = 4567;
 const validHost = `127.0.0.1:${testPort}`;
@@ -32,33 +30,23 @@ const sampleFiles: Record<string, string> = {
 const plainType = "text/plain; charset=utf-8";
 const htmlType = "text/html; charset=utf-8";
 
-const roots: string[] = [];
-
-afterEach(() => {
-  for (const root of roots.splice(0)) {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-function loadOrFail(root: string): ConfigurationRepo {
-  const loaded = loadRepo(root);
+function loadOrFail(root: string, files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo(root, { files: memoryRepoFiles(root, files) });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
   return loaded.value;
 }
 
-function readFromRoot(root: string): ReadNoteFile {
-  return (path) => {
-    const absolute = join(root, path);
-    return existsSync(absolute) ? readFileSync(absolute, "utf8") : undefined;
-  };
+/** Reads a note path under /repo from the same memory files the repo was loaded from. */
+function readFromFiles(files: Record<string, string>): ReadNoteFile {
+  return (path) => files[path.startsWith("/repo/") ? path.slice("/repo/".length) : path];
 }
 
-function optionsFor(root: string, repo: ConfigurationRepo): RouteRequestOptions {
+function optionsFor(files: Record<string, string>, repo: ConfigurationRepo): RouteRequestOptions {
   return {
     repo,
-    read: readFromRoot(root),
+    read: readFromFiles(files),
     bodies: new Map(),
     now: new Date("2026-01-01T00:00:00Z"),
     wording: testWording,
@@ -69,10 +57,8 @@ function optionsFor(root: string, repo: ConfigurationRepo): RouteRequestOptions 
   };
 }
 
-async function sampleSetup(): Promise<RouteRequestOptions> {
-  const root = await writeTestRepo(sampleFiles);
-  roots.push(root);
-  return optionsFor(root, loadOrFail(root));
+function sampleSetup(): RouteRequestOptions {
+  return optionsFor(sampleFiles, loadOrFail("/repo", sampleFiles));
 }
 
 /** A fake `simulate` that returns no turns and records every call it receives. */
@@ -94,7 +80,7 @@ function requestFor(url: string, overrides: Partial<HostRequest> = {}): HostRequ
 
 describe("routePlaygroundRequest contract", () => {
   test("a foreign Host is 403 with the plain-text body Forbidden", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(
       requestFor("/playground", { host: "evil.example:4567" }),
@@ -104,7 +90,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("fetchSite cross-site is 403 with the plain-text body Forbidden", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(
       requestFor("/playground", { fetchSite: "cross-site" }),
@@ -114,7 +100,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("fetchSite same-site is 403 with the plain-text body Forbidden", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(
       requestFor("/playground", { fetchSite: "same-site" }),
@@ -124,7 +110,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("fetchSite same-origin, none and undefined are allowed to get the page", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const sites: (string | undefined)[] = ["same-origin", "none", undefined];
     const statuses = await Promise.all(
       sites.map(async (fetchSite) => {
@@ -140,7 +126,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("a POST is 405 with the plain-text body Method Not Allowed", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(requestFor("/playground", { method: "POST" }), {
       ...options,
@@ -154,7 +140,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("another path such as /playgroundx or /playground/x is 404 with the plain-text body Not Found", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const urls = ["/playgroundx", "/playground/x"];
     const responses = await Promise.all(
       urls.map((url) => {
@@ -169,13 +155,13 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("/playground without options.simulate is 404 with the plain-text body Not Found", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const response = await routePlaygroundRequest(requestFor("/playground"), options);
     expect(response).toEqual({ status: 404, contentType: plainType, body: "Not Found" });
   });
 
   test("a button request /playground?do=start is 303 with location /playground?step=start", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(requestFor("/playground?do=start"), {
       ...options,
@@ -188,7 +174,7 @@ describe("routePlaygroundRequest contract", () => {
   });
 
   test("/playground is a 200 text/html page with the title, the sidebar tree and the reload script", async () => {
-    const options = await sampleSetup();
+    const options = sampleSetup();
     const { simulate } = fakeSimulate();
     const response = await routePlaygroundRequest(requestFor("/playground"), {
       ...options,

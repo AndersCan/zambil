@@ -4,21 +4,21 @@ import type { PlaygroundTurn, SimulateRequest, SimulateSession } from "../server
 import { routePlayground, type RoutePlaygroundOptions } from "./route-playground.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { loadRepo } from "@zambil/core/load-repo";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const sampleFiles: Record<string, string> = {
   "recipes/soup-stock.md": "---\ndescription: Long-simmered stock.\n---\nSimmer the stock.\n",
 };
 
-function loadOrFail(root: string): ConfigurationRepo {
-  const loaded = loadRepo(root);
+function loadOrFail(root: string, files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo(root, { files: memoryRepoFiles(root, files) });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
   return loaded.value;
 }
 
-const repoReady = writeTestRepo(sampleFiles).then(loadOrFail);
+const repoReady = loadOrFail("/repo", sampleFiles);
 
 interface SimulateCall {
   repo: ConfigurationRepo;
@@ -62,7 +62,7 @@ const promptTurn: PlaygroundTurn = {
 
 describe("routePlayground: actions redirect", () => {
   test("start on an empty session redirects to the session with that step, and does not simulate", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     expect(await routePlayground("do=start", optionsFor(repo, simulate))).toStrictEqual({
       kind: "redirect",
@@ -72,7 +72,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("compact appends a compact step", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(await routePlayground("do=compact", optionsFor(repo, simulate))).toStrictEqual({
       kind: "redirect",
@@ -81,7 +81,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("subagent appends a subagent step after the steps so far", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("step=start&do=subagent", optionsFor(repo, simulate)),
@@ -92,7 +92,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("prompt appends a prompt step, its colon encoded", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(await routePlayground("do=prompt&prompt=hi", optionsFor(repo, simulate))).toStrictEqual({
       kind: "redirect",
@@ -101,7 +101,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("a prompt is kept as typed, colons and spaces included", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("do=prompt&prompt=%20a%3A%20b%20", optionsFor(repo, simulate)),
@@ -109,7 +109,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("CRLF and lone CR in a prompt become LF", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("do=prompt&prompt=a%0D%0Ab%0Dc", optionsFor(repo, simulate)),
@@ -117,7 +117,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("an add keeps the folder, after the steps", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("step=start&cwd=%2Fwork%2Fa&do=compact", optionsFor(repo, simulate)),
@@ -128,7 +128,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("the folder's outer whitespace is trimmed in the redirect", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("cwd=+%2Fwork%2Fa+&do=compact", optionsFor(repo, simulate)),
@@ -139,7 +139,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("undo drops the last step and keeps the others", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     expect(
       await routePlayground("step=start&step=compact&do=undo", optionsFor(repo, simulate)),
@@ -148,7 +148,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("undo with no step redirects with no step and keeps the folder", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("cwd=%2Fwork%2Fa&do=undo", optionsFor(repo, simulate)),
@@ -156,7 +156,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("undo with no step and no folder redirects to the bare path", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(await routePlayground("do=undo", optionsFor(repo, simulate))).toStrictEqual({
       kind: "redirect",
@@ -165,7 +165,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("reset drops every step and keeps the folder", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     expect(
       await routePlayground(
@@ -177,7 +177,7 @@ describe("routePlayground: actions redirect", () => {
   });
 
   test("reset with a blank folder redirects to the bare path", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     expect(
       await routePlayground("step=start&do=reset&cwd=%20%20", optionsFor(repo, simulate)),
@@ -187,7 +187,7 @@ describe("routePlayground: actions redirect", () => {
 
 describe("routePlayground: pages without an action", () => {
   test("an unknown action gives the page of the session, simulating its steps and folder", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const answer = await routePlayground(
       "step=start&cwd=%2Fa&do=bogus",
@@ -206,7 +206,7 @@ describe("routePlayground: pages without an action", () => {
   });
 
   test("no action gives the page with no notice and an empty draft", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("step=start&cwd=%2Fa", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -218,7 +218,7 @@ describe("routePlayground: pages without an action", () => {
   });
 
   test("a prompt action with an empty prompt is no action and gives the page", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const answer = await routePlayground("do=prompt&prompt=", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -232,7 +232,7 @@ describe("routePlayground: pages without an action", () => {
 
 describe("routePlayground: step limits", () => {
   test("an add at one step under maxSteps redirects with the step as the last one", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps - 1) + "do=start";
     expect(await routePlayground(query, optionsFor(repo, simulate))).toStrictEqual({
@@ -243,7 +243,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("an add when there are maxSteps steps gives the full page, without that step", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=start";
     expect(await routePlayground(query, optionsFor(repo, simulate))).toStrictEqual({
@@ -259,7 +259,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("a full session's prompt add gives the prompt as the draft", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=prompt&prompt=hi";
     const answer = await routePlayground(query, optionsFor(repo, simulate));
@@ -271,7 +271,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("a full session's non-prompt add gives an empty draft", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=subagent";
     const answer = await routePlayground(query, optionsFor(repo, simulate));
@@ -283,7 +283,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("undo on a full session still redirects, with one step fewer", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=undo";
     expect(await routePlayground(query, optionsFor(repo, simulate))).toStrictEqual({
@@ -297,7 +297,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("an href of exactly maxHrefLength characters still redirects", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const prompt = "a".repeat(maxHrefLength - "/playground?step=prompt%3A".length);
     const answer = await routePlayground(`do=prompt&prompt=${prompt}`, optionsFor(repo, simulate));
@@ -310,7 +310,7 @@ describe("routePlayground: step limits", () => {
   });
 
   test("an href longer than maxHrefLength gives the page without that step, with the prompt as draft", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const prompt = "a".repeat(maxHrefLength - "/playground?step=prompt%3A".length + 1);
     const answer = await routePlayground(`do=prompt&prompt=${prompt}`, optionsFor(repo, simulate));
@@ -330,7 +330,7 @@ describe("routePlayground: step limits", () => {
 
 describe("routePlayground: the page", () => {
   test("is titled Playground and simulates the repo, the steps and the folder once", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate, calls } = fakeSimulate();
     const answer = await routePlayground("step=start&cwd=%2Fa", optionsFor(repo, simulate));
     expect({
@@ -348,7 +348,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("shows the turns in order, one per step", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate([startTurn, promptTurn]);
     const answer = await routePlayground("step=start&step=prompt%3Ahi", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -359,7 +359,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("links a match to its note's page, and shows an unknown name as plain text with the score in two decimals", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate([promptTurn]);
     const answer = await routePlayground("step=prompt%3Ahi", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -372,7 +372,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("starts with the intro paragraph", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -381,7 +381,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("has the form with one hidden step input per step, in order", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("step=start&step=prompt%3Ahi", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -392,7 +392,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("shows the folder in the working folder input", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("cwd=%2Fwork%2Fa", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -403,7 +403,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("shows an empty working folder input when there is no folder", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -412,7 +412,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("with no step, the buttons omit undo and reset", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -434,7 +434,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("with a step, the buttons include undo and reset", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const answer = await routePlayground("step=start", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -446,7 +446,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("with no turn, says there are no steps yet and has no turn list", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate([]);
     const answer = await routePlayground("", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -458,7 +458,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("a turn with context lists its notes, the size in characters and the context text", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate([promptTurn]);
     const answer = await routePlayground("step=prompt%3Ahi", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -472,7 +472,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("a turn with empty context says nothing is added to the context", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate([startTurn]);
     const answer = await routePlayground("step=start", optionsFor(repo, simulate));
     expect(answer.kind).toBe("page");
@@ -483,7 +483,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("a refused add shows its notice above the form", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=start";
     const answer = await routePlayground(query, optionsFor(repo, simulate));
@@ -495,7 +495,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("a draft is escaped", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const { simulate } = fakeSimulate();
     const query = "step=compact&".repeat(maxSteps) + "do=prompt&prompt=%3Ci%3E";
     const answer = await routePlayground(query, optionsFor(repo, simulate));
@@ -508,7 +508,7 @@ describe("routePlayground: the page", () => {
   });
 
   test("a rejecting simulate rejects the page", async () => {
-    const repo = await repoReady;
+    const repo = repoReady;
     const simulate: SimulateSession = () => Promise.reject(new Error("simulate failed"));
     await expect(routePlayground("step=start", optionsFor(repo, simulate))).rejects.toThrow(
       "simulate failed",
