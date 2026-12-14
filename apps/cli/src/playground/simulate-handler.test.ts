@@ -12,7 +12,7 @@ import type { PlaygroundStep } from "@zambil/host/host-types";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { simulateHandler } from "./simulate-handler.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const home = "/home/tester";
 const environment: UserEnvironment = { home, workingFolder: "/work/project" };
@@ -55,14 +55,13 @@ function handlerWith(recorder: Recorder, fakes: Fakes): SimulateHandlerOptions {
   };
 }
 
-async function repoOf(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function repoOf(files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
   return loaded.value;
 }
 
-function loadedRepo(): Promise<ConfigurationRepo> {
+function loadedRepo(): ConfigurationRepo {
   return repoOf({
     "deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
     "rollback.md": "---\ndescription: How to roll back.\n---\nRun make rollback.\n",
@@ -88,7 +87,7 @@ interface StepsRun {
 async function runSteps(fakes: Fakes, request: StepsRun) {
   const recorder = emptyRecorder();
   const session = simulateHandler(handlerWith(recorder, fakes));
-  const turns = await session(await loadedRepo(), request);
+  const turns = await session(loadedRepo(), request);
   return { turns, recorder };
 }
 
@@ -148,7 +147,7 @@ describe("simulateHandler", () => {
     test("the clock is read once per call, and that time is given to findSimilarNotes", async () => {
       const recorder = emptyRecorder();
       const session = simulateHandler(handlerWith(recorder, {}));
-      const repo = await loadedRepo();
+      const repo = loadedRepo();
       await session(repo, { steps: [promptStep, promptStep], folder: undefined });
       await session(repo, { steps: [promptStep], folder: undefined });
       expect({
@@ -186,7 +185,7 @@ describe("simulateHandler", () => {
     });
 
     test("a prompt after a session start searches with the notes the session start added in context", async () => {
-      const repo = await repoOf({
+      const repo = repoOf({
         "greet.md": "---\ndescription: Greets.\nhooks: session-start\n---\nHi.\n",
       });
       const seen: FindSimilarNotesOptions[] = [];
@@ -234,7 +233,7 @@ describe("simulateHandler", () => {
 
   describe("successful search", () => {
     test("with skipped 0, there is no problem and the matches are name and score", async () => {
-      const repo = await loadedRepo();
+      const repo = loadedRepo();
       const note = repo.notes[0];
       if (note === undefined) throw new Error("the test repo has no note");
       const recorder = emptyRecorder();

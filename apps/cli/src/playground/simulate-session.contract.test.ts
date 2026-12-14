@@ -13,7 +13,7 @@ import type { Note } from "@zambil/core/note";
 import type { PlaygroundStep } from "@zambil/host/host-types";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const now = new Date(2026, 10, 27, 9, 0);
 
@@ -26,9 +26,8 @@ const notes = {
 
 const startupInput: HookInput = { kind: "plain", hook: "session-start", source: "startup" };
 
-async function loadTestRepo(): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(notes);
-  const repo = loadRepo(root);
+function loadTestRepo(): ConfigurationRepo {
+  const repo = loadRepo("/repo", { files: memoryRepoFiles("/repo", notes) });
   if (!repo.ok) throw new Error("the test repo did not load");
   return repo.value;
 }
@@ -86,13 +85,13 @@ async function replay(repo: ConfigurationRepo, options: ReplayOptions) {
 
 describe("simulateSession contract", () => {
   test("empty steps give no turns", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, { steps: [] });
     expect(turns).toEqual([]);
   });
 
   test("a session-start turn lists greet as content", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, { steps: [{ kind: "session-start" }] });
     expect(turns[0]).toEqual({
       step: { kind: "session-start" },
@@ -104,7 +103,7 @@ describe("simulateSession contract", () => {
   });
 
   test("a prompt after session-start does not repeat greet and offers topic", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, {
       steps: [{ kind: "session-start" }, { kind: "prompt", prompt: "how do I rebase" }],
     });
@@ -122,7 +121,7 @@ describe("simulateSession contract", () => {
   });
 
   test("findSimilar gets the prompt, the main context and the place", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { calls } = await replay(repo, {
       steps: [{ kind: "session-start" }, { kind: "prompt", prompt: "how do I rebase" }],
     });
@@ -135,7 +134,7 @@ describe("simulateSession contract", () => {
   });
 
   test("compact starts the main context again and gives greet again", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, {
       steps: [
         { kind: "session-start" },
@@ -155,7 +154,7 @@ describe("simulateSession contract", () => {
   });
 
   test("subagent-start lists helper and leaves the main context unchanged", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns, calls } = await replay(repo, {
       steps: [
         { kind: "session-start" },
@@ -177,7 +176,7 @@ describe("simulateSession contract", () => {
   });
 
   test("a second prompt with the same match does not offer topic again", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, {
       steps: [
         { kind: "session-start" },
@@ -207,7 +206,7 @@ describe("simulateSession contract", () => {
   });
 
   test("a findSimilar problem is the turn problem with no matches", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, {
       steps: [{ kind: "prompt", prompt: "how do I rebase" }],
       similar: { matches: [], problem: "the index is missing" },
@@ -225,7 +224,7 @@ describe("simulateSession contract", () => {
   });
 
   test("non-prompt turns have no matches and no problem", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const { turns } = await replay(repo, {
       steps: [{ kind: "session-start" }, { kind: "compact" }, { kind: "subagent-start" }],
       similar: { matches: [], problem: "the index is missing" },
@@ -238,7 +237,7 @@ describe("simulateSession contract", () => {
   });
 
   test("place is passed through to findSimilar", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const place: ProjectPlace = {
       folder: "/work/zambil",
       projects: ["zambil"],
