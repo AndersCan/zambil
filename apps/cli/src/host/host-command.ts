@@ -49,8 +49,13 @@ const editorPath = editorBundlePath({
   dirname: import.meta.dirname,
 });
 
+/** Reads the editor bundle from disk; undefined when it is missing. */
+function unsafeReadEditorScript(): Promise<string | undefined> {
+  return readFile(editorPath, "utf8").catch(() => undefined);
+}
+
 const defaultHostFiles: HostFiles = {
-  readEditorScript: () => readFile(editorPath, "utf8").catch(() => undefined),
+  readEditorScript: unsafeReadEditorScript,
 };
 
 /**
@@ -104,8 +109,10 @@ export async function runHost(
   };
   const noteFiles = repoFiles(repo.value.root, filesOf(repo.value));
   const repoRoot = repo.value.root;
+  const repoFilesIo = filesOf(repo.value);
   function readRepoFile(path: string): string | undefined {
-    return readTextOrUndefined(joinPath(repoRoot, path));
+    const text = repoFilesIo.io.readText(joinPath(repoRoot, path));
+    return text.ok ? text.value : undefined;
   }
   function isUtf8RepoFile(path: string): boolean {
     return isUtf8File(joinPath(repoRoot, path));
