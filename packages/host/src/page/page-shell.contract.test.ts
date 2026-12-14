@@ -23,7 +23,7 @@ function directiveTokens(policy: string, options: DirectiveTokensOptions): strin
 }
 
 function reloadScriptOf(html: string): string {
-  return /<script>(new EventSource[\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
+  return /<script>(let usedToastTimer;[\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
 }
 
 function keyScriptOf(html: string): string {
@@ -118,14 +118,11 @@ const searchKeyScriptText =
 const searchFormHtml =
   '<form class="search" role="search" method="get" action="/search"><label class="visually-hidden" for="search-box">Search notes</label><span class="search-field"><input id="search-box" type="search" name="q" value="" placeholder="Search notes" autocomplete="off" spellcheck="false" enterkeyhint="search"><kbd class="search-key" hidden>/</kbd></span><button type="submit">Search</button></form>';
 
-const reloadScriptText =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
-
-const usedScriptText =
-  'let usedToastTimer; new EventSource("/events").addEventListener("used", (event) => { let used; try { used = JSON.parse(event.data); } catch { return; } if (typeof used?.name !== "string" || typeof used.href !== "string") return; for (const link of document.querySelectorAll("a[href]")) { if (link.getAttribute("href") !== used.href) continue; link.classList.remove("used-flash"); void link.offsetWidth; link.classList.add("used-flash"); setTimeout(() => { link.classList.remove("used-flash"); }, 2500); } let toast = document.getElementById("used-toast"); if (toast === null) { toast = document.createElement("div"); toast.id = "used-toast"; toast.className = "used-toast"; toast.setAttribute("role", "status"); document.body.append(toast); } toast.textContent = `${used.name} reached the agent: ${used.reason}`; toast.classList.add("shown"); clearTimeout(usedToastTimer); usedToastTimer = setTimeout(() => { toast.classList.remove("shown"); }, 4000); });';
+const eventsScriptText =
+  'let usedToastTimer; let source; let releaseLock; let pendingUrl; function reloadUrl() { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); return url; } function reloadWhenVisible() { if (document.visibilityState === "hidden") return; document.removeEventListener("visibilitychange", reloadWhenVisible); location.replace(pendingUrl); } function onChange() { const url = reloadUrl(); if (document.visibilityState !== "hidden") { location.replace(url); return; } pendingUrl = url; document.addEventListener("visibilitychange", reloadWhenVisible); } function onUsed(data) { let used; try { used = JSON.parse(data); } catch { return; } if (typeof used?.name !== "string" || typeof used.href !== "string") return; for (const link of document.querySelectorAll("a[href]")) { if (link.getAttribute("href") !== used.href) continue; link.classList.remove("used-flash"); void link.offsetWidth; link.classList.add("used-flash"); setTimeout(() => { link.classList.remove("used-flash"); }, 2500); } let toast = document.getElementById("used-toast"); if (toast === null) { toast = document.createElement("div"); toast.id = "used-toast"; toast.className = "used-toast"; toast.setAttribute("role", "status"); document.body.append(toast); } toast.textContent = `${used.name} reached the agent: ${used.reason}`; toast.classList.add("shown"); clearTimeout(usedToastTimer); usedToastTimer = setTimeout(() => { toast.classList.remove("shown"); }, 4000); } function listen(relay) { source = new EventSource("/events"); source.onmessage = () => { relay({ type: "change" }); onChange(); }; source.addEventListener("used", (event) => { relay({ type: "used", data: event.data }); onUsed(event.data); }); } addEventListener("pagehide", () => { source?.close(); releaseLock?.(); }); addEventListener("pageshow", (event) => { if (event.persisted) location.replace(reloadUrl()); }); if (navigator.locks && typeof BroadcastChannel === "function") { const channel = new BroadcastChannel("zambil-events"); channel.onmessage = (message) => { const data = message.data; if (data?.type === "change") onChange(); else if (data?.type === "used") onUsed(data.data); }; navigator.locks.request("zambil-events", () => { listen((data) => { channel.postMessage(data); }); return new Promise((resolve) => { releaseLock = resolve; }); }); } else { listen(() => {}); }';
 
 describe("pageShell whole result", () => {
-  it("joins the head, layout and reload script lines when reload is true", () => {
+  it("joins the head, layout and events script lines when reload is true", () => {
     const html = pageShell("Notes", {
       body: "<p>a & <i>b</i></p>",
       sidebar: "<nav>T & U</nav>",
@@ -145,8 +142,7 @@ describe("pageShell whole result", () => {
         "<body>",
         `<div class="layout"><aside class="sidebar"><a class="brand" href="/">zambil</a><a class="playground-link" href="/playground">Playground</a><a class="stats-link" href="/stats">Stats</a><nav>T & U</nav></aside><div class="content"><header>${searchFormHtml}<h1>Notes</h1></header><main><p>a & <i>b</i></p></main></div></div>`,
         `<script>${searchKeyScriptText}</script>`,
-        `<script>${reloadScriptText}</script>`,
-        `<script>${usedScriptText}</script>`,
+        `<script>${eventsScriptText}</script>`,
         "</body>",
         "</html>",
       ].join("\n"),
@@ -183,9 +179,9 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("allows scripts from this host and by three sha256 sources in script-src", () => {
+  it("allows scripts from this host and by two sha256 sources in script-src", () => {
     const tokens = directiveTokens(reloadPolicy(), { directiveName: "script-src" });
-    expect(tokens).toHaveLength(4);
+    expect(tokens).toHaveLength(3);
     expect(tokens?.[0]).toBe("'self'");
     for (const token of tokens?.slice(1) ?? []) {
       expect(token).toMatch(reloadScriptHashPattern);
@@ -230,10 +226,9 @@ describe("reloadPolicy", () => {
     ]);
   });
 
-  it("is exactly the eight directives the contract names, with self and all three scripts' sha256", () => {
+  it("is exactly the eight directives the contract names, with self and both scripts' sha256", () => {
     const keyHash = createHash("sha256").update(searchKeyScriptText).digest("base64");
-    const hash = createHash("sha256").update(reloadScriptText).digest("base64");
-    const usedHash = createHash("sha256").update(usedScriptText).digest("base64");
+    const hash = createHash("sha256").update(eventsScriptText).digest("base64");
     const rawParts = reloadPolicy().split(";");
     const trimmedParts = rawParts.map((part) => part.trim());
     const directives = [...trimmedParts].sort();
@@ -245,7 +240,7 @@ describe("reloadPolicy", () => {
         "form-action 'self'",
         "frame-ancestors 'none'",
         "img-src 'self' https: data:",
-        `script-src 'self' 'sha256-${keyHash}' 'sha256-${hash}' 'sha256-${usedHash}'`,
+        `script-src 'self' 'sha256-${keyHash}' 'sha256-${hash}'`,
         "style-src 'unsafe-inline'",
       ].sort(),
     );

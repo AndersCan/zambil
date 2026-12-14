@@ -3,11 +3,12 @@ import { pageShell, reloadPolicy } from "./page-shell.ts";
 import { runInNewContext } from "node:vm";
 
 describe("pageShell reload branch", () => {
-  it("writes the reload script as one exact inline script element when reload is true", () => {
+  it("writes one events script element after the search key script when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     expect(html).toMatch(
-      /<\/script>\n<script>new EventSource\("\/events"\)\.onmessage = \(\) => \{ const url = new URL\(location\.href\); if \(url\.searchParams\.get\("saved"\) === "1" && performance\.now\(\) < 5000\) url\.searchParams\.set\("saved", "2"\); else url\.searchParams\.delete\("saved"\); location\.replace\(url\); \};<\/script>\n<script>let usedToastTimer;[^\n]*<\/script>\n<\/body>/,
+      /<\/div><\/div>\n<script>\{ const box[^\n]*<\/script>\n<script>let usedToastTimer; let source;[^\n]*<\/script>\n<\/body>/,
     );
+    expect(html.match(/<script>/g)).toHaveLength(2);
   });
 
   it("ends with the search key script directly before body close when reload is false", () => {
@@ -55,12 +56,11 @@ describe("pageShell escaping", () => {
 });
 
 describe("reloadPolicy exact value", () => {
-  it("is the policy with the search key, reload and used script hashes", () => {
+  it("is the policy with the search key and events script hashes", () => {
     expect(reloadPolicy()).toStrictEqual(
       "default-src 'none'; script-src 'self' 'sha256-" +
         "wBX8LU8rG5Cbhllo0PzyR5UDiVhcWbvWX/AlFuQZlq8=' 'sha256-" +
-        "GJ+2R/ILwHjPMpCA6Oe9H8QDl2M/rAhic+dCZAUKnsg=' 'sha256-" +
-        "k9kUUtVz9268BF5i8uFK3U9zed+ygPWZmHzyeK1KTms=" +
+        "W/82MgPqyyQGuJpVUX03nxwJNlZY5/NUymhejD9yRKQ=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
   });
@@ -70,6 +70,7 @@ describe("reload script notice rule", () => {
   /** A stand-in for the browser's EventSource: the script sets its `onmessage`. */
   interface StubSource {
     onmessage?: () => void;
+    addEventListener: () => void;
   }
 
   /** When the reload event fires, measured from the page load. */
@@ -77,14 +78,15 @@ describe("reload script notice rule", () => {
     now: number;
   }
 
-  /** Runs the page's reload script at `startUrl`, fires one change event, and returns the next address. */
+  /** Runs the page's events script at `startUrl`, fires one change event, and returns the next address. */
   function runReload(startUrl: string, options: RunReloadOptions): string {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
-    const match = /<script>(new EventSource[\s\S]*?)<\/script>/.exec(html);
-    if (match?.[1] === undefined) throw new Error("no reload script");
+    const match = /<script>(let usedToastTimer;[\s\S]*?)<\/script>/.exec(html);
+    if (match?.[1] === undefined) throw new Error("no events script");
     let current = startUrl;
     const sources: StubSource[] = [];
     function EventSource(this: StubSource): void {
+      this.addEventListener = () => {};
       sources.push(this);
     }
     const location = {
@@ -99,6 +101,13 @@ describe("reload script notice rule", () => {
       EventSource,
       URL,
       location,
+      addEventListener: () => {},
+      navigator: {},
+      document: {
+        visibilityState: "visible",
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      },
       performance: { now: () => options.now },
     });
     sources[0]?.onmessage?.();
@@ -115,6 +124,316 @@ describe("reload script notice rule", () => {
 
   it("drops saved=1 after 5 s", () => {
     expect(runReload("http://h/n.md?saved=1", { now: 6000 })).toBe("http://h/n.md");
+  });
+});
+
+describe("events script tabs and visibility", () => {
+  interface EventsSource {
+    onmessage?: () => void;
+    listeners: Record<string, (event: { data: string }) => void>;
+    addEventListener: (type: string, handler: (event: { data: string }) => void) => void;
+    close: () => void;
+    closed: boolean;
+  }
+
+  interface EventsChannel {
+    name: string;
+    onmessage?: (message: { data: unknown }) => void;
+    postMessage: (data: unknown) => void;
+  }
+
+  interface EventsToast {
+    id: string;
+    className: string;
+    textContent: string;
+    classList: { add: (name: string) => void; remove: (name: string) => void };
+    setAttribute: () => void;
+  }
+
+  interface EventsEnvironment {
+    locks: boolean;
+    channel: boolean;
+    visibilityState?: string;
+    href?: string;
+    now?: number;
+  }
+
+  interface EventsPage {
+    sources: EventsSource[];
+    channels: EventsChannel[];
+    posted: unknown[];
+    lockRequests: { name: string; callback: () => unknown }[];
+    replaced: string[];
+    visibilityListeners: (() => void)[];
+    globalListeners: Record<string, (event: { persisted: boolean }) => void>;
+    setVisibility: (state: string) => void;
+    setNow: (value: number) => void;
+    toast: EventsToast | undefined;
+  }
+
+  function runEvents(environment: EventsEnvironment): EventsPage {
+    const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
+    const match = /<script>(let usedToastTimer;[\s\S]*?)<\/script>/.exec(html);
+    if (match?.[1] === undefined) throw new Error("no events script");
+    const sources: EventsSource[] = [];
+    const channels: EventsChannel[] = [];
+    const posted: unknown[] = [];
+    const lockRequests: { name: string; callback: () => unknown }[] = [];
+    const replaced: string[] = [];
+    const visibilityListeners: (() => void)[] = [];
+    let visibilityState = environment.visibilityState ?? "visible";
+    let now = environment.now ?? 0;
+    const globalListeners: Record<string, (event: { persisted: boolean }) => void> = {};
+    let toast: EventsToast | undefined;
+    // The DOM answers the script's `=== null` check for a missing id, so this stand-in must too.
+    const absentToast: unknown = JSON.parse("null");
+    function StandInEventSource(this: EventsSource): void {
+      this.listeners = {};
+      this.closed = false;
+      this.close = () => {
+        this.closed = true;
+      };
+      this.addEventListener = (...entry) => {
+        const [type, handler] = entry;
+        this.listeners[type] = handler;
+      };
+      sources.push(this);
+    }
+    function StandInBroadcastChannel(this: EventsChannel, name: string): void {
+      this.name = name;
+      this.postMessage = (data) => {
+        posted.push(data);
+      };
+      channels.push(this);
+    }
+    const navigator = environment.locks
+      ? {
+          locks: {
+            request: (...entry: [string, () => unknown]) => {
+              lockRequests.push({ name: entry[0], callback: entry[1] });
+            },
+          },
+        }
+      : {};
+    const document = {
+      get visibilityState(): string {
+        return visibilityState;
+      },
+      addEventListener: (...entry: [string, () => void]) => {
+        if (entry[0] === "visibilitychange") visibilityListeners.push(entry[1]);
+      },
+      removeEventListener: (...entry: [string, () => void]) => {
+        if (entry[0] !== "visibilitychange") return;
+        const index = visibilityListeners.indexOf(entry[1]);
+        if (index !== -1) visibilityListeners.splice(index, 1);
+      },
+      querySelectorAll: () => [],
+      getElementById: () => toast ?? absentToast,
+      createElement: () => {
+        toast = {
+          id: "",
+          className: "",
+          textContent: "",
+          classList: { add: () => {}, remove: () => {} },
+          setAttribute: () => {},
+        };
+        return toast;
+      },
+      body: { append: () => {} },
+    };
+    const location = {
+      href: environment.href ?? "http://h/n.md",
+      replace: (next: URL | string) => {
+        replaced.push(next.toString());
+      },
+    };
+    function standInAddEventListener(
+      ...entry: [string, (event: { persisted: boolean }) => void]
+    ): void {
+      const [type, handler] = entry;
+      globalListeners[type] = handler;
+    }
+    const parameters = [
+      "EventSource",
+      "navigator",
+      "document",
+      "location",
+      "URL",
+      "setTimeout",
+      "clearTimeout",
+      "addEventListener",
+      "performance",
+    ];
+    const args: unknown[] = [
+      StandInEventSource,
+      navigator,
+      document,
+      location,
+      URL,
+      setTimeout,
+      clearTimeout,
+      standInAddEventListener,
+      { now: () => now },
+    ];
+    if (environment.channel) {
+      parameters.push("BroadcastChannel");
+      args.push(StandInBroadcastChannel);
+    }
+    new Function(...parameters, match[1])(...args);
+    return {
+      sources,
+      channels,
+      posted,
+      lockRequests,
+      replaced,
+      visibilityListeners,
+      globalListeners,
+      setVisibility: (state) => {
+        visibilityState = state;
+      },
+      setNow: (value) => {
+        now = value;
+      },
+      get toast() {
+        return toast;
+      },
+    };
+  }
+
+  it("opens one EventSource and reloads on a message without navigator.locks", () => {
+    const page = runEvents({ locks: false, channel: false });
+    expect(page.sources).toHaveLength(1);
+    page.sources[0]?.onmessage?.();
+    expect(page.replaced).toStrictEqual(["http://h/n.md"]);
+  });
+
+  it("opens one EventSource from the lock winner, relays a change and reloads", () => {
+    const page = runEvents({ locks: true, channel: true });
+    expect(page.lockRequests.map((request) => request.name)).toStrictEqual(["zambil-events"]);
+    expect(page.sources).toHaveLength(0);
+    page.lockRequests[0]?.callback();
+    expect(page.sources).toHaveLength(1);
+    page.sources[0]?.onmessage?.();
+    expect({ posted: page.posted, replaced: page.replaced }).toStrictEqual({
+      posted: [{ type: "change" }],
+      replaced: ["http://h/n.md"],
+    });
+  });
+
+  it("lets a follower open no EventSource and reload on a relayed change", () => {
+    const page = runEvents({ locks: true, channel: true });
+    // The follower's lock callback never runs, so it is queued behind the winner.
+    expect(page.sources).toHaveLength(0);
+    page.channels[0]?.onmessage?.({ data: { type: "change" } });
+    expect({
+      sources: page.sources.length,
+      posted: page.posted,
+      replaced: page.replaced,
+    }).toStrictEqual({
+      sources: 0,
+      posted: [],
+      replaced: ["http://h/n.md"],
+    });
+  });
+
+  it("defers a change in a hidden tab until it becomes visible, then reloads once", () => {
+    const page = runEvents({ locks: false, channel: false, visibilityState: "hidden" });
+    page.sources[0]?.onmessage?.();
+    const replacedWhileHidden = [...page.replaced];
+    page.setVisibility("visible");
+    for (const listener of [...page.visibilityListeners]) listener();
+    for (const listener of [...page.visibilityListeners]) listener();
+    expect({ whileHidden: replacedWhileHidden, replaced: page.replaced }).toStrictEqual({
+      whileHidden: [],
+      replaced: ["http://h/n.md"],
+    });
+  });
+
+  it("shows a used event relayed to a follower as toast text", () => {
+    const page = runEvents({ locks: true, channel: true });
+    page.channels[0]?.onmessage?.({
+      data: {
+        type: "used",
+        data: JSON.stringify({ name: "Note", href: "/n/x", reason: "asked" }),
+      },
+    });
+    expect({ text: page.toast?.textContent, replaced: page.replaced }).toStrictEqual({
+      text: "Note reached the agent: asked",
+      replaced: [],
+    });
+  });
+
+  it("closes the EventSource on pagehide", () => {
+    const page = runEvents({ locks: true, channel: true });
+    page.lockRequests[0]?.callback();
+    page.globalListeners.pagehide?.({ persisted: false });
+    expect(page.sources[0]?.closed).toBe(true);
+  });
+
+  it("resolves the promise the lock callback returned on pagehide", async () => {
+    const page = runEvents({ locks: true, channel: true });
+    const held = page.lockRequests[0]?.callback();
+    if (!(held instanceof Promise)) throw new Error("the lock callback returned no promise");
+    let settled = false;
+    void held.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    page.globalListeners.pagehide?.({ persisted: false });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(settled).toBe(true);
+  });
+
+  it("reloads without saved on pageshow when the page came from the back/forward cache", () => {
+    const page = runEvents({
+      locks: false,
+      channel: false,
+      href: "http://h/n.md?saved=1",
+      now: 6000,
+    });
+    page.globalListeners.pageshow?.({ persisted: true });
+    expect(page.replaced).toStrictEqual(["http://h/n.md"]);
+  });
+
+  it("does nothing on pageshow when the page was not persisted", () => {
+    const page = runEvents({
+      locks: false,
+      channel: false,
+      href: "http://h/n.md?saved=1",
+      now: 6000,
+    });
+    page.globalListeners.pageshow?.({ persisted: false });
+    expect(page.replaced).toStrictEqual([]);
+  });
+
+  it("computes saved=2 at change time in a hidden tab and reloads to it when visible", () => {
+    const page = runEvents({
+      locks: false,
+      channel: false,
+      visibilityState: "hidden",
+      href: "http://h/n.md?saved=1",
+      now: 1000,
+    });
+    page.sources[0]?.onmessage?.();
+    page.setNow(6000);
+    page.setVisibility("visible");
+    for (const listener of [...page.visibilityListeners]) listener();
+    expect(page.replaced).toStrictEqual(["http://h/n.md?saved=2"]);
+  });
+
+  it("ignores a channel message with missing data, without throwing or reloading", () => {
+    const page = runEvents({ locks: true, channel: true });
+    expect(() => page.channels[0]?.onmessage?.({ data: undefined })).not.toThrow();
+    expect(page.replaced).toStrictEqual([]);
+  });
+
+  it("closes the EventSource on pagehide in the fallback without locks", () => {
+    const page = runEvents({ locks: false, channel: false });
+    expect(page.sources).toHaveLength(1);
+    page.globalListeners.pagehide?.({ persisted: false });
+    expect(page.sources[0]?.closed).toBe(true);
   });
 });
 
@@ -393,6 +712,7 @@ describe("used script", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
     const match = /<script>(let usedToastTimer;[\s\S]*?)<\/script>/.exec(html);
     if (match?.[1] === undefined) throw new Error("no used script");
+    const navigator = {};
     const created: StandInElement[] = [];
     const appended: StandInElement[] = [];
     const timers: RecordedTimer[] = [];
@@ -430,12 +750,18 @@ describe("used script", () => {
       return timers.length;
     }
     function standInClearTimeout(): void {}
-    new Function("EventSource", "document", "setTimeout", "clearTimeout", match[1])(
-      StandInEventSource,
-      document,
-      standInSetTimeout,
-      standInClearTimeout,
-    );
+    new Function(
+      "EventSource",
+      "navigator",
+      "document",
+      "setTimeout",
+      "clearTimeout",
+      "addEventListener",
+      "performance",
+      match[1],
+    )(StandInEventSource, navigator, document, standInSetTimeout, standInClearTimeout, () => {}, {
+      now: () => 0,
+    });
     return {
       created,
       appended,

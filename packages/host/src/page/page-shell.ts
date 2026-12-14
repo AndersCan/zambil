@@ -13,16 +13,15 @@ export interface PageShellOptions {
   query?: string;
 }
 
-/** Reloads on a note change. A `saved=1` within 5 s of load (the save's own change) becomes `saved=2`; any other change drops `saved`. */
-const reloadScript =
-  'new EventSource("/events").onmessage = () => { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); location.replace(url); };';
-
 /**
- * A `used` event, a note that reached the agent, flashes each link to the note for 2.5 s and shows its
- * name and reason in a toast for 4 s. The text goes in with `textContent`, never as HTML.
+ * Handles `/events` in one inline script.
+ * - One EventSource per origin: the lock winner relays to the channel; without locks, one per tab.
+ * - `pagehide` closes it and frees the lock; a page back from the back/forward cache reloads.
+ * - A change reloads (`saved=1` within 5 s becomes `saved=2`); a hidden tab waits until visible.
+ * - A `used` event flashes links and shows a text toast.
  */
-const usedScript =
-  'let usedToastTimer; new EventSource("/events").addEventListener("used", (event) => { let used; try { used = JSON.parse(event.data); } catch { return; } if (typeof used?.name !== "string" || typeof used.href !== "string") return; for (const link of document.querySelectorAll("a[href]")) { if (link.getAttribute("href") !== used.href) continue; link.classList.remove("used-flash"); void link.offsetWidth; link.classList.add("used-flash"); setTimeout(() => { link.classList.remove("used-flash"); }, 2500); } let toast = document.getElementById("used-toast"); if (toast === null) { toast = document.createElement("div"); toast.id = "used-toast"; toast.className = "used-toast"; toast.setAttribute("role", "status"); document.body.append(toast); } toast.textContent = `${used.name} reached the agent: ${used.reason}`; toast.classList.add("shown"); clearTimeout(usedToastTimer); usedToastTimer = setTimeout(() => { toast.classList.remove("shown"); }, 4000); });';
+const eventsScript =
+  'let usedToastTimer; let source; let releaseLock; let pendingUrl; function reloadUrl() { const url = new URL(location.href); if (url.searchParams.get("saved") === "1" && performance.now() < 5000) url.searchParams.set("saved", "2"); else url.searchParams.delete("saved"); return url; } function reloadWhenVisible() { if (document.visibilityState === "hidden") return; document.removeEventListener("visibilitychange", reloadWhenVisible); location.replace(pendingUrl); } function onChange() { const url = reloadUrl(); if (document.visibilityState !== "hidden") { location.replace(url); return; } pendingUrl = url; document.addEventListener("visibilitychange", reloadWhenVisible); } function onUsed(data) { let used; try { used = JSON.parse(data); } catch { return; } if (typeof used?.name !== "string" || typeof used.href !== "string") return; for (const link of document.querySelectorAll("a[href]")) { if (link.getAttribute("href") !== used.href) continue; link.classList.remove("used-flash"); void link.offsetWidth; link.classList.add("used-flash"); setTimeout(() => { link.classList.remove("used-flash"); }, 2500); } let toast = document.getElementById("used-toast"); if (toast === null) { toast = document.createElement("div"); toast.id = "used-toast"; toast.className = "used-toast"; toast.setAttribute("role", "status"); document.body.append(toast); } toast.textContent = `${used.name} reached the agent: ${used.reason}`; toast.classList.add("shown"); clearTimeout(usedToastTimer); usedToastTimer = setTimeout(() => { toast.classList.remove("shown"); }, 4000); } function listen(relay) { source = new EventSource("/events"); source.onmessage = () => { relay({ type: "change" }); onChange(); }; source.addEventListener("used", (event) => { relay({ type: "used", data: event.data }); onUsed(event.data); }); } addEventListener("pagehide", () => { source?.close(); releaseLock?.(); }); addEventListener("pageshow", (event) => { if (event.persisted) location.replace(reloadUrl()); }); if (navigator.locks && typeof BroadcastChannel === "function") { const channel = new BroadcastChannel("zambil-events"); channel.onmessage = (message) => { const data = message.data; if (data?.type === "change") onChange(); else if (data?.type === "used") onUsed(data.data); }; navigator.locks.request("zambil-events", () => { listen((data) => { channel.postMessage(data); }); return new Promise((resolve) => { releaseLock = resolve; }); }); } else { listen(() => {}); }';
 
 /** `/` outside a text field focuses the search box and selects its text; Escape leaves the box. It also shows the `/` hint. */
 const searchKeyScript =
@@ -39,8 +38,8 @@ function searchForm(query: string): string {
 
 /**
  * A complete HTML page with the escaped title, the stylesheet, the sidebar and body inserted as given,
- * the search form with the escaped `query`, the search key script, and the reload and used scripts when
- * `reload` is true. The reload drops a `saved` query.
+ * the search form with the escaped `query`, the search key script, and the events script when `reload`
+ * is true.
  */
 export function pageShell(title: string, options: PageShellOptions): string {
   const escapedTitle = escapeHtml(title);
@@ -61,7 +60,7 @@ export function pageShell(title: string, options: PageShellOptions): string {
     `<script>${searchKeyScript}</script>`,
   ];
   if (options.reload) {
-    lines.push(`<script>${reloadScript}</script>`, `<script>${usedScript}</script>`);
+    lines.push(`<script>${eventsScript}</script>`);
   }
   lines.push("</body>", "</html>");
   return lines.join("\n");
@@ -74,17 +73,16 @@ function scriptSource(script: string): string {
 
 /**
  * The content security policy: `default-src 'none'`, scripts from this host (`'self'`, for the editor
- * script served at `/assets/editor.js`) or the search key, reload and used scripts by their sha256, inline
+ * script served at `/assets/editor.js`) or the search key and events scripts by their sha256, inline
  * styles, images from this host, `https:` and `data:`, `connect-src 'self'`, `base-uri` and
  * `frame-ancestors` set to `'none'`, and `form-action 'self'`, so the search form can submit.
  */
 export function reloadPolicy(): string {
   const searchKeyHash = scriptSource(searchKeyScript);
-  const reloadScriptHash = scriptSource(reloadScript);
-  const usedScriptHash = scriptSource(usedScript);
+  const eventsScriptHash = scriptSource(eventsScript);
   return [
     "default-src 'none'",
-    `script-src 'self' ${searchKeyHash} ${reloadScriptHash} ${usedScriptHash}`,
+    `script-src 'self' ${searchKeyHash} ${eventsScriptHash}`,
     "style-src 'unsafe-inline'",
     "img-src 'self' https: data:",
     "connect-src 'self'",

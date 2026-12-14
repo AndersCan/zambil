@@ -69,11 +69,23 @@ async function outlineThroughUse(prefersReducedMotion: string): Promise<string[]
     };
   }
   // The page's own script; its timers shortened so the test need not wait the real 4 s.
-  new Function("EventSource", "document", "setTimeout", "clearTimeout", script)(
+  new Function(
+    "EventSource",
+    "navigator",
+    "document",
+    "setTimeout",
+    "clearTimeout",
+    "addEventListener",
+    "performance",
+    script,
+  )(
     StandInEventSource,
+    {},
     document,
     (callback: () => void) => setTimeout(callback, 5),
     clearTimeout,
+    () => {},
+    { now: () => 0 },
   );
   const link = document.getElementById("note");
   if (link === null || used === undefined) throw new Error("no link or no used handler");
