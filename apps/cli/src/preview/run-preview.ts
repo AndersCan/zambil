@@ -56,9 +56,8 @@ export async function runPreview(
   options: RunPreviewOptions,
 ): Promise<PreviewResult> {
   const { now, clock, startMs, environment, indexCommand } = options;
-  const placeFilesOption = options.placeFiles === undefined ? {} : { files: options.placeFiles };
   const place = repo.notes.some((note) => isScoped(note))
-    ? findProjectPlace(options.folder, { home: environment.home, ...placeFilesOption })
+    ? findProjectPlace(options.folder, { home: environment.home, files: options.placeFiles })
     : undefined;
   const placed = place === undefined ? {} : { place };
 
