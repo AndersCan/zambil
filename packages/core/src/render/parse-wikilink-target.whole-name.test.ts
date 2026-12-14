@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { loadRepo } from "../repo/load-repo.ts";
 import { renderNote } from "./render-note.ts";
 import { parseTargetInRepo } from "./parse-wikilink-target.ts";
-import { writeTestRepo } from "../repo/write-test-repo.ts";
+import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
 const wording = {
   openNote: (target: string) => `Open ${target}.`,
@@ -12,16 +12,15 @@ const wording = {
 
 const now = new Date(2026, 10, 27);
 
-async function loadFixture(files: Record<string, string>) {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function loadFixture(files: Record<string, string>) {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value;
 }
 
 describe("parseTargetInRepo", () => {
-  test("keeps a whole note name that contains # or |", async () => {
-    const repo = await loadFixture({ "C# notes.md": "Body.\n" });
+  test("keeps a whole note name that contains # or |", () => {
+    const repo = loadFixture({ "C# notes.md": "Body.\n" });
     expect(parseTargetInRepo("C# notes", repo)).toEqual({
       text: "C# notes",
       name: "C# notes",
@@ -29,8 +28,8 @@ describe("parseTargetInRepo", () => {
     });
   });
 
-  test("still splits a heading or display text when no note has the whole name", async () => {
-    const repo = await loadFixture({ "deploy.md": "# Steps\n\nRun it.\n" });
+  test("still splits a heading or display text when no note has the whole name", () => {
+    const repo = loadFixture({ "deploy.md": "# Steps\n\nRun it.\n" });
     const target = parseTargetInRepo("deploy#Steps|deploy it", repo);
     expect(target).toEqual({
       text: "deploy#Steps",
@@ -41,8 +40,8 @@ describe("parseTargetInRepo", () => {
 });
 
 describe("renderNote with a note name that contains #", () => {
-  test("shows the note named by the whole argument", async () => {
-    const repo = await loadFixture({ "C# notes.md": "Body text.\n" });
+  test("shows the note named by the whole argument", () => {
+    const repo = loadFixture({ "C# notes.md": "Body text.\n" });
     const rendered = renderNote(repo, { target: "C# notes", now, wording, reason: "load" });
     expect(rendered).toEqual({
       status: "shown",
