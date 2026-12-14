@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, symlink, writeFile } from "node:fs/promises";
+import { realHome } from "../config.ts";
 import type { CliConfig } from "../config.ts";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -281,13 +282,13 @@ describe("zambil hook, similar notes on standard error", () => {
     "names how many search texts are not in the index when the prompt has more than the limit",
     { timeout: 120_000 },
     async () => {
-      const shared = { home: homedir(), workingFolder: "/" };
+      const shared = { home: realHome(), workingFolder: "/" };
       const loaded = await openNoteSearch(shared, { report: () => {}, download: "allow" });
       if (!loaded.ok) throw new Error(loaded.error);
       const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
       await mkdir(join(cacheHome, "zambil"), { recursive: true });
       await symlink(
-        join(homedir(), ".cache", "zambil", "models"),
+        join(realHome(), ".cache", "zambil", "models"),
         join(cacheHome, "zambil", "models"),
       );
       const files: Record<string, string> = {};

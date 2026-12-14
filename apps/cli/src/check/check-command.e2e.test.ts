@@ -1,12 +1,23 @@
 import { describe, expect, test } from "vite-plus/test";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { checkCommand } from "./check-command.ts";
+import { realHome } from "../config.ts";
+import { openNoteSearch } from "@zambil/embed/open-note-search";
 import type { CliConfig } from "../config.ts";
 import { installCommand } from "../install/install-command.ts";
 import { mainPath } from "../install/link-hint.ts";
 import { join } from "node:path";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
+
+/** Downloads the search model into the real cache when it is missing, so a test can link it. */
+async function fetchSearchModel(): Promise<void> {
+  const loaded = await openNoteSearch(
+    { home: realHome(), workingFolder: "/" },
+    { report: () => undefined, download: "allow" },
+  );
+  if (!loaded.ok) throw new Error(loaded.error);
+}
 
 describe("checkCommand", () => {
   test("checks the hook names against the harness that --harness names", async () => {
@@ -65,37 +76,42 @@ describe("checkCommand", () => {
     });
   });
 
-  test("with --duplicates and the model in the cache, warns once about a pair of notes with the same description", async () => {
-    const root = await writeTestRepo({
-      "ops/deploy.md": "---\ndescription: Deploy the service to production.\n---\n",
-      "ops/ship.md": "---\ndescription: Deploy the service to production.\n---\n",
-    });
-    const home = await mkdtemp(join(tmpdir(), "zambil-check-home-"));
-    const cache = join(home, "cache", "zambil");
-    await mkdir(cache, { recursive: true });
-    await symlink(join(homedir(), ".cache", "zambil", "models"), join(cache, "models"));
-    const printed: string[] = [];
-    const output = {
-      write: (text: string) => printed.push(text),
-      error: (text: string) => printed.push(text),
-    };
-    const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
-    const code = await checkCommand.run({
-      args: ["--repo", root, "--duplicates"],
-      config: { environment },
-      input: { readAll: () => Promise.resolve("") },
-      output,
-      now: new Date(),
-    });
-    expect({ code, printed: printed.join("") }).toEqual({
-      code: 0,
-      printed: [
-        "ops/deploy.md: warning: deploy and ship have near-identical descriptions (1.00). Merge them or make each description say what is different.",
-        "0 errors and 1 warning in 2 notes.",
-        "",
-      ].join("\n"),
-    });
-  });
+  test(
+    "with --duplicates and the model in the cache, warns once about a pair of notes with the same description",
+    { timeout: 120_000 },
+    async () => {
+      const root = await writeTestRepo({
+        "ops/deploy.md": "---\ndescription: Deploy the service to production.\n---\n",
+        "ops/ship.md": "---\ndescription: Deploy the service to production.\n---\n",
+      });
+      const home = await mkdtemp(join(tmpdir(), "zambil-check-home-"));
+      const cache = join(home, "cache", "zambil");
+      await mkdir(cache, { recursive: true });
+      await fetchSearchModel();
+      await symlink(join(realHome(), ".cache", "zambil", "models"), join(cache, "models"));
+      const printed: string[] = [];
+      const output = {
+        write: (text: string) => printed.push(text),
+        error: (text: string) => printed.push(text),
+      };
+      const environment = { home, workingFolder: home, cacheHome: join(home, "cache") };
+      const code = await checkCommand.run({
+        args: ["--repo", root, "--duplicates"],
+        config: { environment },
+        input: { readAll: () => Promise.resolve("") },
+        output,
+        now: new Date(),
+      });
+      expect({ code, printed: printed.join("") }).toEqual({
+        code: 0,
+        printed: [
+          "ops/deploy.md: warning: deploy and ship have near-identical descriptions (1.00). Merge them or make each description say what is different.",
+          "0 errors and 1 warning in 2 notes.",
+          "",
+        ].join("\n"),
+      });
+    },
+  );
 });
 
 const silentOutput = { write: () => {}, error: () => {} };

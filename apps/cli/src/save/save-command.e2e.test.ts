@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, readFile, symlink, writeFile } from "node:fs/promises";
 import { checkSimilar } from "../doctor/check-similar.ts";
+import { realHome } from "../config.ts";
 import type { CliConfig } from "../config.ts";
 import { existsSync } from "node:fs";
 import { harness } from "../harness.ts";
@@ -52,13 +53,13 @@ async function testMachine(): Promise<CliConfig> {
 
 /** A machine whose cache links to the model in the shared cache, so that a save can load it. */
 async function machineWithModel(): Promise<CliConfig> {
-  const shared = { home: homedir(), workingFolder: "/" };
+  const shared = { home: realHome(), workingFolder: "/" };
   const loaded = await openNoteSearch(shared, { report: () => undefined, download: "allow" });
   if (!loaded.ok) throw new Error(loaded.error);
   const config = await testMachine();
   const cache = join(config.environment.cacheHome ?? "", "zambil");
   await mkdir(cache, { recursive: true });
-  await symlink(join(homedir(), ".cache", "zambil", "models"), join(cache, "models"));
+  await symlink(join(realHome(), ".cache", "zambil", "models"), join(cache, "models"));
   return config;
 }
 

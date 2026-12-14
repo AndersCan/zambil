@@ -1,5 +1,9 @@
 import { defineConfig } from "vite-plus";
 import { globSync } from "node:fs";
+import { join } from "node:path";
+
+/** Every project runs with a throwaway home; see scripts/test-isolation/isolate-home.ts. */
+const isolateHome = join(import.meta.dirname, "scripts/test-isolation/setup.ts");
 
 /** Only folders become test projects, so a stray file such as `packages/.gitkeep` does not stop the run. */
 const packageFolders = globSync("{apps,packages}/*/", { cwd: import.meta.dirname });
@@ -21,6 +25,11 @@ export default defineConfig({
   },
   test: {
     globalSetup: ["./scripts/config/isolate-test-home.ts"],
-    projects: [...packageFolders, { test: { name: "scripts", include: ["scripts/**/*.test.ts"] } }],
+    projects: [
+      ...packageFolders.map((folder) => ({
+        test: { name: folder, root: join(import.meta.dirname, folder), setupFiles: [isolateHome] },
+      })),
+      { test: { name: "scripts", include: ["scripts/**/*.test.ts"], setupFiles: [isolateHome] } },
+    ],
   },
 });
