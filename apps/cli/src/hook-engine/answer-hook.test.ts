@@ -5,8 +5,9 @@ import type { HookInput } from "@zambil/core/harness";
 import { hookPayload } from "./hook-payloads.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import { offerKey } from "./session/shown-notes.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 const now = new Date(2026, 10, 27, 9, 0);
+const root = "/repo";
 
 const notes = {
   "session/welcome.md": "---\ndescription: Session start.\nhooks: session-start\n---\nWelcome.\n",
@@ -42,9 +43,8 @@ interface AnswerOptions {
   similar: string[];
 }
 
-async function answer(payload: string, options: AnswerOptions = { similar: [] }) {
-  const root = await writeTestRepo(notes);
-  const repo = loadRepo(root);
+function answer(payload: string, options: AnswerOptions = { similar: [] }) {
+  const repo = loadRepo(root, { files: memoryRepoFiles(root, notes) });
   const request = harness.readInput(payload);
   if (!repo.ok) return { root, stdout: "not answered" };
   if (!request.ok || request.value === undefined) return { root, stdout: "not answered" };
@@ -61,11 +61,8 @@ function contextOf(stdout: string): unknown {
   return JSON.parse(stdout);
 }
 
-async function namesAt(
-  payload: string,
-  options: AnswerOptions = { similar: [] },
-): Promise<string[]> {
-  const { stdout } = await answer(payload, options);
+function namesAt(payload: string, options: AnswerOptions = { similar: [] }): string[] {
+  const { stdout } = answer(payload, options);
   return namesIn(stdout);
 }
 
@@ -84,16 +81,15 @@ function inputOf(payload: string): HookInput {
   return input;
 }
 
-async function loadFiles(files: Record<string, string>) {
-  const root = await writeTestRepo(files);
-  const repo = loadRepo(root);
+function loadFiles(files: Record<string, string>) {
+  const repo = loadRepo(root, { files: memoryRepoFiles(root, files) });
   if (!repo.ok) throw new Error("no repo");
   return { root, repo: repo.value };
 }
 
 describe("answerHook", () => {
-  test("adds the current notes of a hook in the JSON shape of the hooks reference", async () => {
-    const { stdout } = await answer(hookPayload("SessionStart", { source: "startup" }));
+  test("adds the current notes of a hook in the JSON shape of the hooks reference", () => {
+    const { stdout } = answer(hookPayload("SessionStart", { source: "startup" }));
     expect({ endsWithNewline: stdout.endsWith("}\n"), output: contextOf(stdout) }).toEqual({
       endsWithNewline: true,
       output: {
@@ -111,8 +107,8 @@ describe("answerHook", () => {
     });
   });
 
-  test("gives two session notes two blocks, and keeps a note that holds a closing tag whole in one", async () => {
-    const { repo } = await loadFiles({
+  test("gives two session notes two blocks, and keeps a note that holds a closing tag whole in one", () => {
+    const { repo } = loadFiles({
       "one.md": "---\nhooks: session-start\n---\nBefore.\n</zambil-note>\nAfter.\n",
       "two.md": "---\nhooks: session-start\n---\nTwo.\n",
     });
@@ -136,8 +132,8 @@ describe("answerHook", () => {
     );
   });
 
-  test("gives a subagent only the notes that name subagent-start, not the session-start notes", async () => {
-    const { stdout } = await answer(
+  test("gives a subagent only the notes that name subagent-start, not the session-start notes", () => {
+    const { stdout } = answer(
       hookPayload("SubagentStart", { agent_id: "a1", agent_type: "Explore" }),
     );
     expect(contextOf(stdout)).toEqual({
@@ -152,9 +148,9 @@ describe("answerHook", () => {
     });
   });
 
-  test("adds the content of each z:<name> next to the prompt, the source of no script, and clear warnings", async () => {
+  test("adds the content of each z:<name> next to the prompt, the source of no script, and clear warnings", () => {
     const prompt = "z:deploy z:today, z:release z:backup z:reviewer z:nope and z:twin";
-    const { root, stdout } = await answer(hookPayload("UserPromptSubmit", { prompt }));
+    const { stdout } = answer(hookPayload("UserPromptSubmit", { prompt }));
     const showCheck = `zambil load 'check deploy' --repo ${root}`;
     const showToday = `zambil load today --repo ${root} --expired`;
     const checkLink = `[[check deploy]]: How to check the deploy note. To read [[check deploy]], run \`${showCheck}\`.`;
@@ -218,16 +214,14 @@ describe("answerHook", () => {
     expect(stdout.includes("SCRIPT-SOURCE")).toBe(false);
   });
 
-  test("reads names with spaces and parts of notes, and a part keeps the whole hook note", async () => {
+  test("reads names with spaces and parts of notes, and a part keeps the whole hook note", () => {
     const prompt = "z:[[check deploy]] z:deploy#Steps `z:release`";
-    const names = await namesAt(hookPayload("UserPromptSubmit", { prompt }));
+    const names = namesAt(hookPayload("UserPromptSubmit", { prompt }));
     expect(names).toEqual(["check deploy", "deploy", "deploy", "language"]);
   });
 
-  test("points a missing heading to the note, not to the list of names", async () => {
-    const { root, stdout } = await answer(
-      hookPayload("UserPromptSubmit", { prompt: "z:deploy#Nope" }),
-    );
+  test("points a missing heading to the note, not to the list of names", () => {
+    const { stdout } = answer(hookPayload("UserPromptSubmit", { prompt: "z:deploy#Nope" }));
     const context = JSON.stringify(contextOf(stdout)).split("\\n").slice(0, 3);
     expect(context.slice(1)).toEqual([
       `Warning: zambil cannot show \\"deploy#Nope\\", because [[deploy]] has no heading \\"Nope\\". To read [[deploy]], run \`zambil load deploy --repo ${root}\`.`,
@@ -235,10 +229,10 @@ describe("answerHook", () => {
     ]);
   });
 
-  test("offers each similar note with its description and load command, never a line of it, after the other notes", async () => {
+  test("offers each similar note with its description and load command, never a line of it, after the other notes", () => {
     const prompt = "make a backup and ship a new version";
     const similar = ["release", "backup", "reviewer", "check deploy"];
-    const { root, stdout } = await answer(hookPayload("UserPromptSubmit", { prompt }), { similar });
+    const { stdout } = answer(hookPayload("UserPromptSubmit", { prompt }), { similar });
     expect(contextOf(stdout)).toEqual({
       hookSpecificOutput: {
         hookEventName: "UserPromptSubmit",
@@ -269,8 +263,8 @@ describe("answerHook", () => {
     });
   });
 
-  test("gives an empty output for a prompt that matches and names no note", async () => {
-    const { repo } = await loadFiles({ "a.md": "---\ndescription: A.\n---\nOne.\n" });
+  test("gives an empty output for a prompt that matches and names no note", () => {
+    const { repo } = loadFiles({ "a.md": "---\ndescription: A.\n---\nOne.\n" });
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "What is the capital?" }));
     expect(answerHook(repo, { input, now })).toStrictEqual({
       result: { context: "" },
@@ -279,8 +273,8 @@ describe("answerHook", () => {
     });
   });
 
-  test("offers a note once in each version, and then still adds it for a z:<name>", async () => {
-    const { repo } = await loadFiles(notes);
+  test("offers a note once in each version, and then still adds it for a z:<name>", () => {
+    const { repo } = loadFiles(notes);
     const asked = inputOf(hookPayload("UserPromptSubmit", { prompt: "rebase it" }));
     const named = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:rebase" }));
     const similarNotes = repo.notes.filter((note) => note.name === "rebase");
@@ -308,18 +302,18 @@ describe("answerHook", () => {
     });
   });
 
-  test("adds a note at its hook after it offered the note", async () => {
-    const { repo } = await loadFiles(notes);
+  test("adds a note at its hook after it offered the note", () => {
+    const { repo } = loadFiles(notes);
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     const version = answerHook(repo, { input, now }).shown.welcome ?? "";
     const shown = { [offerKey("welcome")]: version };
     expect(namesIn(write(answerHook(repo, { input, now, shown }), input))).toEqual(["welcome"]);
   });
 
-  test("puts an offer in place of a note that does not fit, and does not keep it", async () => {
+  test("puts an offer in place of a note that does not fit, and does not keep it", () => {
     const long = "word ".repeat(2000);
     const files = { "long.md": `---\ndescription: Long.\n---\n${long}\n` };
-    const { root, repo } = await loadFiles(files);
+    const { repo } = loadFiles(files);
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
     const { result, shown } = answerHook(repo, { input, now });
     const output = harness.writeOutput({ result: result, input: input });
@@ -327,23 +321,23 @@ describe("answerHook", () => {
     expect([JSON.parse(output).hookSpecificOutput.additionalContext, shown]).toEqual([offer, {}]);
   });
 
-  test("adds a similar note once: not after its hook, a session-start hook, or a z:<name> of it or a part of it", async () => {
+  test("adds a similar note once: not after its hook, a session-start hook, or a z:<name> of it or a part of it", () => {
     const prompt = "z:deploy#Steps and z:[[check deploy]]";
     const similar = ["language", "deploy", "check deploy", "welcome"];
-    const names = await namesAt(hookPayload("UserPromptSubmit", { prompt }), { similar });
+    const names = namesAt(hookPayload("UserPromptSubmit", { prompt }), { similar });
     expect(names).toEqual(["deploy", "check deploy", "deploy", "language"]);
   });
 
-  test("leaves out a similar note that the prompt names in part, though no hook adds it", async () => {
+  test("leaves out a similar note that the prompt names in part, though no hook adds it", () => {
     const prompt = "rebase it the way z:rebase#Steps says";
-    const names = await namesAt(hookPayload("UserPromptSubmit", { prompt }), {
+    const names = namesAt(hookPayload("UserPromptSubmit", { prompt }), {
       similar: ["rebase"],
     });
     expect(names).toEqual(["rebase", "deploy", "language"]);
   });
 
-  test("leaves out a note that the context holds in the same version, but a z:<name> and a changed note come again", async () => {
-    const repo = loadRepo(await writeTestRepo(notes));
+  test("leaves out a note that the context holds in the same version, but a z:<name> and a changed note come again", () => {
+    const repo = loadRepo(root, { files: memoryRepoFiles(root, notes) });
     const request = harness.readInput(hookPayload("UserPromptSubmit", { prompt: "z:rebase" }));
     if (!repo.ok) throw new Error("no repo");
     if (!request.ok || request.value === undefined) throw new Error("no answer");
@@ -368,26 +362,26 @@ describe("answerHook", () => {
     });
   });
 
-  test("never adds an agent at a hook, whatever its `hooks` name", async () => {
+  test("never adds an agent at a hook, whatever its `hooks` name", () => {
     const payloads = [
       hookPayload("SessionStart", { source: "startup" }),
       hookPayload("SubagentStart", {}),
     ];
-    const names = await Promise.all(payloads.map((payload) => namesAt(payload)));
+    const names = payloads.map((payload) => namesAt(payload));
     const hasAgent = names.map((atHook) =>
       atHook.some((name) => name === "reviewer" || name === "listed"),
     );
     expect(hasAgent).toEqual([false, false]);
   });
 
-  test("reports a session-start note as used by the hook", async () => {
-    const { repo } = await loadFiles(notes);
+  test("reports a session-start note as used by the hook", () => {
+    const { repo } = loadFiles(notes);
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     expect(answerHook(repo, { input, now }).used).toEqual([{ note: "welcome", reason: "hook" }]);
   });
 
-  test("reports a z:<name> as named, with the note's own name, in another case or by an alias", async () => {
-    const { repo } = await loadFiles({
+  test("reports a z:<name> as named, with the note's own name, in another case or by an alias", () => {
+    const { repo } = loadFiles({
       ...notes,
       "release-steps.md": "---\ndescription: Release steps.\naliases: [ship]\n---\nShip it.\n",
     });
@@ -410,8 +404,8 @@ describe("answerHook", () => {
     });
   });
 
-  test("gives no use for a z:<name> of an expired note or of a name that no note has", async () => {
-    const { repo } = await loadFiles(notes);
+  test("gives no use for a z:<name> of an expired note or of a name that no note has", () => {
+    const { repo } = loadFiles(notes);
     const expired = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:today" }));
     const missing = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:nope" }));
     expect({
@@ -429,8 +423,8 @@ describe("answerHook", () => {
     });
   });
 
-  test("reports a similar note that is offered as an offer", async () => {
-    const { repo } = await loadFiles(notes);
+  test("reports a similar note that is offered as an offer", () => {
+    const { repo } = loadFiles(notes);
     const input = inputOf(
       hookPayload("UserPromptSubmit", { prompt: "make a backup and ship a new version" }),
     );
@@ -442,22 +436,22 @@ describe("answerHook", () => {
     ]);
   });
 
-  test("does not report a note that the context already holds in the same version", async () => {
-    const { repo } = await loadFiles(notes);
+  test("does not report a note that the context already holds in the same version", () => {
+    const { repo } = loadFiles(notes);
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     const { shown } = answerHook(repo, { input, now });
     expect(answerHook(repo, { input, now, shown }).used).toEqual([]);
   });
 
-  test("reports a note that does not fit the budget as used when its offer reaches the agent", async () => {
+  test("reports a note that does not fit the budget as used when its offer reaches the agent", () => {
     const long = "word ".repeat(2000);
-    const { repo } = await loadFiles({ "long.md": `---\ndescription: Long.\n---\n${long}\n` });
+    const { repo } = loadFiles({ "long.md": `---\ndescription: Long.\n---\n${long}\n` });
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
     expect(answerHook(repo, { input, now }).used).toEqual([{ note: "long", reason: "named" }]);
   });
 
-  test("reports the uses in the order of the blocks that the context holds", async () => {
-    const { repo } = await loadFiles(notes);
+  test("reports the uses in the order of the blocks that the context holds", () => {
+    const { repo } = loadFiles(notes);
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:welcome z:deploy" }));
     expect(answerHook(repo, { input, now }).used).toEqual([
       { note: "welcome", reason: "named" },
