@@ -49,8 +49,13 @@ const editorPath = editorBundlePath({
   dirname: import.meta.dirname,
 });
 
+/** Reads the editor bundle from disk; undefined when it is missing. */
+function unsafeReadEditorScript(): Promise<string | undefined> {
+  return readFile(editorPath, "utf8").catch(() => undefined);
+}
+
 const defaultHostFiles: HostFiles = {
-  readEditorScript: () => readFile(editorPath, "utf8").catch(() => undefined),
+  readEditorScript: unsafeReadEditorScript,
 };
 
 /**

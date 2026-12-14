@@ -1,9 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { CommandRunOptions } from "../command.ts";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import { runHost } from "./host-command.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+
+const root = "/repo";
+const sessionNote = "---\nhooks: session-start\n---\nA.\n";
 
 interface HostRun {
   printed: { stdout: string; stderr: string };
@@ -12,7 +16,7 @@ interface HostRun {
 }
 
 /** Starts `runHost` without awaiting it, and collects what it prints. `url` resolves once the printed url is seen. */
-function startHost(args: string[]): HostRun {
+function startHost(args: string[], repoFiles: RepoFiles): HostRun {
   const printed = { stdout: "", stderr: "" };
   const listeners = new Set<() => void>();
   const output: CommandRunOptions["output"] = {
@@ -30,6 +34,7 @@ function startHost(args: string[]): HostRun {
     input: { readAll: () => Promise.reject(new Error("read standard input")) },
     output,
     now: new Date(2026, 10, 27),
+    files: repoFiles,
   });
   const url = new Promise<string>((resolve) => {
     function check() {
@@ -56,8 +61,8 @@ async function urlOf(run: HostRun): Promise<string> {
 
 describe("runHost", () => {
   test("with --port 0 prints the url the host serves on", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "0", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "0", "--repo", root], files);
     const url = await urlOf(run);
     expect(run.printed.stdout).toMatch(/^zambil host: http:\/\/127\.0\.0\.1:\d+/);
     expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
@@ -68,44 +73,44 @@ describe("runHost", () => {
   });
 
   test("serves until SIGINT, then stops and returns 0", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "0", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "0", "--repo", root], files);
     await urlOf(run);
     process.emit("SIGINT");
     expect(await run.finished).toBe(0);
   });
 
   test("serves until SIGTERM, then stops and returns 0", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "0", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "0", "--repo", root], files);
     await urlOf(run);
     process.emit("SIGTERM");
     expect(await run.finished).toBe(0);
   });
 
   test("a port that is not a number returns 2 and prints the reason", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "abc", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "abc", "--repo", root], files);
     expect(await run.finished).toBe(2);
     expect(run.printed.stderr).toMatch(/\S/);
   });
 
   test("a port above 65535 returns 2 and prints the reason", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "70000", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "70000", "--repo", root], files);
     expect(await run.finished).toBe(2);
     expect(run.printed.stderr).toMatch(/\S/);
   });
 
   test("a --repo folder that does not exist returns 2 and prints the reason", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "0", "--repo", join(root, "does-not-exist")]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "0", "--repo", join(root, "does-not-exist")], files);
     expect(await run.finished).toBe(2);
     expect(run.printed.stderr).toMatch(/\S/);
   });
 
   test("a port already in use returns 1 and prints the reason", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
     const blocker = createServer();
     await new Promise<void>((resolve) => blocker.listen(0, "127.0.0.1", () => resolve()));
     try {
@@ -113,7 +118,7 @@ describe("runHost", () => {
       if (address === null || typeof address === "string") {
         throw new Error("blocking server has no port");
       }
-      const run = startHost(["--port", String(address.port), "--repo", root]);
+      const run = startHost(["--port", String(address.port), "--repo", root], files);
       expect(await run.finished).toBe(1);
       expect(run.printed.stderr).toMatch(/\S/);
     } finally {
@@ -122,8 +127,8 @@ describe("runHost", () => {
   });
 
   test("the printed line is the url the host serves on", async () => {
-    const root = await writeTestRepo({ "a.md": "---\nhooks: session-start\n---\nA.\n" });
-    const run = startHost(["--port", "0", "--repo", root]);
+    const files = memoryRepoFiles(root, { "a.md": sessionNote });
+    const run = startHost(["--port", "0", "--repo", root], files);
     const url = await urlOf(run);
     expect(run.printed.stdout).toBe(`zambil host: ${url}\n`);
     process.emit("SIGINT");
