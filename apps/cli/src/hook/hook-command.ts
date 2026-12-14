@@ -139,7 +139,11 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   const sessionOptions = { environment: options.config.environment, now: options.now };
   const before = await sessionNotes(request, { ...sessionOptions, output });
   const isStart = isSessionStart(input);
-  const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
+  const repo = openRepo({
+    flag: parsed.value.values.repo,
+    config: options.config,
+    files: options.files,
+  });
   if (!repo.ok) {
     output.error(`zambil hook: ${repo.error}\n`);
     const [problem = repo.error] = repo.error.split("\n");

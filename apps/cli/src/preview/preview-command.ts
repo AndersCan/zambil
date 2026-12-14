@@ -59,7 +59,7 @@ export async function runPreviewCommand(options: CommandRunOptions): Promise<Exi
   }
   /** `performance.now()` counts from process start, so the time includes start-up, as in each hook call. */
   const startMs = 0;
-  const repo = openRepo({ flag, config });
+  const repo = openRepo({ flag, config, files: options.files });
   if (!repo.ok) {
     output.error(`zambil preview: ${repo.error}\n`);
     return 2;

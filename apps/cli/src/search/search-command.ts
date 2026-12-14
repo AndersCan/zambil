@@ -38,7 +38,7 @@ async function runSearch(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const flag = parsed.value.values.repo;
-  const repo = openRepo({ flag, config: options.config });
+  const repo = openRepo({ flag, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

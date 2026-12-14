@@ -114,7 +114,7 @@ function runList(options: CommandRunOptions): ExitCode {
   }
   const { values, positionals } = parsed.value;
   const repoFlag = values.repo;
-  const repo = openRepo({ flag: repoFlag, config: options.config });
+  const repo = openRepo({ flag: repoFlag, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

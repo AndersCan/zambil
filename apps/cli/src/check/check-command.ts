@@ -89,7 +89,11 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${harness.error}\n${checkCommand.usage}\n`);
     return 2;
   }
-  const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
+  const repo = openRepo({
+    flag: parsed.value.values.repo,
+    config: options.config,
+    files: options.files,
+  });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

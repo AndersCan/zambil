@@ -19,7 +19,6 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/install/install-command.test.ts",
   "apps/cli/src/install/install-harness-choices.test.ts",
   "apps/cli/src/install/install-opencode.test.ts",
-  "apps/cli/src/list/list-command.test.ts",
   "apps/cli/src/load/load-command.test.ts",
   "apps/cli/src/preview/preview-command.contract.test.ts",
   "apps/cli/src/preview/preview-command.review.test.ts",
