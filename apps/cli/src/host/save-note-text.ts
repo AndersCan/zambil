@@ -4,8 +4,8 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { contentHash } from "@zambil/host/content-hash";
 import type { Either } from "@zambil/core/either";
 import { join } from "node:path";
+import { filesOf } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
-import { readFileSync } from "node:fs";
 import { saveNote } from "@zambil/core/save-note";
 
 /** The new text of a note, and the `contentHash` of the file it was edited from. */
@@ -20,18 +20,12 @@ export interface SaveNoteTextOptions {
   index: (repo: ConfigurationRepo) => Promise<Either<string, unknown>>;
   now: () => Date;
   warn: (message: string) => void;
+  /** Reads a file at an absolute path. Defaults to the files the loaded repo was read from. */
+  readText?: ReadText;
 }
 
-/** Reads a file at an absolute path; `undefined` when it cannot be read. */
-type ReadFile = (absolutePath: string) => string | undefined;
-
-function readNoteFile(absolutePath: string): string | undefined {
-  try {
-    return readFileSync(absolutePath, "utf8");
-  } catch {
-    return undefined;
-  }
-}
+/** Reads a file at an absolute path, as the repo's files do. */
+type ReadText = (absolutePath: string) => Either<unknown, string>;
 
 interface ReplaceOptions {
   repo: ConfigurationRepo;
@@ -39,7 +33,7 @@ interface ReplaceOptions {
   text: string;
   expectedHash: string;
   now: Date;
-  readFile: ReadFile;
+  readText: ReadText;
 }
 
 /** Writes the text when the file still has `expectedHash`; a missing file counts as changed. */
@@ -49,8 +43,8 @@ function replaceIfCurrent(options: ReplaceOptions): Either<SaveRefused, void> {
   if (reloadedNote === undefined || reloadedNote.path !== note.path) {
     return left({ kind: "stale" });
   }
-  const current = options.readFile(join(repo.root, note.path));
-  if (current === undefined || contentHash(current) !== options.expectedHash) {
+  const current = options.readText(join(repo.root, note.path));
+  if (!current.ok || contentHash(current.value) !== options.expectedHash) {
     return left({ kind: "stale" });
   }
   const saved = saveNote(
@@ -90,7 +84,7 @@ export function saveNoteText(setup: SaveNoteTextOptions): SaveNoteText {
       text: options.text,
       expectedHash: options.expectedHash,
       now: setup.now(),
-      readFile: readNoteFile,
+      readText: setup.readText ?? ((path) => filesOf(repo).io.readText(path)),
     });
     if (!replaced.ok) return replaced;
     const reloaded = setup.reload();
