@@ -42,7 +42,6 @@ describe("indexNotes", () => {
     }
     const first = await index();
     files.io.writeText("/repo/git.md", "---\ndescription: How to use git.\n---\n");
-    const repoAfterEdit = repoTexts();
     const second = await index();
     const repoAfterIndexing = repoTexts();
     const vectors = readNoteIndex("/repo", {
@@ -63,9 +62,7 @@ describe("indexNotes", () => {
       other,
       deploy: repoAfterIndexing[0],
       repo: repoAfterIndexing,
-      repoChangedByIndexing: repoAfterIndexing.some(
-        (text, position) => text !== repoAfterEdit[position],
-      ),
+      writtenOutsideCache: [...disks.files.keys()].filter((path) => !path.startsWith("/cache/")),
     }).toEqual({
       first: [4, 4],
       second: [4, 1],
@@ -78,7 +75,7 @@ describe("indexNotes", () => {
       other: 0,
       deploy,
       repo: [deploy, "---\ndescription: How to use git.\n---\n"],
-      repoChangedByIndexing: false,
+      writtenOutsideCache: [],
     });
   });
 });
