@@ -109,10 +109,8 @@ export async function runHost(
   };
   const noteFiles = repoFiles(repo.value.root, filesOf(repo.value));
   const repoRoot = repo.value.root;
-  const repoFilesIo = filesOf(repo.value);
   function readRepoFile(path: string): string | undefined {
-    const text = repoFilesIo.io.readText(joinPath(repoRoot, path));
-    return text.ok ? text.value : undefined;
+    return readTextOrUndefined(joinPath(repoRoot, path));
   }
   function isUtf8RepoFile(path: string): boolean {
     return isUtf8File(joinPath(repoRoot, path));
