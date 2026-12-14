@@ -1,18 +1,18 @@
 import { describe, expect, test } from "vite-plus/test";
-import { existsSync, readFileSync } from "node:fs";
 import { left, right } from "@zambil/core/either";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { contentHash } from "@zambil/host/content-hash";
 import type { Either } from "@zambil/core/either";
-import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
 import { memoryRenameFiles } from "@zambil/core/memory-rename-files";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import type { Note } from "@zambil/core/note";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { renameNoteText } from "./rename-note-text.ts";
 import type { RenameNoteTextOptions } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 
+const root = "/repo";
 const oldPath = "ops/old-name.md";
 const oldText = "---\ndescription: Old note.\n---\nSelf: [[old-name]].\n";
 const oldHash = contentHash(oldText);
@@ -26,16 +26,16 @@ const linkingAfter =
 const unrelatedPath = "cache/unrelated.md";
 const unrelatedText = "---\ndescription: Unrelated.\n---\nNothing here.\n";
 
-function loadOrFail(root: string): ConfigurationRepo {
-  const loaded = loadRepo(root);
+function loadOrFail(files: RepoFiles): ConfigurationRepo {
+  const loaded = loadRepo(root, { files });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
   return loaded.value;
 }
 
-function reloadFrom(root: string): Either<string, ConfigurationRepo> {
-  const loaded = loadRepo(root);
+function reloadFrom(files: RepoFiles): Either<string, ConfigurationRepo> {
+  const loaded = loadRepo(root, { files });
   return loaded.ok ? right(loaded.value) : left(loaded.error.message);
 }
 
@@ -51,26 +51,23 @@ function noteAt(repo: ConfigurationRepo, options: NoteAtOptions): Note {
   return found;
 }
 
-function readFrom(root: string): (path: string) => string | undefined {
+function readFrom(files: RepoFiles): (path: string) => string | undefined {
   return (path) => {
-    try {
-      return readFileSync(join(root, path), "utf8");
-    } catch {
-      return undefined;
-    }
+    const read = files.io.readText(`${root}/${path}`);
+    return read.ok ? read.value : undefined;
   };
 }
 
 interface BaseOptions {
-  root: string;
+  files: RepoFiles;
   warnings: string[];
 }
 
 function baseOptions(options: BaseOptions): RenameNoteTextOptions {
   return {
-    reload: () => reloadFrom(options.root),
-    read: readFrom(options.root),
-    files: repoFiles(options.root),
+    reload: () => reloadFrom(options.files),
+    read: readFrom(options.files),
+    files: repoFiles(root, options.files),
     index: () => Promise.resolve(right("skipped" as const)),
     warn: (message) => {
       options.warnings.push(message);
@@ -80,13 +77,13 @@ function baseOptions(options: BaseOptions): RenameNoteTextOptions {
 
 describe("renameNoteText (contract)", () => {
   test("when the repo fails to load again, the result is refused with that message", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings: [] }),
+        ...baseOptions({ files, warnings: [] }),
         reload: () => left("the repo is broken"),
         files: memory.files,
       },
@@ -95,15 +92,15 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the reloaded repo has no note named as the note at its path, the result is stale and nothing is written", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const otherRoot = await writeTestRepo({ "other.md": "Other.\n" });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const otherFiles = memoryRepoFiles(root, { "other.md": "Other.\n" });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings: [] }),
-        reload: () => reloadFrom(otherRoot),
+        ...baseOptions({ files, warnings: [] }),
+        reload: () => reloadFrom(otherFiles),
         files: memory.files,
       },
     );
@@ -112,13 +109,13 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the note's file cannot be read, the result is stale and nothing is written", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings: [] }),
+        ...baseOptions({ files, warnings: [] }),
         read: () => undefined,
         files: memory.files,
       },
@@ -128,13 +125,13 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the text's hash is not expectedHash, the result is stale and nothing is written", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: contentHash("Something else.\n") },
       {
-        ...baseOptions({ root, warnings: [] }),
+        ...baseOptions({ files, warnings: [] }),
         files: memory.files,
       },
     );
@@ -145,12 +142,12 @@ describe("renameNoteText (contract)", () => {
   test("a skill is refused by checkRenameName through planRename, with its message", async () => {
     const skillPath = "skills/review/SKILL.md";
     const skillText = "---\ndescription: Reviews.\n---\nBody.\n";
-    const root = await writeTestRepo({ [skillPath]: skillText });
-    const note = noteAt(loadOrFail(root), { path: skillPath });
+    const files = memoryRepoFiles(root, { [skillPath]: skillText });
+    const note = noteAt(loadOrFail(files), { path: skillPath });
     const memory = memoryRenameFiles({ [skillPath]: skillText });
     const result = await renameNoteText(
       { note, newName: "reviewer", expectedHash: contentHash(skillText) },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -163,12 +160,12 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("a new name with a .md ending is refused by checkNewName through checkRenameName, with its message", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "fresh.md", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({ kind: "refused", message: 'Give the name without ".md": "fresh".' }),
@@ -177,12 +174,12 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("a new name that is the old name apart from case is refused by checkRenameName, with its message", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText });
     const result = await renameNoteText(
       { note, newName: "Old-Name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -194,12 +191,12 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("a new name that another note uses is refused by checkRenameName, with the paths that use it", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText, [linkingPath]: linkingText });
     const result = await renameNoteText(
       { note, newName: "linking", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({ kind: "refused", message: 'The name "linking" is already used by cache/linking.md.' }),
@@ -208,14 +205,14 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("a note whose file cannot be read is refused by planRename, with zambil cannot read and its path", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const readAll = readFrom(root);
+    const readAll = readFrom(files);
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings: [] }),
+        ...baseOptions({ files, warnings: [] }),
         read: (path) => (path === linkingPath ? undefined : readAll(path)),
         files: memory.files,
       },
@@ -229,12 +226,12 @@ describe("renameNoteText (contract)", () => {
   test("a rename that leaves another note invalid is refused by planRename, with the new errors of that note", async () => {
     const callerPath = "agents/caller.md";
     const callerText = '---\nagent: true\nname: "[[old-name]]"\ndescription: Calls.\n---\nBody.\n';
-    const root = await writeTestRepo({ [oldPath]: oldText, [callerPath]: callerText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [callerPath]: callerText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText, [callerPath]: callerText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -249,12 +246,12 @@ describe("renameNoteText (contract)", () => {
   test("a rename that leaves a when-expired naming the old name without a link is refused by planRename, with its message", async () => {
     const expiringText =
       '---\ndescription: Linking.\nexpires: "2030-01-01"\nwhen-expired: old-name\n---\nBody.\n';
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: expiringText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: expiringText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({ [oldPath]: oldText, [linkingPath]: expiringText });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -267,15 +264,15 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the new file cannot be created, the result is refused by applyRename with its message and nothing is undone", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles(
       { [oldPath]: oldText, [linkingPath]: linkingText },
       { failing: [`create ${newPath}`] },
     );
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -287,15 +284,15 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the old file cannot be removed, applyRename undoes the rewrites and the new file, and says nothing was changed", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles(
       { [oldPath]: oldText, [linkingPath]: linkingText },
       { failing: [`remove ${oldPath}`] },
     );
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -313,15 +310,15 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when a rewrite cannot be written and cannot be put back, applyRename lists the file that could not be put back", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles(
       { [oldPath]: oldText, [linkingPath]: linkingText },
       { failing: [`replace ${linkingPath}`] },
     );
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(
       left({
@@ -339,32 +336,33 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("a good rename gives the new path, writes the new file, removes the old one and rewrites the links in the notes", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(root, {
       [oldPath]: oldText,
       [linkingPath]: linkingText,
       [unrelatedPath]: unrelatedText,
     });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const warnings: string[] = [];
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      baseOptions({ root, warnings }),
+      baseOptions({ files, warnings }),
     );
+    const readAll = readFrom(files);
     expect(result).toStrictEqual(right(newPath));
-    expect(readFileSync(join(root, newPath), "utf8")).toStrictEqual(newText);
-    expect(existsSync(join(root, oldPath))).toBe(false);
-    expect(readFileSync(join(root, linkingPath), "utf8")).toStrictEqual(linkingAfter);
-    expect(readFileSync(join(root, unrelatedPath), "utf8")).toStrictEqual(unrelatedText);
+    expect(readAll(newPath)).toStrictEqual(newText);
+    expect(files.isFile(`${root}/${oldPath}`)).toBe(false);
+    expect(readAll(linkingPath)).toStrictEqual(linkingAfter);
+    expect(readAll(unrelatedPath)).toStrictEqual(unrelatedText);
     expect(warnings).toStrictEqual([]);
   });
 
   test("a note with no link to the old name is not written by the rename", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(root, {
       [oldPath]: oldText,
       [linkingPath]: linkingText,
       [unrelatedPath]: unrelatedText,
     });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const memory = memoryRenameFiles({
       [oldPath]: oldText,
       [linkingPath]: linkingText,
@@ -372,7 +370,7 @@ describe("renameNoteText (contract)", () => {
     });
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
-      { ...baseOptions({ root, warnings: [] }), files: memory.files },
+      { ...baseOptions({ files, warnings: [] }), files: memory.files },
     );
     expect(result).toStrictEqual(right(newPath));
     expect(memory.calls).toStrictEqual([
@@ -383,13 +381,13 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the index refuses after a good rename, the rename still gives the new path and warns with the reason", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const warnings: string[] = [];
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings }),
+        ...baseOptions({ files, warnings }),
         index: () => Promise.resolve(left("the index is locked")),
       },
     );
@@ -400,13 +398,13 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the index throws after a good rename, the rename still gives the new path and warns with the error's message", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const warnings: string[] = [];
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings }),
+        ...baseOptions({ files, warnings }),
         index: () => Promise.reject(new Error("disk full")),
       },
     );
@@ -417,17 +415,17 @@ describe("renameNoteText (contract)", () => {
   });
 
   test("when the repo fails to load after a good rename, the rename still gives the new path and warns with the reason", async () => {
-    const root = await writeTestRepo({ [oldPath]: oldText, [linkingPath]: linkingText });
-    const note = noteAt(loadOrFail(root), { path: oldPath });
+    const files = memoryRepoFiles(root, { [oldPath]: oldText, [linkingPath]: linkingText });
+    const note = noteAt(loadOrFail(files), { path: oldPath });
     const warnings: string[] = [];
     let loads = 0;
     const result = await renameNoteText(
       { note, newName: "new-name", expectedHash: oldHash },
       {
-        ...baseOptions({ root, warnings }),
+        ...baseOptions({ files, warnings }),
         reload: () => {
           loads += 1;
-          return loads === 1 ? reloadFrom(root) : left("the repo is broken");
+          return loads === 1 ? reloadFrom(files) : left("the repo is broken");
         },
       },
     );
