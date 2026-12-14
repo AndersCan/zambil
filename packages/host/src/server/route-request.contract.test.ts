@@ -1,4 +1,5 @@
 import { buildNoteTree, type NoteFolder } from "../nav/note-tree.ts";
+import { eventsScript } from "../page/page-shell.ts";
 import type { CreatedNote, HostRequest, ReadNoteFile, SaveRefused } from "./host-types.ts";
 import { describe, expect, test } from "vite-plus/test";
 import { type Either, left, right } from "@zambil/core/either";
@@ -41,8 +42,7 @@ const sampleFiles: Record<string, string> = {
 
 const plainType = "text/plain; charset=utf-8";
 const htmlType = "text/html; charset=utf-8";
-const reloadScriptLine =
-  /<script>(?=[^\n]*new EventSource\("\/events"\))(?=[^\n]*location\.replace\(url\))[^\n]*<\/script>/;
+const reloadScriptLine = `<script>${eventsScript}</script>`;
 
 function loadOrFail(root: string): ConfigurationRepo {
   const loaded = loadRepo(root);
@@ -546,7 +546,7 @@ describe("routeRequest contract", () => {
         "/path/cache%2Frefresh-today.md",
       ]) {
         const response = routeRequest(getRequest(url, { host: validHost }), options);
-        expect(response.body).toMatch(reloadScriptLine);
+        expect(response.body.includes(reloadScriptLine)).toBe(true);
       }
     });
 
@@ -686,8 +686,8 @@ describe("routeRequest for the editor page (contract)", () => {
     const options = optionsFor(root, loadOrFail(root));
     const editResponse = routeRequest({ method: "GET", url: editUrl, host: validHost }, options);
     const noteResponse = routeRequest({ method: "GET", url: noteUrl, host: validHost }, options);
-    expect(editResponse.body).not.toMatch(reloadScriptLine);
-    expect(noteResponse.body).toMatch(reloadScriptLine);
+    expect(editResponse.body.includes(reloadScriptLine)).toBe(false);
+    expect(noteResponse.body.includes(reloadScriptLine)).toBe(true);
   });
 
   test("an /edit/ path that does not decode gets 400 Bad Request", async () => {
@@ -1180,7 +1180,7 @@ describe("routeFormPage (contract)", () => {
   test("the new-note page has no live reload script", async () => {
     const { options } = await sampleSetup();
     const response = routeFormPage(newFolderUrl, options);
-    expect(response.body).not.toMatch(reloadScriptLine);
+    expect(response.body.includes(reloadScriptLine)).toBe(false);
   });
 
   test("the new-note page's sidebar opens the folder and the folders above it, and marks no note", async () => {
@@ -1297,7 +1297,7 @@ describe("routeFormPage (contract)", () => {
   test("the rename page has no live reload script", async () => {
     const { options } = await sampleSetup();
     const response = routeFormPage(renameUrl, options);
-    expect(response.body).not.toMatch(reloadScriptLine);
+    expect(response.body.includes(reloadScriptLine)).toBe(false);
   });
 
   test("a path that is neither /new/ nor /rename/ gets 404 Not Found", async () => {
@@ -1519,7 +1519,7 @@ describe("routeFormPost (contract)", () => {
       ...fakes,
     });
     expect(response.body).toMatch(/<title>New note in cache<\/title>/);
-    expect(response.body).not.toMatch(reloadScriptLine);
+    expect(response.body.includes(reloadScriptLine)).toBe(false);
   });
 
   test("a rename answers 303 to the note's new page, with saved=1", async () => {

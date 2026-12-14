@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { pageShell, reloadPolicy } from "./page-shell.ts";
+import { eventsScript, pageShell, reloadPolicy } from "./page-shell.ts";
 import { runInNewContext } from "node:vm";
 
 describe("pageShell reload branch", () => {
   it("writes one events script element after the search key script when reload is true", () => {
     const html = pageShell("Notes", { body: "", sidebar: "", reload: true });
-    expect(html).toMatch(
-      /<\/div><\/div>\n<script>\{ const box[^\n]*<\/script>\n<script>let usedToastTimer; let source;[^\n]*<\/script>\n<\/body>/,
-    );
+    expect(html.includes(`</div></div>\n<script>{ const box`)).toBe(true);
+    expect(html.includes(`</script>\n<script>${eventsScript}</script>\n</body>`)).toBe(true);
     expect(html.match(/<script>/g)).toHaveLength(2);
   });
 
@@ -60,7 +59,7 @@ describe("reloadPolicy exact value", () => {
     expect(reloadPolicy()).toStrictEqual(
       "default-src 'none'; script-src 'self' 'sha256-" +
         "wBX8LU8rG5Cbhllo0PzyR5UDiVhcWbvWX/AlFuQZlq8=' 'sha256-" +
-        "W/82MgPqyyQGuJpVUX03nxwJNlZY5/NUymhejD9yRKQ=" +
+        "2ozRR+A4miYyDGuLJU4ymCJ1aSyvqW89aN6zCUYIRvE=" +
         "'; style-src 'unsafe-inline'; img-src 'self' https: data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
     );
   });
@@ -275,10 +274,9 @@ describe("events script tabs and visibility", () => {
       standInAddEventListener,
       { now: () => now },
     ];
-    if (environment.channel) {
-      parameters.push("BroadcastChannel");
-      args.push(StandInBroadcastChannel);
-    }
+    // Node has a global BroadcastChannel, so the stand-in is passed in, or undefined when absent.
+    parameters.push("BroadcastChannel");
+    args.push(environment.channel ? StandInBroadcastChannel : undefined);
     new Function(...parameters, match[1])(...args);
     return {
       sources,
@@ -427,6 +425,52 @@ describe("events script tabs and visibility", () => {
     const page = runEvents({ locks: true, channel: true });
     expect(() => page.channels[0]?.onmessage?.({ data: undefined })).not.toThrow();
     expect(page.replaced).toStrictEqual([]);
+  });
+
+  it("opens no EventSource when the lock is granted after pagehide", () => {
+    const page = runEvents({ locks: true, channel: true });
+    page.globalListeners.pagehide?.({ persisted: false });
+    const returned = page.lockRequests[0]?.callback();
+    expect({ sources: page.sources.length, returned }).toStrictEqual({
+      sources: 0,
+      returned: undefined,
+    });
+  });
+
+  it("keeps a deferred reload waiting while the tab is still hidden", () => {
+    const page = runEvents({ locks: false, channel: false, visibilityState: "hidden" });
+    page.sources[0]?.onmessage?.();
+    for (const listener of [...page.visibilityListeners]) listener();
+    const whileStillHidden = [...page.replaced];
+    const waiting = page.visibilityListeners.length;
+    page.setVisibility("visible");
+    for (const listener of [...page.visibilityListeners]) listener();
+    expect({ whileStillHidden, waiting, replaced: page.replaced }).toStrictEqual({
+      whileStillHidden: [],
+      waiting: 1,
+      replaced: ["http://h/n.md"],
+    });
+  });
+
+  it("opens its own EventSource and takes no lock when BroadcastChannel is missing", () => {
+    const page = runEvents({ locks: true, channel: false });
+    page.sources[0]?.onmessage?.();
+    expect({
+      locks: page.lockRequests.length,
+      sources: page.sources.length,
+      replaced: page.replaced,
+    }).toStrictEqual({ locks: 0, sources: 1, replaced: ["http://h/n.md"] });
+  });
+
+  it("relays a used event from the lock winner to the channel and shows the toast", () => {
+    const page = runEvents({ locks: true, channel: true });
+    page.lockRequests[0]?.callback();
+    const usedPayload = JSON.stringify({ name: "Note", href: "/n/x", reason: "asked" });
+    page.sources[0]?.listeners.used?.({ data: usedPayload });
+    expect({ posted: page.posted, text: page.toast?.textContent }).toStrictEqual({
+      posted: [{ type: "used", data: usedPayload }],
+      text: "Note reached the agent: asked",
+    });
   });
 
   it("closes the EventSource on pagehide in the fallback without locks", () => {
