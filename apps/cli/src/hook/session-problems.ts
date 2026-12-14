@@ -13,12 +13,17 @@ export interface SessionProblemsOptions {
   hook: HookName;
   /** The harness whose settings are read. The default harness when none is given. */
   harness?: Harness;
+  /** Reads the settings file. The real disk when not given. */
+  readSettingsFile?: typeof readSettings;
+  /** Checks the search model. The real check when not given. */
+  checkModel?: typeof checkModel;
 }
 
 function needsModel(repo: ConfigurationRepo, options: SessionProblemsOptions): Promise<ModelState> {
   const hasSearchText = repo.notes.some((note) => searchTextsOf(note).length > 0);
   if (!hasSearchText) return Promise.resolve("ready");
-  return checkModel({ environment: options.config.environment });
+  const check = options.checkModel ?? checkModel;
+  return check({ environment: options.config.environment });
 }
 
 function missingHookProblems(missing: string[]): string[] {
@@ -39,7 +44,8 @@ export async function findSessionProblems(
 ): Promise<string[]> {
   const adapter = options.harness ?? harness;
   const path = settingsPath(options.config, adapter);
-  const [settings, model] = await Promise.all([readSettings(path), needsModel(repo, options)]);
+  const read = options.readSettingsFile ?? readSettings;
+  const [settings, model] = await Promise.all([read(path), needsModel(repo, options)]);
   const problems: string[] = [];
   const hooks = settings.ok ? adapter.report(settings.value) : settings;
   if (!hooks.ok) problems.push(`The ${adapter.name} settings ${path} cannot be read.`);

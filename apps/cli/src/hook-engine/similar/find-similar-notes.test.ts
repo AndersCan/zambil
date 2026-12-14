@@ -1,14 +1,10 @@
-import { chmod, mkdir, mkdtemp } from "node:fs/promises";
 import { describe, expect, test } from "vite-plus/test";
 import { findSimilarNotes, readPrompt, searchableNotes } from "./find-similar-notes.ts";
 import { agentWording } from "../context/agent-wording.ts";
-import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import { offerKey } from "../session/shown-notes.ts";
-import { searchModel } from "@zambil/embed/search-model";
 import { targetVersion } from "../context/render-block.ts";
-import { tmpdir } from "node:os";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 describe("readPrompt", () => {
   test("matches text and paths, and skips a slash command and a prompt without a letter", () => {
     const prompts = [
@@ -34,23 +30,29 @@ describe("readPrompt", () => {
   });
 });
 
+/** An embedder whose search cannot open, as a locked model folder would make it. */
+function fakeEmbedder() {
+  return Promise.resolve({
+    openNoteSearch: () => Promise.reject(new Error("the model folder is locked")),
+  });
+}
+
 describe("findSimilarNotes", () => {
   test("loads nothing for a skipped prompt, and turns a thrown error into an error value", async () => {
-    const root = await writeTestRepo({ "for-loops.md": "---\ndescription: For loops.\n---\n" });
-    const repo = loadRepo(root);
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, { "for-loops.md": "---\ndescription: For loops.\n---\n" }),
+    });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-locked-cache-"));
-    const locked = join(cacheHome, "zambil", "models", searchModel.id);
-    await mkdir(locked, { recursive: true });
-    await chmod(locked, 0o000);
-    const environment = { home: "/home/ada", workingFolder: "/", cacheHome };
+    const environment = { home: "/home/ada", workingFolder: "/", cacheHome: "/home/ada/cache" };
     const now = new Date(2026, 10, 27);
+    // A fake embedder that fails to open, so the text prompt reports the failure as an error value.
+    const options = { now, environment, loadEmbedder: fakeEmbedder };
     const [command, noText, text] = await Promise.all([
-      findSimilarNotes(repo.value, { prompt: "/clear", now, environment }),
-      findSimilarNotes(repo.value, { prompt: "?!", now, environment }),
-      findSimilarNotes(repo.value, { prompt: "iterating", now, environment }),
+      findSimilarNotes(repo.value, { ...options, prompt: "/clear" }),
+      findSimilarNotes(repo.value, { ...options, prompt: "?!" }),
+      findSimilarNotes(repo.value, { ...options, prompt: "iterating" }),
     ]);
-    await chmod(locked, 0o755);
     expect({ command, noText, text: text.ok ? "matched" : text.error.kind }).toEqual({
       command: { ok: true, value: { matches: [], skipped: 0 } },
       noText: { ok: true, value: { matches: [], skipped: 0 } },
@@ -60,8 +62,9 @@ describe("findSimilarNotes", () => {
 });
 
 describe("searchableNotes", () => {
-  test("leaves out a SessionStart note, a note that the context holds, and a when-expired helper with no hook", async () => {
-    const root = await writeTestRepo({
+  test("leaves out a SessionStart note, a note that the context holds, and a when-expired helper with no hook", () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "Deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
       "rebase.md": "---\ndescription: How to rebase.\n---\nRun git rebase.\n",
       "welcome.md": "---\ndescription: Welcome.\nhooks: session-start\n---\nHi.\n",
@@ -77,7 +80,7 @@ describe("searchableNotes", () => {
       "deploy-blog.md":
         '---\ndescription: How to deploy the blog.\nexpires: 2027-06-01\nwhen-expired: "[[deploy-blog]]"\n---\nRun make blog.\n',
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
     const inContext = { deploy: "an older version" };
     const notes = searchableNotes(repo.value, {
@@ -95,12 +98,13 @@ describe("searchableNotes", () => {
     ]);
   });
 
-  test("leaves out a note whose offer the context holds, until the note changes", async () => {
-    const root = await writeTestRepo({
+  test("leaves out a note whose offer the context holds, until the note changes", () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "a.md": "---\ndescription: A.\n---\nOne.\n",
       "b.md": "---\ndescription: B.\n---\nTwo.\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
     const now = new Date(2026, 10, 27);
     const wording = agentWording({ root });
@@ -110,8 +114,9 @@ describe("searchableNotes", () => {
     expect(notes.map((note) => note.name)).toEqual(["b"]);
   });
 
-  test("leaves out the deploy notes of other projects, so a deploy prompt in a third project gets neither", async () => {
-    const root = await writeTestRepo({
+  test("leaves out the deploy notes of other projects, so a deploy prompt in a third project gets neither", () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy-blog.md":
         "---\ndescription: How to deploy the blog.\nprojects: [blog]\n---\nmake blog\n",
       "deploy-webshop.md":
@@ -122,7 +127,7 @@ describe("searchableNotes", () => {
         "---\ndescription: The blog setup.\nhooks: session-start\nprojects: blog\n---\nHugo.\n",
       "start.md": "---\ndescription: The general setup.\nhooks: session-start\n---\npnpm.\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
     const home = "/home/ada";
     const places = [
