@@ -3,7 +3,7 @@ import { globSync } from "node:fs";
 import { join } from "node:path";
 
 /** Every project runs with a throwaway home; see scripts/test-isolation/isolate-home.ts. */
-const isolateHome = join(import.meta.dirname, "scripts/test-isolation/isolate-home.ts");
+const isolateHome = join(import.meta.dirname, "scripts/test-isolation/setup.ts");
 
 /** Only folders become test projects, so a stray file such as `packages/.gitkeep` does not stop the run. */
 const packageFolders = globSync("{apps,packages}/*/", { cwd: import.meta.dirname });
