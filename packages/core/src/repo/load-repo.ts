@@ -1,11 +1,14 @@
 import { left, right } from "../either.ts";
 import type { ConfigurationRepo } from "./configuration-repo.ts";
 import type { Either } from "../either.ts";
+import type { FolderEntry } from "./find-note-files.ts";
 import { findNoteFiles } from "./find-note-files.ts";
 import { indexNames } from "./index-names.ts";
+import type { NoteFilesIo } from "../note-cache/note-files-io.ts";
 import { nodeNoteFilesIo } from "../note-cache/note-files-io.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNoteFiles } from "../note-cache/parse-note-files.ts";
+import { readFolder } from "./read-folder.ts";
 import { resolve } from "node:path";
 
 /** Why the repo root could not be read: nothing is at the path, a file is there, or reading it failed. */
@@ -17,6 +20,15 @@ export interface LoadRepoError {
   root: string;
   message: string;
 }
+
+/** Where a repo's folders and files come from: the folders it lists, and the file actions it reads and writes. */
+export interface RepoFiles {
+  readFolder: (path: string) => Either<unknown, FolderEntry[]>;
+  io: NoteFilesIo;
+}
+
+/** The real disk, for a repo that is not in memory. */
+const unsafeDiskRepoFiles: RepoFiles = { readFolder, io: nodeNoteFilesIo };
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -37,6 +49,8 @@ function rootErrorKind(error: unknown): LoadRepoErrorKind {
 /** The zambil cache folder, to keep the parsed notes in. Without it, every note file is parsed. */
 export interface LoadRepoOptions {
   cacheFolder?: string;
+  /** Where the repo is read from. Defaults to the real disk. */
+  files?: RepoFiles;
 }
 
 /**
@@ -49,7 +63,8 @@ export function loadRepo(
   options: LoadRepoOptions = {},
 ): Either<LoadRepoError, ConfigurationRepo> {
   const absoluteRoot = resolve(root);
-  const found = findNoteFiles(absoluteRoot);
+  const files = options.files ?? unsafeDiskRepoFiles;
+  const found = findNoteFiles(absoluteRoot, files.readFolder);
   if (!found.ok) {
     return left({
       kind: rootErrorKind(found.error),
@@ -62,7 +77,7 @@ export function loadRepo(
   const { notes, problems: noteProblems } = parseNoteFiles(found.value.files, {
     root: absoluteRoot,
     cacheFolder,
-    io: nodeNoteFilesIo,
+    io: files.io,
   });
   const problems: NoteProblem[] = [...found.value.problems, ...noteProblems];
 

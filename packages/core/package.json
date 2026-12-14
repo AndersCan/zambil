@@ -23,6 +23,7 @@
     "./load-repo": "./src/repo/load-repo.ts",
     "./locate-repo": "./src/locate/locate-repo.ts",
     "./memory-rename-files": "./src/rename/memory-rename-files.ts",
+    "./memory-repo-files": "./src/repo/memory-repo-files.ts",
     "./note": "./src/note/note.ts",
     "./note-file": "./src/note/note-file.ts",
     "./note-problem": "./src/note/note-problem.ts",
