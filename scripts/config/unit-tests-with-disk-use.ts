@@ -1,10 +1,7 @@
 /** The unit tests that still touch the disk; the list only shrinks. */
 export const unitTestsWithDiskUse: readonly string[] = [
-  "apps/cli/src/check/check-command.test.ts",
   "apps/cli/src/doctor/doctor-command.test.ts",
   "apps/cli/src/doctor/old-hook.test.ts",
-  "apps/cli/src/hook/hook-opencode.test.ts",
-  "apps/cli/src/hook/subagent-warning-repro.test.ts",
   "apps/cli/src/host/create-note-text.contract.test.ts",
   "apps/cli/src/host/create-note-text.test.ts",
   "apps/cli/src/host/host-command.contract.test.ts",
@@ -24,7 +21,6 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/preview/run-preview.test.ts",
   "apps/cli/src/rename/rename-command.test.ts",
   "apps/cli/src/rename/rename-note.test.ts",
-  "apps/cli/src/run-cli.test.ts",
   "apps/cli/src/save/save-command.test.ts",
   "packages/core/src/rename/repo-files.test.ts",
   "packages/embed/src/index/index-notes.test.ts",
