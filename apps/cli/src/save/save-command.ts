@@ -317,7 +317,7 @@ async function runSave(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${planned.error}\n${saveCommand.usage}\n`);
     return 2;
   }
-  const repo = openRepo({ flag: values.repo, config: options.config });
+  const repo = openRepo({ flag: values.repo, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

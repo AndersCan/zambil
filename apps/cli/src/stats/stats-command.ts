@@ -32,7 +32,7 @@ async function runStats(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const repoFlag = parsed.value.values.repo;
-  const repo = openRepo({ flag: repoFlag, config: options.config });
+  const repo = openRepo({ flag: repoFlag, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

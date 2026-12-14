@@ -7,13 +7,16 @@ import type { Either } from "@zambil/core/either";
 import { isNever } from "@zambil/core/is-never";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { LoadRepoError } from "@zambil/core/load-repo";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { locateRepo } from "@zambil/core/locate-repo";
 import { userConfigPath } from "@zambil/core/locate-repo";
 
-/** The `--repo` flag, if given, and the startup config. */
+/** The `--repo` flag, if given, the startup config and, for tests, where the repo is read from. */
 export interface OpenRepoOptions {
   flag: string | undefined;
   config: CliConfig;
+  /** Where the configuration repo is read from. The real disk unless a test passes a memory repo. */
+  files?: RepoFiles | undefined;
 }
 
 const initStep = "run `zambil init` to set up zambil.";
@@ -101,7 +104,10 @@ export function openRepo(options: OpenRepoOptions): Either<string, Configuration
   const location = locateRepo({ flag: options.flag, environment: config.environment });
   if (!location.ok) return left(describeLocateError(location.error));
 
-  const repo = loadRepo(location.value.root, { cacheFolder: cacheFolder(config.environment) });
+  const repo = loadRepo(location.value.root, {
+    cacheFolder: cacheFolder(config.environment),
+    ...(options.files === undefined ? {} : { files: options.files }),
+  });
   if (repo.ok) return right(repo.value);
   const configPath = userConfigPath(config.environment);
   const source = describeSource(location.value, { configPath, problem: repo.error.kind });

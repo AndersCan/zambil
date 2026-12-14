@@ -12,7 +12,11 @@ async function runIndex(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${parsed.error}\n${indexCommand.usage}\n`);
     return 2;
   }
-  const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
+  const repo = openRepo({
+    flag: parsed.value.values.repo,
+    config: options.config,
+    files: options.files,
+  });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

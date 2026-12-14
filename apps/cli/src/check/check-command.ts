@@ -10,6 +10,7 @@ import { checkHooks } from "../doctor/check-hooks.ts";
 import { findOnPath } from "../path/find-on-path.ts";
 import { checkNoteWidgets } from "./check-note-widgets.ts";
 import { checkRepo } from "@zambil/core/check-repo";
+import { filesOf } from "@zambil/core/load-repo";
 import { firstNoteHint } from "../save/first-note-hint.ts";
 import type { NoteProblem } from "@zambil/core/note-problem";
 import { openDuplicateSearch } from "../save/find-duplicate-notes.ts";
@@ -89,13 +90,20 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     output.error(`${harness.error}\n${checkCommand.usage}\n`);
     return 2;
   }
-  const repo = openRepo({ flag: parsed.value.values.repo, config: options.config });
+  const repo = openRepo({
+    flag: parsed.value.values.repo,
+    config: options.config,
+    files: options.files,
+  });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;
   }
   const hookProblems = checkHookNames(repo.value.notes, harness.value);
-  const widgetProblems = checkNoteWidgets(repo.value.notes, { root: repo.value.root });
+  const widgetProblems = checkNoteWidgets(repo.value.notes, {
+    root: repo.value.root,
+    readText: (path) => filesOf(repo.value).io.readText(path),
+  });
   // A harness that shows no message gets its hook warnings here, since no session start shows them.
   const reachProblems = harness.value.showsMessage
     ? []

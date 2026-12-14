@@ -30,7 +30,7 @@ async function runInstall(options: CommandRunOptions): Promise<ExitCode> {
   }
   const { value: harness } = picked;
   const flag = parsed.value.values.repo;
-  const repo = openRepo({ flag, config });
+  const repo = openRepo({ flag, config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;

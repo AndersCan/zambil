@@ -51,7 +51,7 @@ async function runRename(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const flag = parsed.value.values.repo;
-  const repo = openRepo({ flag, config: options.config });
+  const repo = openRepo({ flag, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;
@@ -75,7 +75,7 @@ async function runRename(options: CommandRunOptions): Promise<ExitCode> {
   const noteWord = count === 1 ? "note" : "notes";
   output.write(`Renamed ${name} to ${newName}. Updated links in ${count} ${noteWord}.\n`);
 
-  const reloaded = openRepo({ flag, config: options.config });
+  const reloaded = openRepo({ flag, config: options.config, files: options.files });
   if (reloaded.ok) {
     const files = await checkSearchFiles(reloaded.value, {
       environment: options.config.environment,

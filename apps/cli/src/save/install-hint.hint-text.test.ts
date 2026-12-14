@@ -4,7 +4,7 @@ import type { CliConfig } from "../config.ts";
 import { left, right } from "@zambil/core/either";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const config: CliConfig = {
   environment: { home: "/home/ada", workingFolder: "/" },
@@ -21,9 +21,9 @@ interface NoteNamedOptions {
   hook: string;
 }
 
-async function loadedWith(notes: Record<string, string>) {
-  const root = await writeTestRepo(notes);
-  const loaded = loadRepo(root);
+function loadedWith(notes: Record<string, string>) {
+  const root = "/repo";
+  const loaded = loadRepo(root, { files: memoryRepoFiles(root, notes) });
   if (!loaded.ok) throw new Error(loaded.error.message);
   return { root, repo: loaded.value };
 }
@@ -44,7 +44,7 @@ function settingsWith(commands: Record<string, string[]>) {
 
 describe("install hint text", () => {
   test("the hint for an unconnected hook of this repo has the install line", async () => {
-    const { root, repo } = await loadedWith({ "greet.md": greet });
+    const { root, repo } = loadedWith({ "greet.md": greet });
     const read = settingsWith({ UserPromptSubmit: [`zambil hook --repo ${root}`] });
     const state = await readInstallState(repo, { config, read });
     const note = noteNamed(repo.notes, { hook: "session-start" });
@@ -52,7 +52,7 @@ describe("install hint text", () => {
   });
 
   test("gives no hint when the settings hold only the zambil hooks of another repo", async () => {
-    const { repo } = await loadedWith({ "greet.md": greet });
+    const { repo } = loadedWith({ "greet.md": greet });
     const read = settingsWith({ UserPromptSubmit: ["zambil hook --repo /elsewhere"] });
     const state = await readInstallState(repo, { config, read });
     const note = noteNamed(repo.notes, { hook: "session-start" });
@@ -60,14 +60,14 @@ describe("install hint text", () => {
   });
 
   test("gives the hint when the settings have no zambil hook at all", async () => {
-    const { repo } = await loadedWith({ "greet.md": greet });
+    const { repo } = loadedWith({ "greet.md": greet });
     const state = await readInstallState(repo, { config, read: settingsWith({}) });
     const note = noteNamed(repo.notes, { hook: "session-start" });
     expect(hintFor(note, { state, repoFlag: undefined })).toBe(expectedHint);
   });
 
   test("gives no hint for a hook that is already connected", async () => {
-    const { root, repo } = await loadedWith({ "greet.md": greet });
+    const { root, repo } = loadedWith({ "greet.md": greet });
     const read = settingsWith({ SessionStart: [`zambil hook --repo ${root}`] });
     const state = await readInstallState(repo, { config, read });
     const note = noteNamed(repo.notes, { hook: "session-start" });
@@ -75,7 +75,7 @@ describe("install hint text", () => {
   });
 
   test("gives no hint when the settings cannot be read", async () => {
-    const { repo } = await loadedWith({ "greet.md": greet });
+    const { repo } = loadedWith({ "greet.md": greet });
     function read() {
       return Promise.resolve(left("unreadable"));
     }
@@ -85,14 +85,14 @@ describe("install hint text", () => {
   });
 
   test("a reload that did not load keeps the previous state", async () => {
-    const { repo } = await loadedWith({ "greet.md": greet });
+    const { repo } = loadedWith({ "greet.md": greet });
     const previous = await readInstallState(repo, { config, read: settingsWith({}) });
     const kept = await reloadInstallState(left("no repo"), { previous, config });
     expect(kept).toBe(previous);
   });
 
   test("the host's reload returns what it loaded and reads the connection again", async () => {
-    const { repo } = await loadedWith({ "greet.md": greet });
+    const { repo } = loadedWith({ "greet.md": greet });
     const again = right(repo);
     let connected = false;
     function read() {

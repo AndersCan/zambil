@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vite-plus/test";
 import { listCommand } from "./list-command.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
-async function run(args: string[]) {
+async function run(args: string[], files: RepoFiles) {
   const printed = { stdout: "", stderr: "" };
   const output = {
     write: (text: string) => {
@@ -18,6 +19,7 @@ async function run(args: string[]) {
     input: { readAll: () => Promise.reject(new Error("read standard input")) },
     output,
     now: new Date(2026, 10, 27),
+    files,
   });
   return { code, ...printed };
 }
@@ -36,17 +38,19 @@ function lines(text: string): string[] {
 }
 
 describe("listCommand", () => {
+  const root = "/repo";
+
   test("keeps the notes that have each word in the name, an alias or the description", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(root, {
       "deploy-blog.md": note("How to publish the blog."),
       "deploy-webshop.md": note("How to ship the shop.", { aliases: "[release-shop]" }),
       "commit-messages.md": note("How to write a commit message."),
     });
     const results = await Promise.all([
-      run(["DEPLOY", "--repo", root]),
-      run(["release", "shop", "--repo", root]),
-      run(["commit", "blog", "--repo", root]),
-      run(["publish", "--repo", root]),
+      run(["DEPLOY", "--repo", root], files),
+      run(["release", "shop", "--repo", root], files),
+      run(["commit", "blog", "--repo", root], files),
+      run(["publish", "--repo", root], files),
     ]);
     expect(results).toEqual([
       {
@@ -90,14 +94,14 @@ describe("listCommand", () => {
   });
 
   test("lists at most 100 notes and says how to find the rest, unless --all is given", async () => {
-    const files: Record<string, string> = {};
+    const notes: Record<string, string> = {};
     for (let number = 100; number < 205; number += 1) {
-      files[`note-${number}.md`] = note(`Note ${number}.`);
+      notes[`note-${number}.md`] = note(`Note ${number}.`);
     }
-    const root = await writeTestRepo(files);
-    const limited = await run(["--repo", root]);
-    const all = await run(["--all", "--repo", root]);
-    const filtered = await run(["note", "--repo", root]);
+    const files = memoryRepoFiles(root, notes);
+    const limited = await run(["--repo", root], files);
+    const all = await run(["--all", "--repo", root], files);
+    const filtered = await run(["note", "--repo", root], files);
     expect({
       limited: { code: limited.code, last: lines(limited.stdout).at(-1), stderr: limited.stderr },
       all: { code: all.code, count: lines(all.stdout).length, stderr: all.stderr },
@@ -122,31 +126,32 @@ describe("listCommand", () => {
   });
 
   test("lists the kind of an agent", async () => {
-    const root = await writeTestRepo({ "ux.md": "---\nagent: true\ndescription: D.\n---\n" });
-    const result = await run(["--repo", root]);
+    const files = memoryRepoFiles(root, { "ux.md": "---\nagent: true\ndescription: D.\n---\n" });
+    const result = await run(["--repo", root], files);
     expect(lines(result.stdout)[1]).toBe("ux    agent  ux.md  D.");
   });
 
   test("finds notes by a whole tag or a nested tag, from the properties and the text", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(root, {
       "agreed.md": "---\ntags: [JIRA-1234, plan]\n---\nText.\n",
       "review.md": "Found in review of #jira-1234.\n",
       "other.md": "---\ntags: [JIRA-12345]\n---\nText.\n",
       "nested.md": "---\ntags: [jira/web]\nexpires: 2026-01-01\n---\nText.\n",
     });
-    const names = async (args: string[]) => {
-      const { stdout } = await run([...args, "--repo", root]);
-      return lines(stdout)
-        .slice(1)
-        .map((line) => line.split(" ")[0]);
-    };
+    async function names(args: string[]) {
+      const { stdout } = await run([...args, "--repo", root], files);
+      const rows = lines(stdout).slice(1);
+      const found: string[] = [];
+      for (const row of rows) found.push(row.split(" ")[0] ?? "");
+      return found;
+    }
     expect({
       whole: await names(["--tag", "#Jira-1234"]),
-      prefix: (await run(["--tag", "JIRA-123", "--repo", root])).stdout,
-      nested: (await run(["--tag", "jira", "--repo", root])).stdout,
+      prefix: (await run(["--tag", "JIRA-123", "--repo", root], files)).stdout,
+      nested: (await run(["--tag", "jira", "--repo", root], files)).stdout,
       both: await names(["--tag", "JIRA-1234", "--tag", "plan"]),
       withText: await names(["review", "--tag", "JIRA-1234"]),
-      empty: (await run(["--tag", "#", "--repo", root])).code,
+      empty: (await run(["--tag", "#", "--repo", root], files)).code,
     }).toEqual({
       whole: ["agreed", "review"],
       prefix: "No note has #JIRA-123.\n",
@@ -162,12 +167,12 @@ describe("listCommand", () => {
   });
 
   test("says how many tagged notes it left out", async () => {
-    const files: Record<string, string> = {};
+    const notes: Record<string, string> = {};
     for (let number = 100; number < 205; number += 1) {
-      files[`note-${number}.md`] = "#JIRA-1234\n";
+      notes[`note-${number}.md`] = "#JIRA-1234\n";
     }
-    const root = await writeTestRepo(files);
-    const { stderr } = await run(["--tag", "JIRA-1234", "--repo", root]);
+    const files = memoryRepoFiles(root, notes);
+    const { stderr } = await run(["--tag", "JIRA-1234", "--repo", root], files);
     expect(stderr).toBe(
       "zambil listed 100 of the 105 notes that have #JIRA-1234.\nTo list every match, add --all.\n",
     );

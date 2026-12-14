@@ -1,3 +1,4 @@
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import type { CliConfig } from "./config.ts";
 
 /** 0: done. 1: the command ran and found a problem, such as an invalid note. 2: wrong usage or no repo. */
@@ -17,13 +18,15 @@ export interface CommandInput {
   readAll: () => Promise<string>;
 }
 
-/** What a command gets: its arguments after the command name, the startup config, input, output and the clock. */
+/** What a command gets: its arguments after the command name, the startup config, input, output, the clock and, for tests, a memory repo. */
 export interface CommandRunOptions {
   args: string[];
   config: CliConfig;
   input: CommandInput;
   output: CommandOutput;
   now: Date;
+  /** Where the configuration repo is read from. The real disk unless a test passes a memory repo. */
+  files?: RepoFiles;
 }
 
 /** `user`: a person runs it. `agent`: only the agent or a hook runs it, so the help lists it apart. */

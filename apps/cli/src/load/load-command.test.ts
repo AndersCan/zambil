@@ -1,10 +1,12 @@
 import { basename, dirname } from "node:path";
 import { describe, expect, test } from "vite-plus/test";
 import { loadCommand } from "./load-command.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+
+const root = "/repo";
 
 async function load(args: string[]) {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(root, {
     "today.md": "---\ndescription: The date.\nexpires: 2026-11-28\n---\nToday is 2026-11-27.\n",
   });
   const printed = { stdout: "", stderr: "" };
@@ -23,6 +25,7 @@ async function load(args: string[]) {
     input: { readAll: () => Promise.resolve("") },
     output,
     now: new Date(2026, 10, 29),
+    files,
   });
   return { code, ...printed };
 }
@@ -55,7 +58,7 @@ describe("loadCommand", () => {
   });
 
   test("prints the content of a note, a skill with its folder and an agent, and how to run a script", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(root, {
       "plain.md": "Plain text.\n",
       "skills/release/SKILL.md":
         "---\ndescription: Release.\nhooks:\n  PreToolUse: []\n---\nStep one.\n",
@@ -70,7 +73,9 @@ describe("loadCommand", () => {
     const names = ["plain", "release", "reviewer", "backup"];
     await Promise.all(
       names.map((name) =>
-        Promise.resolve(loadCommand.run({ args: [name], config, input, output, now: new Date() })),
+        Promise.resolve(
+          loadCommand.run({ args: [name], config, input, output, now: new Date(), files }),
+        ),
       ),
     );
     expect(printed).toEqual([
@@ -82,7 +87,7 @@ describe("loadCommand", () => {
   });
 
   test("prints the full path of a relative --repo in the commands that it prints", async () => {
-    const root = await writeTestRepo({ "a.md": "[[b c]]", "b c.md": "B." });
+    const files = memoryRepoFiles(root, { "a.md": "[[b c]]", "b c.md": "B." });
     const printed: string[] = [];
     const output = { write: (text: string) => printed.push(text), error: () => 0 };
     await loadCommand.run({
@@ -91,6 +96,7 @@ describe("loadCommand", () => {
       input: { readAll: () => Promise.resolve("") },
       output,
       now: new Date(),
+      files,
     });
     expect(printed.join("").split("\n").at(-3)).toBe(
       `- [[b c]]: It has no description. To read [[b c]], run \`zambil load 'b c' --repo ${root}\`.`,

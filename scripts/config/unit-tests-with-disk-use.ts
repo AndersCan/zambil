@@ -1,8 +1,6 @@
 /** The unit tests that still touch the disk; the list only shrinks. */
 export const unitTestsWithDiskUse: readonly string[] = [
-  "apps/cli/src/check/check-command-widgets.test.ts",
   "apps/cli/src/check/check-command.test.ts",
-  "apps/cli/src/check/check-note-widgets.test.ts",
   "apps/cli/src/doctor/doctor-command.test.ts",
   "apps/cli/src/doctor/old-hook.test.ts",
   "apps/cli/src/hook/hook-opencode.test.ts",
@@ -19,8 +17,6 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/install/install-command.test.ts",
   "apps/cli/src/install/install-harness-choices.test.ts",
   "apps/cli/src/install/install-opencode.test.ts",
-  "apps/cli/src/list/list-command.test.ts",
-  "apps/cli/src/load/load-command.test.ts",
   "apps/cli/src/preview/preview-command.contract.test.ts",
   "apps/cli/src/preview/preview-command.review.test.ts",
   "apps/cli/src/preview/preview-command.test.ts",
@@ -29,9 +25,7 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/rename/rename-command.test.ts",
   "apps/cli/src/rename/rename-note.test.ts",
   "apps/cli/src/run-cli.test.ts",
-  "apps/cli/src/save/install-hint.hint-text.test.ts",
   "apps/cli/src/save/save-command.test.ts",
-  "apps/cli/src/search/expired-match-lines.test.ts",
   "packages/core/src/rename/repo-files.test.ts",
   "packages/core/src/write/save-note.test.ts",
   "packages/embed/src/index/index-notes.test.ts",

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { checkNoteWidgets } from "./check-note-widgets.ts";
 import type { Note } from "@zambil/core/note";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 function plainNote(path: string): Note {
   const name = path.replace(/\.md$/, "");
@@ -19,13 +19,16 @@ function plainNote(path: string): Note {
 }
 
 describe("checkNoteWidgets", () => {
-  test("reports the problems of each note's widget blocks with its path", async () => {
+  test("reports the problems of each note's widget blocks with its path", () => {
     const questions = "```zambil-questions\n- id: storage\n  ask: Where?\n  options: [a]\n```\n";
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles("/repo", {
       "plan.md": `# Plan\n\n${questions}`,
       "clean.md": "No widgets.\n",
     });
-    const problems = checkNoteWidgets([plainNote("plan.md"), plainNote("clean.md")], { root });
+    const problems = checkNoteWidgets([plainNote("plan.md"), plainNote("clean.md")], {
+      root: "/repo",
+      readText: (path) => files.io.readText(path),
+    });
     expect(problems).toEqual([
       {
         severity: "error",
@@ -35,8 +38,13 @@ describe("checkNoteWidgets", () => {
     ]);
   });
 
-  test("skips a note that cannot be read, which the loader already reports", async () => {
-    const root = await writeTestRepo({});
-    expect(checkNoteWidgets([plainNote("gone.md")], { root })).toEqual([]);
+  test("skips a note that cannot be read, which the loader already reports", () => {
+    const files = memoryRepoFiles("/repo", {});
+    expect(
+      checkNoteWidgets([plainNote("gone.md")], {
+        root: "/repo",
+        readText: (path) => files.io.readText(path),
+      }),
+    ).toEqual([]);
   });
 });

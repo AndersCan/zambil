@@ -84,7 +84,7 @@ export async function runHost(
     output.error(`zambil host: --host needs an address, such as 0.0.0.0.\n${hostCommand.usage}\n`);
     return 2;
   }
-  const repo = openRepo({ flag: values.repo, config: options.config });
+  const repo = openRepo({ flag: values.repo, config: options.config, files: options.files });
   if (!repo.ok) {
     output.error(`${repo.error}\n`);
     return 2;
@@ -92,11 +92,11 @@ export async function runHost(
   const wording = loadWording({ repo: values.repo === undefined ? undefined : repo.value.root });
   const install = await hostInstallHint(repo.value, {
     config: options.config,
-    load: () => openRepo({ flag: values.repo, config: options.config }),
+    load: () => openRepo({ flag: values.repo, config: options.config, files: options.files }),
     repoFlag: values.repo,
   });
   const writes = {
-    reload: () => openRepo({ flag: values.repo, config: options.config }),
+    reload: () => openRepo({ flag: values.repo, config: options.config, files: options.files }),
     index: (loaded: ConfigurationRepo) => updateIndex(loaded, { config: options.config }),
     now: () => new Date(),
     warn: (message: string) => output.error(`${message}\n`),
