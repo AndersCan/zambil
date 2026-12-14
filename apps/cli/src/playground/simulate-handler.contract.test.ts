@@ -11,7 +11,7 @@ import { loadRepo } from "@zambil/core/load-repo";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import { simulateHandler } from "./simulate-handler.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const home = "/home/tester";
 const environment: UserEnvironment = { home, workingFolder: "/work/project" };
@@ -81,11 +81,12 @@ function emptyRecorder(): Recorder {
   return { places: [], similar: [], clockReads: 0 };
 }
 
-async function loadedRepo(): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo({
-    "deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
+function loadedRepo(): ConfigurationRepo {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "deploy.md": "---\ndescription: How to deploy.\n---\nRun make deploy.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
   return loaded.value;
 }
@@ -106,31 +107,31 @@ function runPrompt(run: PromptRun) {
 describe("simulateHandler (contract)", () => {
   test("with no folder, findPlace is not called", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: undefined, options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: undefined, options: {}, repo: loadedRepo(), recorder });
     expect({ places: recorder.places }).toStrictEqual({ places: [] });
   });
 
   test("with the folder ~, findPlace is called with the environment's home", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: "~", options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: "~", options: {}, repo: loadedRepo(), recorder });
     expect({ places: recorder.places }).toStrictEqual({ places: [home] });
   });
 
   test("with a folder starting with ~/, findPlace is called with the home joined to the rest", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: "~/projects/app", options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: "~/projects/app", options: {}, repo: loadedRepo(), recorder });
     expect({ places: recorder.places }).toStrictEqual({ places: [`${home}/projects/app`] });
   });
 
   test("with an absolute folder, findPlace is called with that folder", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: "/work/app", options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: "/work/app", options: {}, repo: loadedRepo(), recorder });
     expect({ places: recorder.places }).toStrictEqual({ places: ["/work/app"] });
   });
 
   test("with a relative folder, findPlace is not called", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: "projects/app", options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: "projects/app", options: {}, repo: loadedRepo(), recorder });
     expect({ places: recorder.places }).toStrictEqual({ places: [] });
   });
 
@@ -140,7 +141,7 @@ describe("simulateHandler (contract)", () => {
     await runPrompt({
       folder: "/work/app",
       options: { place },
-      repo: await loadedRepo(),
+      repo: loadedRepo(),
       recorder,
     });
     expect({ place: recorder.similar[0]?.options.place }).toStrictEqual({ place });
@@ -148,7 +149,7 @@ describe("simulateHandler (contract)", () => {
 
   test("the clock is read once per call, and its time is the now of the findSimilarNotes options", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: undefined, options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: undefined, options: {}, repo: loadedRepo(), recorder });
     expect({
       clockReads: recorder.clockReads,
       now: recorder.similar[0]?.options.now,
@@ -160,7 +161,7 @@ describe("simulateHandler (contract)", () => {
 
   test("findSimilarNotes gets the repo, the prompt, the environment and the place", async () => {
     const recorder = emptyRecorder();
-    const repo = await loadedRepo();
+    const repo = loadedRepo();
     const place: ProjectPlace = { folder: "/work/app", projects: ["app"], home };
     await runPrompt({ folder: "/work/app", options: { place }, repo, recorder });
     const call = recorder.similar[0];
@@ -177,7 +178,7 @@ describe("simulateHandler (contract)", () => {
 
   test("without a place, the findSimilarNotes options have no place property", async () => {
     const recorder = emptyRecorder();
-    await runPrompt({ folder: undefined, options: {}, repo: await loadedRepo(), recorder });
+    await runPrompt({ folder: undefined, options: {}, repo: loadedRepo(), recorder });
     const options = recorder.similar[0]?.options ?? {};
     expect({ hasPlace: "place" in options }).toStrictEqual({ hasPlace: false });
   });
@@ -187,7 +188,7 @@ describe("simulateHandler (contract)", () => {
     const turns = await runPrompt({
       folder: undefined,
       options: { similar: left({ kind: "no-model", message: "model missing" }) },
-      repo: await loadedRepo(),
+      repo: loadedRepo(),
       recorder,
     });
     expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
@@ -201,7 +202,7 @@ describe("simulateHandler (contract)", () => {
     const turns = await runPrompt({
       folder: undefined,
       options: { similar: left({ kind: "failed", message: "search broke" }) },
-      repo: await loadedRepo(),
+      repo: loadedRepo(),
       recorder,
     });
     expect({ matches: turns[0]?.matches, problem: turns[0]?.problem }).toStrictEqual({
@@ -212,7 +213,7 @@ describe("simulateHandler (contract)", () => {
 
   test("when skipped is 0, the problem is undefined and the matches are the name and score of each match", async () => {
     const recorder = emptyRecorder();
-    const repo = await loadedRepo();
+    const repo = loadedRepo();
     const note = repo.notes[0];
     if (note === undefined) throw new Error("the test repo has no note");
     const turns = await runPrompt({
@@ -239,7 +240,7 @@ describe("simulateHandler (contract)", () => {
     const turns = await runPrompt({
       folder: undefined,
       options: { similar: right({ matches: [], skipped: 1 }) },
-      repo: await loadedRepo(),
+      repo: loadedRepo(),
       recorder,
     });
     expect({ problem: turns[0]?.problem }).toStrictEqual({
@@ -253,7 +254,7 @@ describe("simulateHandler (contract)", () => {
     const turns = await runPrompt({
       folder: undefined,
       options: { similar: right({ matches: [], skipped: 2 }) },
-      repo: await loadedRepo(),
+      repo: loadedRepo(),
       recorder,
     });
     expect({ problem: turns[0]?.problem }).toStrictEqual({

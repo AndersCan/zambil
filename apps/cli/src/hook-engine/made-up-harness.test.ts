@@ -9,8 +9,8 @@ import { answerHook } from "./answer-hook.ts";
 import { checkHookNames } from "../check/check-hook-names.ts";
 import { hooksToInstall } from "./hooks-to-install.ts";
 import { loadRepo } from "@zambil/core/load-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import { right } from "@zambil/core/either";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 const now = new Date(2026, 10, 27, 9, 0);
 
 /** A made-up hook call: the event name, and the prompt text when it is a prompt. */
@@ -123,9 +123,9 @@ describe("a harness with made-up events", () => {
     expect(madeUp.disconnect(connected.value)).toEqual(right({ keep: true }));
   });
 
-  test("injects the note of the hook it reads, and offers a similar note at its prompt", async () => {
-    const root = await writeTestRepo(notes);
-    const repo = loadRepo(root);
+  test("injects the note of the hook it reads, and offers a similar note at its prompt", () => {
+    const root = "/repo";
+    const repo = loadRepo(root, { files: memoryRepoFiles(root, notes) });
     if (!repo.ok) throw new Error("no repo");
     const opened = readMadeUp(JSON.stringify({ event: "onOpen", text: "" }));
     if (!opened.ok || opened.value === undefined) throw new Error("no input");
@@ -151,9 +151,9 @@ describe("a harness with made-up events", () => {
     expect(readMadeUp(JSON.stringify({ event: "onStop", text: "" }))).toEqual(right(undefined));
   });
 
-  test("names a made-up event, a hook the harness leaves out, and an unknown name", async () => {
+  test("names a made-up event, a hook the harness leaves out, and an unknown name", () => {
     const known = hookNames.join(", ");
-    const repo = loadRepo(await writeTestRepo(notes));
+    const repo = loadRepo("/repo", { files: memoryRepoFiles("/repo", notes) });
     if (!repo.ok) throw new Error("no repo");
     expect(checkHookNames(repo.value.notes, madeUp)).toEqual([
       {
@@ -175,8 +175,8 @@ describe("a harness with made-up events", () => {
     ]);
   });
 
-  test("install connects the zambil hooks that the notes name and the harness supports", async () => {
-    const repo = loadRepo(await writeTestRepo(notes));
+  test("install connects the zambil hooks that the notes name and the harness supports", () => {
+    const repo = loadRepo("/repo", { files: memoryRepoFiles("/repo", notes) });
     if (!repo.ok) throw new Error("no repo");
     expect(hooksToInstall(repo.value.notes, madeUp)).toEqual(["session-start", "prompt"]);
   });

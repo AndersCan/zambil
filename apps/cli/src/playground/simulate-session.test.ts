@@ -3,7 +3,7 @@ import { type FindSimilar, simulateSession } from "./simulate-session.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { PlaygroundStep } from "@zambil/host/host-types";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const now = new Date(2026, 10, 27, 9, 0);
 
@@ -12,25 +12,21 @@ const notes = {
   "topic.md": "---\ndescription: A topic about rebasing.\n---\nRebase notes.\n",
 };
 
-async function loadTestRepo(): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(notes);
-  const repo = loadRepo(root);
+function repoOf(files: Record<string, string>): ConfigurationRepo {
+  const repo = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!repo.ok) throw new Error("the test repo did not load");
   return repo.value;
 }
 
-async function repoOf(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(files);
-  const repo = loadRepo(root);
-  if (!repo.ok) throw new Error("the test repo did not load");
-  return repo.value;
+function loadTestRepo(): ConfigurationRepo {
+  return repoOf(notes);
 }
 
 const noSimilar: FindSimilar = () => Promise.resolve({ matches: [], problem: undefined });
 
 describe("simulateSession", () => {
   test("no steps give no turns", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const turns = await simulateSession(repo, {
       steps: [],
       now,
@@ -41,7 +37,7 @@ describe("simulateSession", () => {
   });
 
   test("one turn per step, in order", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const steps: PlaygroundStep[] = [
       { kind: "session-start" },
       { kind: "subagent-start" },
@@ -57,7 +53,7 @@ describe("simulateSession", () => {
   });
 
   test("a note offered by a prompt is named as an offer", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const topic = repo.notes.find((note) => note.name === "topic");
     if (topic === undefined) throw new Error("topic is missing");
     const findSimilar: FindSimilar = () =>
@@ -87,7 +83,7 @@ describe("simulateSession", () => {
   });
 
   test("a section recall names its note, not the section", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const turns = await simulateSession(repo, {
       steps: [{ kind: "prompt", prompt: "read z:[[topic#part]] now" }],
       now,
@@ -98,7 +94,7 @@ describe("simulateSession", () => {
   });
 
   test("an empty session-start after compact is the same as a fresh one", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const fresh = await simulateSession(repo, {
       steps: [{ kind: "session-start" }],
       now,
@@ -115,13 +111,10 @@ describe("simulateSession", () => {
   });
 
   test("a scoped session-start note is added only where the place is under its path", async () => {
-    const root = await writeTestRepo({
+    const repo = repoOf({
       "scoped.md":
         '---\ndescription: Scoped to the webshop.\nhooks: [session-start]\npaths: ["~/git/webshop"]\n---\nScoped text.\n',
     });
-    const loaded = loadRepo(root);
-    if (!loaded.ok) throw new Error("the test repo did not load");
-    const repo = loaded.value;
     const home = "/home/zambil-test";
     const inside = { folder: `${home}/git/webshop/app`, projects: [], home };
     async function notesAt(place: typeof inside | undefined) {
@@ -138,7 +131,7 @@ describe("simulateSession", () => {
   });
 
   test("a failed similar search gives the problem and no matches", async () => {
-    const repo = await loadTestRepo();
+    const repo = loadTestRepo();
     const findSimilar: FindSimilar = () =>
       Promise.resolve({ matches: [], problem: "no index yet" });
     const turns = await simulateSession(repo, {
@@ -154,7 +147,7 @@ describe("simulateSession", () => {
   });
 
   test("a subagent starts with no note, so a note the session start added is added to the subagent too", async () => {
-    const repo = await repoOf({
+    const repo = repoOf({
       "both.md":
         "---\ndescription: For both.\nhooks:\n  - session-start\n  - subagent-start\n---\nBoth.\n",
     });
@@ -168,7 +161,7 @@ describe("simulateSession", () => {
   });
 
   test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
-    const repo = await repoOf({
+    const repo = repoOf({
       "Deploy.md":
         "---\ndescription: How to deploy.\naliases: [ship]\n---\n## Steps\nRun the deploy.\n",
     });
