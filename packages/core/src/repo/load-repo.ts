@@ -59,7 +59,7 @@ function rootErrorKind(error: unknown): LoadRepoErrorKind {
 export interface LoadRepoOptions {
   cacheFolder?: string;
   /** Where the repo is read from. Defaults to the real disk. */
-  files?: RepoFiles;
+  files?: RepoFiles | undefined;
 }
 
 /**

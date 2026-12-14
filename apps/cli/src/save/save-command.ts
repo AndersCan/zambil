@@ -18,6 +18,7 @@ import type { NoteFile } from "@zambil/core/note-file";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import { openRepo } from "../open-repo.ts";
 import { parseCommandArgs } from "../parse-command-args.ts";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { parseNote } from "@zambil/core/parse-note";
 import { quoteArgument } from "@zambil/core/quote-argument";
 import { repoOptionHelp } from "../parse-command-args.ts";
@@ -277,11 +278,13 @@ interface FollowUpOptions {
   root: string;
   config: CliConfig;
   repoFlag: string | undefined;
+  /** Where the configuration repo is read from. The real disk unless a test passes a memory repo. */
+  files?: RepoFiles | undefined;
 }
 
 /** What to print after a save: a failed index update, and a hook that needs install. Neither fails the save. */
 async function followUps(saved: SavedNote, options: FollowUpOptions): Promise<string[]> {
-  const repo = loadRepo(options.root);
+  const repo = loadRepo(options.root, { files: options.files });
   if (!repo.ok) return [];
   // A verified save changes only the expiry, so it never loads the model.
   const needsIndex = saved.mode !== "verify";
@@ -354,6 +357,7 @@ async function runSave(options: CommandRunOptions): Promise<ExitCode> {
     root,
     config: options.config,
     repoFlag: values.repo,
+    files: options.files,
   });
   for (const line of lines) output.error(`${line}\n`);
   return 0;
