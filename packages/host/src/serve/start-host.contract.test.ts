@@ -8,7 +8,8 @@ import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { RenderWording } from "@zambil/core/render-wording";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 
 const testWording: RenderWording = {
   openNote: (target) => `Open ${target}.`,
@@ -34,31 +35,42 @@ function noteText(description: string): string {
   return `---\ndescription: ${description}\n---\nBody text.\n`;
 }
 
-function loadOrFail(root: string): ConfigurationRepo {
-  const loaded = loadRepo(root);
+const repoRoot = "/repo";
+
+/** A watch that never fires, so the fake repo is never watched on disk. */
+function noWatch(): () => void {
+  return () => {};
+}
+
+function loadOrFail(files: RepoFiles): ConfigurationRepo {
+  const loaded = loadRepo(repoRoot, { files });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
   return loaded.value;
 }
 
-function reloadFrom(root: string): () => Either<string, ConfigurationRepo> {
+function reloadFrom(files: RepoFiles): () => Either<string, ConfigurationRepo> {
   return () => {
-    const loaded = loadRepo(root);
+    const loaded = loadRepo(repoRoot, { files });
     return loaded.ok ? right(loaded.value) : left(loaded.error.message);
   };
 }
 
-function startWithRoot(root: string, options: StartWithRootOptions = {}): Promise<RunningHost> {
-  return startHost(loadOrFail(root), {
+function startWithFiles(
+  files: RepoFiles,
+  options: StartWithRootOptions = {},
+): Promise<RunningHost> {
+  return startHost(loadOrFail(files), {
     port: 0,
     token: "test-token",
     save: () => Promise.resolve(right(undefined)),
     ...formFakes(),
     wording: testWording,
-    reload: reloadFrom(root),
+    reload: reloadFrom(files),
     now: fixedNow,
     warn: options.warn ?? (() => {}),
+    watchNotes: noWatch,
   });
 }
 
@@ -79,10 +91,10 @@ function nextStep(
 
 describe("startHost", () => {
   test("the url is http on 127.0.0.1 at the bound port, with a trailing slash", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       expect(host.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
     } finally {
@@ -91,10 +103,10 @@ describe("startHost", () => {
   });
 
   test("GET / answers 200 with an html page that lists a note", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(host.url);
       const body = await response.text();
@@ -107,11 +119,11 @@ describe("startHost", () => {
   });
 
   test("GET /search finds a word in a note's text", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
       "ops/deploy.md": "---\ndescription: Ship it.\n---\nRun the release checklist.\n",
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(`${host.url}search?q=checklist`);
       const body = await response.text();
@@ -124,10 +136,10 @@ describe("startHost", () => {
   });
 
   test("GET /events answers with a text/event-stream", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     const controller = new AbortController();
     try {
       const response = await fetch(new URL("/events", host.url), { signal: controller.signal });
@@ -140,10 +152,10 @@ describe("startHost", () => {
   });
 
   test("a request other than GET gets 405", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(host.url, { method: "POST" });
       expect(response.status).toBe(405);
@@ -153,10 +165,10 @@ describe("startHost", () => {
   });
 
   test("GET of a note path shows that note with 200", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(
         new URL(`/path/${encodeURIComponent("cache/refresh-today.md")}`, host.url),
@@ -170,10 +182,10 @@ describe("startHost", () => {
   });
 
   test("a note path that does not decode gets 400", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(new URL("/path/%E0%A4%A", host.url));
       expect(response.status).toBe(400);
@@ -183,10 +195,10 @@ describe("startHost", () => {
   });
 
   test("a note path with no note or file behind it gets 404", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const response = await fetch(
         new URL(`/path/${encodeURIComponent("cache/missing-note.md")}`, host.url),
@@ -198,10 +210,10 @@ describe("startHost", () => {
   });
 
   test("close ends an open /events stream", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     const controller = new AbortController();
     let closed = false;
     async function closeOnce(): Promise<void> {
@@ -259,7 +271,7 @@ function postBytes(options: PostBytesOptions): Promise<PostAnswer> {
 }
 
 interface PostOptionsFor {
-  root: string;
+  files: RepoFiles;
   calls: Array<{ path: string; text: string; expectedHash: string }>;
 }
 
@@ -278,18 +290,19 @@ function postOptionsFor(options: PostOptionsFor): StartHostOptions {
       return Promise.resolve(right(undefined));
     },
     wording: testWording,
-    reload: reloadFrom(options.root),
+    reload: reloadFrom(options.files),
     now: fixedNow,
     warn: () => {},
+    watchNotes: noWatch,
   };
 }
 
 describe("startHost editor without a bundle (contract)", () => {
   test("the asset gives 404 and the edit page is the plain textarea", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles(repoRoot, {
       "cache/refresh-today.md": noteText("Refresh today."),
     });
-    const host = await startWithRoot(root);
+    const host = await startWithFiles(files);
     try {
       const asset = await fetch(`${host.url}assets/editor.js`);
       expect(asset.status).toBe(404);
@@ -305,8 +318,10 @@ describe("startHost editor without a bundle (contract)", () => {
 
 describe("startHost POST bodies (contract)", () => {
   test("a POST body over 1 MiB gets 413", async () => {
-    const root = await writeTestRepo({ "cache/refresh-today.md": noteText("Refresh today.") });
-    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls: [] }));
+    const files = memoryRepoFiles(repoRoot, {
+      "cache/refresh-today.md": noteText("Refresh today."),
+    });
+    const host = await startHost(loadOrFail(files), postOptionsFor({ files, calls: [] }));
     try {
       const answer = await postBytes({
         baseUrl: host.url,
@@ -320,8 +335,10 @@ describe("startHost POST bodies (contract)", () => {
   });
 
   test("a POST body that is not valid UTF-8 gets 400", async () => {
-    const root = await writeTestRepo({ "cache/refresh-today.md": noteText("Refresh today.") });
-    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls: [] }));
+    const files = memoryRepoFiles(repoRoot, {
+      "cache/refresh-today.md": noteText("Refresh today."),
+    });
+    const host = await startHost(loadOrFail(files), postOptionsFor({ files, calls: [] }));
     try {
       const answer = await postBytes({
         baseUrl: host.url,
@@ -336,9 +353,9 @@ describe("startHost POST bodies (contract)", () => {
 
   test("a good POST reaches save and gets 303 to the note's location", async () => {
     const fileText = noteText("Refresh today.");
-    const root = await writeTestRepo({ "cache/refresh-today.md": fileText });
+    const files = memoryRepoFiles(repoRoot, { "cache/refresh-today.md": fileText });
     const calls: Array<{ path: string; text: string; expectedHash: string }> = [];
-    const host = await startHost(loadOrFail(root), postOptionsFor({ root, calls }));
+    const host = await startHost(loadOrFail(files), postOptionsFor({ files, calls }));
     try {
       const form = new URLSearchParams({
         text: "Refreshed.\n",

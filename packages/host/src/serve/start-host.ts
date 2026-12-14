@@ -20,13 +20,14 @@ import { isAddressInfo } from "./is-address-info.ts";
 import { join } from "node:path";
 import { playgroundPath } from "../playground/playground-query.ts";
 import { readBody } from "./read-body.ts";
-import { readFileSync } from "node:fs";
+import { filesOf } from "@zambil/core/load-repo";
 import { readSearchBodies } from "../search/search-body.ts";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import type { UsageEntry } from "@zambil/core/usage-entry";
 import { usedEvent } from "../usage/used-event.ts";
 import { watchNotes } from "./watch-notes.ts";
+import type { ReadNoteFile } from "../server/host-types.ts";
 
 /** The most bytes a POST body may have: 1 MiB. */
 const maxBodyBytes = 1_048_576;
@@ -66,6 +67,10 @@ export interface StartHostOptions {
   hookHint?: ((note: Note) => string | undefined) | undefined;
   /** The usage log for `/stats`, the note pages and the `used` events; undefined when there is none. */
   usage?: UsageSource | undefined;
+  /** Watches the repo's note files and calls back after a change; defaults to the real folder watch. */
+  watchNotes?: typeof watchNotes | undefined;
+  /** Reads a note file by its path relative to the repo root; defaults to the repo's own files. */
+  readNote?: ReadNoteFile | undefined;
 }
 
 /** A running host: the address to open, whether it listens on loopback only, and how to stop it. */
@@ -131,13 +136,11 @@ export function startHost(
     let catchUpTimer: ReturnType<typeof setTimeout> | undefined;
     let playgroundTurn: Promise<void> = Promise.resolve();
 
-    function readNoteFile(path: string): string | undefined {
-      try {
-        return readFileSync(join(latestRepo.root, path), "utf8");
-      } catch {
-        return undefined;
-      }
+    function readNoteThroughRepo(path: string): string | undefined {
+      const read = filesOf(latestRepo).io.readText(join(latestRepo.root, path));
+      return read.ok ? read.value : undefined;
     }
+    const readNoteFile: ReadNoteFile = options.readNote ?? readNoteThroughRepo;
 
     function routeOptions(): RouteRequestOptions {
       return {
@@ -365,7 +368,7 @@ export function startHost(
       boundLoopback = isLoopback(address.address);
       boundUrlHost = urlHost(address.address);
       latestBodies = readSearchBodies(latestRepo.notes, { read: readNoteFile });
-      stopWatching = watchNotes(repo.root, {
+      stopWatching = (options.watchNotes ?? watchNotes)(repo.root, {
         delayMs: 100,
         onChange: onNoteChange,
         warn: options.warn,
