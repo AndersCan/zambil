@@ -4,7 +4,7 @@ import { left, right } from "@zambil/core/either";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 function expiredNote(name: string, time: Date): Note {
   return {
     kind: "note",
@@ -62,11 +62,13 @@ describe("expiredMatchLines", () => {
 
   test("asks for the expired notes at a moment before any expiry, and gives their lines", async () => {
     const weather = expiredNote("weather", new Date(2025, 11, 31));
-    const root = await writeTestRepo({
-      "weather.md": "---\nexpires: 2025-12-31\n---\n",
-      "sunny.md": "---\ndescription: Sunny days.\n---\n",
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, {
+        "weather.md": "---\nexpires: 2025-12-31\n---\n",
+        "sunny.md": "---\ndescription: Sunny days.\n---\n",
+      }),
     });
-    const repo = loadRepo(root);
     if (!repo.ok) throw new Error(repo.error.message);
     const asked: { now: number; text: string; names: string[] }[] = [];
     const lines = await expiredLinesFor(
@@ -91,8 +93,10 @@ describe("expiredMatchLines", () => {
   });
 
   test("does not search when no note is expired", async () => {
-    const root = await writeTestRepo({ "sunny.md": "---\ndescription: Sunny days.\n---\n" });
-    const repo = loadRepo(root);
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, { "sunny.md": "---\ndescription: Sunny days.\n---\n" }),
+    });
     if (!repo.ok) throw new Error(repo.error.message);
     let searches = 0;
     const lines = await expiredLinesFor(
@@ -106,8 +110,10 @@ describe("expiredMatchLines", () => {
   });
 
   test("gives no lines when the second search fails, so the rest of the output is kept", async () => {
-    const root = await writeTestRepo({ "weather.md": "---\nexpires: 2025-12-31\n---\n" });
-    const repo = loadRepo(root);
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, { "weather.md": "---\nexpires: 2025-12-31\n---\n" }),
+    });
     if (!repo.ok) throw new Error(repo.error.message);
     const lines = await expiredLinesFor(
       (): ReturnType<SearchNotes> => Promise.resolve(left("model broke")),
