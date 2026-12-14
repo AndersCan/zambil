@@ -1,34 +1,54 @@
 import { blockingEntry, checkNotesFolder } from "./check-notes-folder.ts";
 import { describe, expect, test } from "vite-plus/test";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import type { CliConfig } from "../config.ts";
-import { join } from "node:path";
 import { quoteArgument } from "@zambil/core/quote-argument";
-import { tmpdir } from "node:os";
+import { right } from "@zambil/core/either";
 
-/** A home folder whose config file names `repo` as the notes folder, and the config that runs against it. */
-async function configWithRepo(repo: string): Promise<CliConfig> {
-  const home = await mkdtemp(join(tmpdir(), "zambil-notes-folder-"));
-  const configFolder = join(home, ".config", "zambil");
-  await mkdir(configFolder, { recursive: true });
-  await writeFile(join(configFolder, "config.json"), JSON.stringify({ repo }));
-  const environment = { home, workingFolder: home };
-  return { environment, variables: { CLAUDE_CONFIG_DIR: join(home, ".claude") }, searchPath: [] };
+/** A config whose notes folder is `repo`, and a fake disk that holds the entries in `entries`. */
+function fakeSetup(repo: string, entries: Set<string>) {
+  const config: CliConfig = {
+    environment: { home: "/fake/home", workingFolder: "/fake/home" },
+    variables: { CLAUDE_CONFIG_DIR: "/fake/home/.claude" },
+    searchPath: [],
+  };
+  const files = {
+    exists: (candidate: string) => entries.has(candidate),
+    entryExists: (candidate: string) => entries.has(candidate),
+  };
+  function locate() {
+    return right({ root: repo, source: "user-config" as const, written: repo });
+  }
+  function open() {
+    return { ok: false as const, error: `The configuration repo ${repo} is not a folder.` };
+  }
+  return { config, files, locate, open };
 }
 
 describe("checkNotesFolder", () => {
-  test("moves a file in the notes folder's place to a free name, quoting the whole path", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "zambil-notes-"));
-    const repo = join(dir, "my notes");
-    await writeFile(repo, "not a folder\n");
-    await writeFile(`${repo}.mine`, "older backup\n");
-    const config = await configWithRepo(repo);
-    const { result } = checkNotesFolder(config, { repoFlag: undefined });
+  test("moves a file in the notes folder's place to a free name, quoting the whole path", () => {
+    const repo = "/fake/notes/my notes";
+    const entries = new Set([repo, `${repo}.mine`]);
+    const { config, files, locate, open } = fakeSetup(repo, entries);
+    const { result } = checkNotesFolder(config, { repoFlag: undefined, files, locate, open });
     expect(result.fixes).toEqual([
       'zambil init "${NEW_FOLDER:?set NEW_FOLDER to the new folder first}"   # if you moved the folder',
       `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
     ]);
-    expect(await readFile(`${repo}.mine`, "utf8")).toBe("older backup\n");
+    expect(entries.has(`${repo}.mine`)).toBe(true);
+  });
+
+  test("skips a dangling symlink in the backup name, since it still takes the name", () => {
+    const repo = "/fake/notes/my notes";
+    const entries = new Set([repo, `${repo}.mine`]);
+    const { config, locate, open } = fakeSetup(repo, entries);
+    const files = {
+      exists: (candidate: string) => candidate === repo,
+      entryExists: (candidate: string) => entries.has(candidate),
+    };
+    const { result } = checkNotesFolder(config, { repoFlag: undefined, files, locate, open });
+    expect(result.fixes?.[1]).toBe(
+      `mv ${quoteArgument(repo)} ${quoteArgument(`${repo}.mine.1`)}   # move the file out of the way, then run zambil init to start over`,
+    );
   });
 });
 

@@ -1,18 +1,32 @@
 import type { CheckResult } from "./check-result.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import type { Either } from "@zambil/core/either";
 import { dirname } from "node:path";
 import { existsSync, lstatSync } from "node:fs";
 import { freeBackupName } from "./free-backup-name.ts";
 import { isNever } from "@zambil/core/is-never";
 import { locateRepo } from "@zambil/core/locate-repo";
 import { openRepo } from "../open-repo.ts";
+import type { OpenRepoOptions } from "../open-repo.ts";
 import { quoteArgument } from "@zambil/core/quote-argument";
-import type { RepoLocation } from "@zambil/core/locate-repo";
+import type { LocateRepoError, LocateRepoOptions, RepoLocation } from "@zambil/core/locate-repo";
 
-/** The `--repo` flag that the user gave, if any. */
+/** The disk checks that the fixes make. A test passes a fake. */
+export interface NotesFolderFiles {
+  exists: (candidate: string) => boolean;
+  entryExists: (candidate: string) => boolean;
+}
+
+/** The `--repo` flag that the user gave, if any, and the seams that a test replaces. */
 export interface CheckNotesFolderOptions {
   repoFlag: string | undefined;
+  /** The disk checks for the fixes; the real disk when not given. */
+  files?: NotesFolderFiles;
+  /** Finds the notes folder; the real locate when not given. */
+  locate?: (options: LocateRepoOptions) => Either<LocateRepoError, RepoLocation>;
+  /** Opens the notes folder; the real open when not given. */
+  open?: (options: OpenRepoOptions) => Either<string, ConfigurationRepo>;
 }
 
 /** The result for the report, and the repo for the checks that need it. */
@@ -27,8 +41,7 @@ const NEW_FOLDER_INIT =
 
 interface SourceFixesOptions {
   notAFolder: boolean;
-  exists: (candidate: string) => boolean;
-  entryExists: (candidate: string) => boolean;
+  files: NotesFolderFiles;
 }
 
 interface BlockingEntryOptions {
@@ -45,6 +58,12 @@ export function blockingEntry(path: string, options: BlockingEntryOptions): stri
   return candidate;
 }
 
+/** The real disk checks for the fixes. */
+const unsafeNotesFolderFiles: NotesFolderFiles = {
+  exists: (candidate) => existsSync(candidate),
+  entryExists: (candidate) => unsafeEntryExists(candidate),
+};
+
 /** Whether anything sits at the path, a dangling symlink included. */
 function unsafeEntryExists(candidate: string): boolean {
   try {
@@ -54,19 +73,16 @@ function unsafeEntryExists(candidate: string): boolean {
   }
 }
 
-/** Whether a file or folder resolves at the path. */
-function unsafeExists(candidate: string): boolean {
-  return existsSync(candidate);
-}
-
 function sourceFixes(location: RepoLocation, options: SourceFixesOptions): string[] {
   const { source } = location;
   switch (source) {
     case "user-config": {
       if (options.notAFolder) {
-        const blocking = blockingEntry(location.root, { exists: options.exists });
+        const blocking = blockingEntry(location.root, { exists: options.files.exists });
         const quoted = quoteArgument(blocking);
-        const backup = quoteArgument(freeBackupName(blocking, { exists: options.entryExists }));
+        const backup = quoteArgument(
+          freeBackupName(blocking, { exists: options.files.entryExists }),
+        );
         return [
           NEW_FOLDER_INIT,
           `mv ${quoted} ${backup}   # move the file out of the way, then run zambil init to start over`,
@@ -79,9 +95,11 @@ function sourceFixes(location: RepoLocation, options: SourceFixesOptions): strin
     case "flag": {
       const folder = quoteArgument(location.root);
       if (options.notAFolder) {
-        const blocking = blockingEntry(location.root, { exists: options.exists });
+        const blocking = blockingEntry(location.root, { exists: options.files.exists });
         const moved = quoteArgument(blocking);
-        const backup = quoteArgument(freeBackupName(blocking, { exists: options.entryExists }));
+        const backup = quoteArgument(
+          freeBackupName(blocking, { exists: options.files.entryExists }),
+        );
         return [
           `mv ${moved} ${backup}   # move the file out of the way, then create the folder`,
           `mkdir -p ${folder}   # or run zambil doctor --repo <the right folder>`,
@@ -100,7 +118,10 @@ export function checkNotesFolder(
   options: CheckNotesFolderOptions,
 ): NotesFolderCheck {
   const { repoFlag } = options;
-  const located = locateRepo({ flag: repoFlag, environment: config.environment });
+  const locate = options.locate ?? locateRepo;
+  const open = options.open ?? openRepo;
+  const files = options.files ?? unsafeNotesFolderFiles;
+  const located = locate({ flag: repoFlag, environment: config.environment });
   if (!located.ok) {
     const result: CheckResult = {
       level: "skip",
@@ -108,7 +129,7 @@ export function checkNotesFolder(
     };
     return { result, repo: undefined };
   }
-  const opened = openRepo({ flag: repoFlag, config });
+  const opened = open({ flag: repoFlag, config });
   if (opened.ok) {
     const { root, notes } = opened.value;
     const count = notes.length === 1 ? "1 note" : `${notes.length} notes`;
@@ -119,10 +140,6 @@ export function checkNotesFolder(
   }
   const [text = "", ...details] = opened.error.split("\n");
   const notAFolder = text === `The configuration repo ${located.value.root} is not a folder.`;
-  const fixes = sourceFixes(located.value, {
-    notAFolder,
-    exists: unsafeExists,
-    entryExists: unsafeEntryExists,
-  });
+  const fixes = sourceFixes(located.value, { notAFolder, files });
   return { result: { level: "fail", text, details, fixes }, repo: undefined };
 }

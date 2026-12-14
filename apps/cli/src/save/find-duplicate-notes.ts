@@ -14,11 +14,12 @@ import type { NoteSearch } from "@zambil/embed/open-note-search";
  */
 export const duplicateScore = 0.8;
 
-/** The repo before the save, the startup config, and the moment that decides which notes are expired. */
+/** The repo before the save, the startup config, the moment that decides which notes are expired, and the I/O ports (the real ones when not given). */
 export interface FindDuplicateNotesOptions {
   repo: ConfigurationRepo;
   config: CliConfig;
   now: Date;
+  ports?: DuplicateSearchPorts;
 }
 
 /** The notes a description is scored against: the notes of `repo`. */
@@ -93,7 +94,7 @@ export async function findDuplicateNotes(
   description: string,
   options: FindDuplicateNotesOptions,
 ): Promise<NoteScore[]> {
-  const search = await openDuplicateSearch(options);
+  const search = await openDuplicateSearch(options, options.ports);
   if (search === undefined) return [];
   return search(description, { repo: options.repo });
 }
