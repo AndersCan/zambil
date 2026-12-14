@@ -17,4 +17,20 @@ describe("checkFolder", () => {
       onMissing: "new/folder",
     });
   });
+
+  test("refuses a skill folder, and accepts a plain folder", () => {
+    const files = memoryRepoFiles(root, {
+      "skills/release/SKILL.md": "S",
+      "guides/a.md": "A",
+    });
+    const onSkill = checkFolder("skills/release", { root, files });
+    const onPlain = checkFolder("guides", { root, files });
+    expect({
+      onSkill: onSkill.ok ? "accepted" : onSkill.error,
+      onPlain: onPlain.ok ? onPlain.value : onPlain.error,
+    }).toEqual({
+      onSkill: expect.stringContaining("is a skill folder"),
+      onPlain: "guides",
+    });
+  });
 });
