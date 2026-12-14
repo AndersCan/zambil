@@ -8,6 +8,7 @@ import { answerHook } from "../hook-engine/answer-hook.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { findProjectPlace } from "@zambil/core/project-place";
+import type { ProjectPlaceFiles } from "@zambil/core/project-place";
 import type { HookInput } from "@zambil/core/harness";
 import { isScoped } from "@zambil/core/applies-in-place";
 import type { Note } from "@zambil/core/note";
@@ -36,6 +37,8 @@ export interface RunPreviewOptions {
   clock: () => number;
   startMs: number;
   findSimilar: FindSimilar;
+  /** The disk actions that find the project of the folder. The real disk by default; a test passes an in-memory fake. */
+  placeFiles?: ProjectPlaceFiles | undefined;
 }
 
 /** The preview, and the problems to show the user, each one sentence with no `zambil preview:` prefix. */
@@ -53,8 +56,9 @@ export async function runPreview(
   options: RunPreviewOptions,
 ): Promise<PreviewResult> {
   const { now, clock, startMs, environment, indexCommand } = options;
+  const placeFilesOption = options.placeFiles === undefined ? {} : { files: options.placeFiles };
   const place = repo.notes.some((note) => isScoped(note))
-    ? findProjectPlace(options.folder, { home: environment.home })
+    ? findProjectPlace(options.folder, { home: environment.home, ...placeFilesOption })
     : undefined;
   const placed = place === undefined ? {} : { place };
 

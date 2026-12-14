@@ -1,41 +1,29 @@
-import { afterEach, describe, expect, test } from "vite-plus/test";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { describe, expect, test } from "vite-plus/test";
+import { basename, dirname } from "node:path";
 import { previewCommand, runPreviewCommand } from "./preview-command.ts";
-import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const USAGE_LINE = "Usage: zambil preview [--repo <path>] [--cwd <folder>] [--] <prompt>...";
 const TOOK = /\nTook \d+ ms, \d+ ms of it to find similar notes\.\n$/;
-const createdFolders: string[] = [];
 
-afterEach(async () => {
-  await Promise.all(
-    createdFolders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })),
-  );
-});
-
-/** A notes repo with one note, a working folder with a subfolder `sub`, and empty support folders. */
-async function createScenario() {
-  const root = await mkdtemp(join(tmpdir(), "zambil-preview-unit-"));
-  createdFolders.push(root);
-  const repo = join(root, "notes");
-  const workingFolder = join(root, "work");
-  const environment = {
-    home: join(root, "home"),
+/** A memory notes repo at /repo with one note, and a working folder that exists: this test's own folder, read only. */
+function createScenario(workingFolder = import.meta.dirname) {
+  return {
+    repo: "/repo",
     workingFolder,
-    cacheHome: join(root, "cache"),
-    configHome: join(root, "config"),
+    environment: {
+      home: "/home/ada",
+      workingFolder,
+      cacheHome: "/cache",
+      configHome: "/config",
+    },
+    files: memoryRepoFiles("/repo", {
+      "deploy.md": "---\ndescription: How to deploy.\n---\n\nDeploy.\n",
+    }),
   };
-  await Promise.all(
-    [repo, join(workingFolder, "sub"), environment.home, environment.cacheHome].map((folder) =>
-      mkdir(folder, { recursive: true }),
-    ),
-  );
-  await writeFile(join(repo, "deploy.md"), "---\ndescription: How to deploy.\n---\n\nDeploy.\n");
-  return { repo, workingFolder, environment };
 }
 
-type Scenario = Awaited<ReturnType<typeof createScenario>>;
+type Scenario = ReturnType<typeof createScenario>;
 
 interface RunOptions {
   args: string[];
@@ -57,6 +45,7 @@ async function run(scenario: Scenario, options: RunOptions) {
       },
     },
     now: new Date("2026-12-09T12:00:00Z"),
+    files: scenario.files,
   });
   return { code, stdout, stderr };
 }
@@ -75,7 +64,7 @@ describe("zambil preview command", () => {
   });
 
   test("a prompt that is a slash command reads as no text, so no similarity problem is printed", async () => {
-    const scenario = await createScenario();
+    const scenario = createScenario();
     const result = await run(scenario, { args: ["--repo", scenario.repo, "/clear"] });
     expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
       code: 0,
@@ -85,12 +74,12 @@ describe("zambil preview command", () => {
   });
 
   test("--cwd with a relative folder resolves against the working folder", async () => {
-    const scenario = await createScenario();
+    const scenario = createScenario(dirname(import.meta.dirname));
     const relative = await run(scenario, {
-      args: ["--cwd", "sub", "--repo", scenario.repo, "fix"],
+      args: ["--cwd", basename(import.meta.dirname), "--repo", scenario.repo, "fix"],
     });
     const absolute = await run(scenario, {
-      args: ["--cwd", join(scenario.workingFolder, "sub"), "--repo", scenario.repo, "fix"],
+      args: ["--cwd", import.meta.dirname, "--repo", scenario.repo, "fix"],
     });
     expect({ code: relative.code, stdout: relative.stdout.replace(/Took .*\n$/, "") }).toEqual({
       code: absolute.code,
@@ -100,8 +89,8 @@ describe("zambil preview command", () => {
   });
 
   test("a prompt with only --cwd and no words still reports the empty prompt before the folder", async () => {
-    const scenario = await createScenario();
-    const result = await run(scenario, { args: ["--cwd", join(scenario.workingFolder, "sub")] });
+    const scenario = createScenario();
+    const result = await run(scenario, { args: ["--cwd", import.meta.dirname] });
     expect(result).toEqual({
       code: 2,
       stdout: "",
@@ -110,7 +99,7 @@ describe("zambil preview command", () => {
   });
 
   test("a value for an option that needs one and is missing gives the parse error with exit 2", async () => {
-    const scenario = await createScenario();
+    const scenario = createScenario();
     const result = await run(scenario, { args: ["--repo", scenario.repo, "--cwd"] });
     expect({
       code: result.code,
@@ -120,15 +109,15 @@ describe("zambil preview command", () => {
   });
 
   test("a repo that cannot be opened writes nothing to standard output", async () => {
-    const scenario = await createScenario();
+    const scenario = createScenario();
     const result = await run(scenario, {
-      args: ["--repo", join(scenario.workingFolder, "missing"), "fix"],
+      args: ["--repo", `${scenario.workingFolder}/missing`, "fix"],
     });
     expect({ code: result.code, stdout: result.stdout }).toEqual({ code: 2, stdout: "" });
   });
 
   test("a successful run prints the timing line last and nothing on the usage path", async () => {
-    const scenario = await createScenario();
+    const scenario = createScenario();
     const result = await run(scenario, { args: ["--repo", scenario.repo, "fix", "z:deploy"] });
     expect({ code: result.code, stdout: result.stdout.split("\n").at(-2) }).toEqual({
       code: 0,
