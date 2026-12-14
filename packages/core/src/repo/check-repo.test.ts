@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
 import { checkRepo } from "./check-repo.ts";
 import { fileURLToPath } from "node:url";
-import { loadRepo } from "./load-repo.ts";
-import { writeTestRepo } from "./write-test-repo.ts";
+import { loadRepo, type LoadRepoOptions } from "./load-repo.ts";
+import { memoryRepoFiles } from "./memory-repo-files.ts";
 
-function problemsIn(root: string) {
-  const loaded = loadRepo(root);
+function problemsIn(root: string, options: LoadRepoOptions = {}) {
+  const loaded = loadRepo(root, options);
   return loaded.ok ? checkRepo(loaded.value) : loaded.error;
 }
 
@@ -15,13 +15,14 @@ describe("checkRepo", () => {
     expect(problemsIn(sampleRepo)).toEqual([]);
   });
 
-  test("warns once about a `tools` property, and leaves an agent file's own `tools` alone", async () => {
-    const root = await writeTestRepo({
+  test("warns once about a `tools` property, and leaves an agent file's own `tools` alone", () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "a.md": "---\ntools: [Edit]\n---\n",
       "b.md": "---\ntools:\n---\n",
       "agents/c.md": "---\nagent: true\ndescription: Reviews.\ntools: Read\n---\n",
     });
-    expect(problemsIn(root)).toEqual([
+    expect(problemsIn(root, { files })).toEqual([
       {
         severity: "warning",
         path: "a.md",
@@ -35,14 +36,15 @@ describe("checkRepo", () => {
     ]);
   });
 
-  test("reports a missing script and a missing when-expired note, sorted by path", async () => {
-    const root = await writeTestRepo({
+  test("reports a missing script and a missing when-expired note, sorted by path", () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "z/backup.md": "---\nscript: backup.sh\n---\n",
       "a/today.md": "---\nexpires: 2026-11-28\nwhen-expired: '[[refresh]]'\n---\n",
       "m/dup.md": "",
       "b/dup.md": "",
     });
-    expect(problemsIn(root)).toEqual([
+    expect(problemsIn(root, { files })).toEqual([
       {
         severity: "error",
         path: "a/today.md",
