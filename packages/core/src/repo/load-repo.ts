@@ -10,6 +10,8 @@ import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNoteFiles } from "../note-cache/parse-note-files.ts";
 import { readFolder } from "./read-folder.ts";
 import { resolve } from "node:path";
+import { unsafeFolderState } from "../write/unsafe-folder-state.ts";
+import { writeNoteFile } from "../write/write-note-file.ts";
 
 /** Why the repo root could not be read: nothing is at the path, a file is there, or reading it failed. */
 export type LoadRepoErrorKind = "missing-root" | "not-a-folder" | "unreadable-root";
@@ -22,7 +24,13 @@ export interface LoadRepoError {
 }
 
 /** The real disk, for a repo that is not in memory. */
-export const unsafeDiskRepoFiles: RepoFiles = { readFolder, io: nodeNoteFilesIo, isFile };
+export const unsafeDiskRepoFiles: RepoFiles = {
+  readFolder,
+  io: nodeNoteFilesIo,
+  isFile,
+  folderState: unsafeFolderState,
+  writeNote: writeNoteFile,
+};
 
 /** Where a loaded repo reads its files. A repo built without them reads the real disk. */
 export function filesOf(repo: Pick<ConfigurationRepo, "files">): RepoFiles {

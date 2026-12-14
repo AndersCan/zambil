@@ -4,6 +4,7 @@ import { addedRepoErrors } from "./added-repo-errors.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { editFrontmatter } from "./edit-frontmatter.ts";
 import type { Either } from "../either.ts";
+import { filesOf } from "../repo/load-repo.ts";
 import { findNote } from "../repo/find-note.ts";
 import { isDeepStrictEqual } from "node:util";
 import { isNever } from "../is-never.ts";
@@ -19,7 +20,6 @@ import type { PropertyEdit } from "./edit-frontmatter.ts";
 import type { SaveTarget } from "./find-save-target.ts";
 import { splitFrontmatter } from "../properties/split-frontmatter.ts";
 import { splitYamlBlocks } from "./edit-frontmatter.ts";
-import { writeNoteFile } from "./write-note-file.ts";
 
 /** `create` writes a new note, `rewrite` changes an existing one, `replace` writes the whole file of one, `verify` gives it a new `expires` date only. */
 export type SaveMode = "create" | "rewrite" | "replace" | "verify";
@@ -452,7 +452,10 @@ export function saveNote(
   if (!reviewed.ok) return reviewed;
   const { path } = target.value.file;
   const mode = request.mode === "create" ? "create" : "replace";
-  const written = writeNoteFile(join(options.repo.root, path), { text: text.value, mode });
+  const written = filesOf(options.repo).writeNote(join(options.repo.root, path), {
+    text: text.value,
+    mode,
+  });
   if (!written.ok) {
     const reason = describeError(written.error);
     return invalid(`zambil cannot write ${path}: ${reason}`);

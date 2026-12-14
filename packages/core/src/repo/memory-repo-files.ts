@@ -1,6 +1,11 @@
 import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
-import type { FolderEntry, RepoFiles } from "./repo-file-access.ts";
+import type {
+  FolderEntry,
+  FolderState,
+  RepoFiles,
+  WriteNoteFileOptions,
+} from "./repo-file-access.ts";
 
 /** The time of every file in a memory repo, far enough in the past that the note cache treats it as settled. */
 const settledMs = Date.UTC(2020, 0, 1);
@@ -61,9 +66,30 @@ export function memoryRepoFiles(root: string, files: Record<string, string>): Re
     );
   }
 
+  // A folder is the root or any folder implied by a file path. A memory repo has no links.
+  function folderState(path: string): FolderState {
+    const key = keyOf(path);
+    if (texts.has(key)) return "other";
+    if (childrenOf(path).ok) return "folder";
+    return "missing";
+  }
+
+  function writeNote(path: string, options: WriteNoteFileOptions): Either<unknown, true> {
+    const key = keyOf(path);
+    if (options.mode === "create" && texts.has(key)) {
+      return left(
+        Object.assign(new Error(`EEXIST: file already exists, open '${path}'`), { code: "EEXIST" }),
+      );
+    }
+    texts.set(key, options.text);
+    return right(true);
+  }
+
   return {
     readFolder,
     isFile: (path) => texts.has(keyOf(path)),
+    folderState,
+    writeNote,
     io: {
       readText(path) {
         const text = texts.get(keyOf(path));
