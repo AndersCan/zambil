@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { loadRepo } from "./load-repo.ts";
+import { filesOf, loadRepo, unsafeDiskRepoFiles } from "./load-repo.ts";
 import { memoryRepoFiles } from "./memory-repo-files.ts";
 
 const root = "/zambil/repo";
@@ -36,5 +36,17 @@ describe("loadRepo", () => {
       return loaded.ok ? "loaded" : loaded.error.kind;
     });
     expect(kinds).toEqual(["missing-root", "not-a-folder"]);
+  });
+
+  test("returns the files object it was given as repo.files", () => {
+    const files = memoryRepoFiles(root, { "notes/a.md": "A note." });
+    const loaded = loadRepo(root, { files });
+    expect(loaded.ok && loaded.value.files).toBe(files);
+  });
+
+  test("filesOf gives the repo's own files, and the real disk for a repo without them", () => {
+    const files = memoryRepoFiles(root, { "notes/a.md": "A note." });
+    expect(filesOf({ files })).toBe(files);
+    expect(filesOf({})).toBe(unsafeDiskRepoFiles);
   });
 });

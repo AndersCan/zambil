@@ -1,7 +1,7 @@
 import { left, right } from "../either.ts";
 import { createHash } from "node:crypto";
 import type { Either } from "../either.ts";
-import type { NoteFilesIo } from "./note-files-io.ts";
+import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
@@ -16,6 +16,7 @@ export const parserSharedFiles = [
   "../repo/configuration-repo.ts",
   "../repo/find-note.ts",
   "../repo/index-names.ts",
+  "../repo/repo-file-access.ts",
 ];
 
 /**

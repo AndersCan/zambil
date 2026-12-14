@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { FolderEntry } from "./find-note-files.ts";
+import type { FolderEntry } from "./repo-file-access.ts";
 import { memoryRepoFiles } from "./memory-repo-files.ts";
 
 const root = "/zambil/repo";
@@ -75,5 +75,13 @@ describe("memoryRepoFiles", () => {
         ["new.md", true, false],
       ],
     });
+  });
+
+  test("says whether a path is a file: a folder implied by file paths and a missing path are not", () => {
+    const files = memoryRepoFiles(root, { "a.md": "A", "sub/b.md": "B" });
+    const checks = [`${root}/a.md`, `${root}/sub`, `${root}/missing.md`].map((path) =>
+      files.isFile(path),
+    );
+    expect(checks).toEqual([true, false, false]);
   });
 });

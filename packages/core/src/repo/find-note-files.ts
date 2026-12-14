@@ -5,18 +5,12 @@ import { join } from "node:path";
 import type { NoteFile } from "../note/note-file.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { readFolder as readRealFolder } from "./read-folder.ts";
+import type { FolderEntry } from "./repo-file-access.ts";
 
 /** The note files of a repo, sorted by path, and the folders that could not be read. */
 export interface FoundNoteFiles {
   files: NoteFile[];
   problems: NoteProblem[];
-}
-
-/** One entry of a folder: its name, and whether it is a file or a folder. A `Dirent` fits it. */
-export interface FolderEntry {
-  name: string;
-  isFile(): boolean;
-  isDirectory(): boolean;
 }
 
 interface WalkOptions {

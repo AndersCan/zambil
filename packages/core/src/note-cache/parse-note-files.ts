@@ -4,7 +4,7 @@ import type { CachedNote } from "./parse-note-cache.ts";
 import type { Either } from "../either.ts";
 import type { Note } from "../note/note.ts";
 import type { NoteFile } from "../note/note-file.ts";
-import type { NoteFilesIo } from "./note-files-io.ts";
+import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNote } from "../note/parse-note.ts";
 import { parserKey } from "./parser-key.ts";

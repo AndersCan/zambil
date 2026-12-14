@@ -1,26 +1,27 @@
 import { describe, expect, test } from "vite-plus/test";
 import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { loadRepo } from "../repo/load-repo.ts";
-import { writeTestRepo } from "../repo/write-test-repo.ts";
+import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
-async function linksIn(text: string) {
-  const root = await writeTestRepo({
+function linksIn(text: string) {
+  const root = "/repo";
+  const files = memoryRepoFiles(root, {
     "Sub/host.md": "host\n",
     "Sub/other.md": "other\n",
   });
-  const loaded = loadRepo(root);
+  const loaded = loadRepo(root, { files });
   if (!loaded.ok) throw loaded.error;
   return findMarkdownLinks(text, { notePath: "Sub/host.md", repo: loaded.value });
 }
 
 describe("findMarkdownLinks with backslash escapes in the destination", () => {
-  test("unescapes an escaped < in an angle destination", async () => {
-    const links = await linksIn(String.raw`[a](<Sub/other\<.md>) [b](<Sub/x.md>)`);
+  test("unescapes an escaped < in an angle destination", () => {
+    const links = linksIn(String.raw`[a](<Sub/other\<.md>) [b](<Sub/x.md>)`);
     expect(links.map((link) => link.target.name)).toEqual(["other<", "x"]);
   });
 
-  test("keeps a backslash before a non-punctuation character", async () => {
-    const links = await linksIn(String.raw`[d](<Sub/a\b.md>)`);
+  test("keeps a backslash before a non-punctuation character", () => {
+    const links = linksIn(String.raw`[d](<Sub/a\b.md>)`);
     expect(links.map((link) => link.target.name)).toEqual([String.raw`a\b`]);
   });
 });

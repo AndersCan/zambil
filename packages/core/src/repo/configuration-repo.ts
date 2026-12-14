@@ -1,5 +1,6 @@
 import type { Note } from "../note/note.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
+import type { RepoFiles } from "./repo-file-access.ts";
 
 /** Whether a name in the index is a note's filename or one of its aliases. */
 export type NameSource = "name" | "alias";
@@ -19,4 +20,6 @@ export interface ConfigurationRepo {
   notes: Note[];
   names: NameIndex;
   problems: NoteProblem[];
+  /** Where the repo's files are read; loadRepo sets it. Without it, the real disk. */
+  files?: RepoFiles;
 }

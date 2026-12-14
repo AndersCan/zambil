@@ -1,7 +1,7 @@
 import { codeSpans, isInSpan } from "../properties/code-spans.ts";
 import { join, posix } from "node:path";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
-import { isFile } from "../repo/is-file.ts";
+import { filesOf } from "../repo/load-repo.ts";
 import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
 import type { Wikilink } from "./find-wikilinks.ts";
 import type { WikilinkTarget } from "./parse-wikilink-target.ts";
@@ -15,7 +15,7 @@ const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 /** The repo that the links resolve in, and the path of the note that holds them. */
 export interface MarkdownLinkOptions {
   notePath: string;
-  repo: Pick<ConfigurationRepo, "root" | "notes">;
+  repo: Pick<ConfigurationRepo, "files" | "root" | "notes">;
 }
 
 function decode(text: string): string {
@@ -91,7 +91,7 @@ function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | 
     options.repo.notes.find((known) => known.path.toLowerCase() === lowered);
   if (note === undefined) {
     if (isSkippedPlace(candidate) || isInSkillFolder(candidate, options)) return undefined;
-    if (isFile(join(options.repo.root, candidate))) return undefined;
+    if (filesOf(options.repo).isFile(join(options.repo.root, candidate))) return undefined;
   }
   const name = note?.name ?? nameOfPath(candidate);
   const sub = parseWikilinkTarget(fragment === "" ? "" : `#${fragment}`);

@@ -3,7 +3,7 @@ import { formatNoteCache, parseNoteCache } from "./parse-note-cache.ts";
 import { createHash } from "node:crypto";
 import type { Either } from "../either.ts";
 import { join } from "node:path";
-import type { NoteFilesIo } from "./note-files-io.ts";
+import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import { right } from "../either.ts";
 
 /** The zambil cache folder. */

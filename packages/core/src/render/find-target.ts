@@ -30,7 +30,7 @@ export type SuggestMode = "closest" | "none";
 
 /** The repo and the clock to resolve against, what to do with an expired note, and whether to suggest a name. */
 export interface FindTargetOptions {
-  repo: Pick<ConfigurationRepo, "names" | "root">;
+  repo: Pick<ConfigurationRepo, "files" | "names" | "root">;
   now: Date;
   expired: ExpiredMode;
   suggest: SuggestMode;
@@ -86,7 +86,7 @@ export function findTarget(target: WikilinkTarget, options: FindTargetOptions): 
     case "found": {
       const { note } = resolution;
       const expiry = resolution.kind === "expired" ? "expired" : "current";
-      const content = readNoteContent(note, { root: options.repo.root });
+      const content = readNoteContent(note, { root: options.repo.root, files: options.repo.files });
       if (!content.ok) return { kind: "unresolved", reason: content.error };
       const lines = selectSection(scanLines(content.value), target.subpath);
       if (lines === undefined) return { kind: "unresolved", reason: missingSection(note, target) };

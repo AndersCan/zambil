@@ -1,11 +1,11 @@
 import { left, right } from "../either.ts";
 import type { ConfigurationRepo } from "./configuration-repo.ts";
 import type { Either } from "../either.ts";
-import type { FolderEntry } from "./find-note-files.ts";
 import { findNoteFiles } from "./find-note-files.ts";
 import { indexNames } from "./index-names.ts";
-import type { NoteFilesIo } from "../note-cache/note-files-io.ts";
+import { isFile } from "./is-file.ts";
 import { nodeNoteFilesIo } from "../note-cache/note-files-io.ts";
+import type { RepoFiles } from "./repo-file-access.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNoteFiles } from "../note-cache/parse-note-files.ts";
 import { readFolder } from "./read-folder.ts";
@@ -21,14 +21,13 @@ export interface LoadRepoError {
   message: string;
 }
 
-/** Where a repo's folders and files come from: the folders it lists, and the file actions it reads and writes. */
-export interface RepoFiles {
-  readFolder: (path: string) => Either<unknown, FolderEntry[]>;
-  io: NoteFilesIo;
-}
-
 /** The real disk, for a repo that is not in memory. */
-const unsafeDiskRepoFiles: RepoFiles = { readFolder, io: nodeNoteFilesIo };
+export const unsafeDiskRepoFiles: RepoFiles = { readFolder, io: nodeNoteFilesIo, isFile };
+
+/** Where a loaded repo reads its files. A repo built without them reads the real disk. */
+export function filesOf(repo: Pick<ConfigurationRepo, "files">): RepoFiles {
+  return repo.files ?? unsafeDiskRepoFiles;
+}
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -83,5 +82,5 @@ export function loadRepo(
 
   const indexed = indexNames(notes);
   problems.push(...indexed.problems);
-  return right({ root: absoluteRoot, notes, names: indexed.names, problems });
+  return right({ root: absoluteRoot, notes, names: indexed.names, problems, files });
 }

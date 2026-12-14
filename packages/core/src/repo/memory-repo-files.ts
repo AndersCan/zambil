@@ -1,7 +1,6 @@
 import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
-import type { FolderEntry } from "./find-note-files.ts";
-import type { RepoFiles } from "./load-repo.ts";
+import type { FolderEntry, RepoFiles } from "./repo-file-access.ts";
 
 /** The time of every file in a memory repo, far enough in the past that the note cache treats it as settled. */
 const settledMs = Date.UTC(2020, 0, 1);
@@ -64,6 +63,7 @@ export function memoryRepoFiles(root: string, files: Record<string, string>): Re
 
   return {
     readFolder,
+    isFile: (path) => texts.has(keyOf(path)),
     io: {
       readText(path) {
         const text = texts.get(keyOf(path));
