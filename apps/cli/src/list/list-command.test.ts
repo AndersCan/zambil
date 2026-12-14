@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { listCommand } from "./list-command.ts";
-import type { RepoFiles } from "@zambil/core/load-repo";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 async function run(args: string[], files: RepoFiles) {

@@ -1,4 +1,4 @@
-import type { RepoFiles } from "@zambil/core/load-repo";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import type { CliConfig } from "./config.ts";
 
 /** 0: done. 1: the command ran and found a problem, such as an invalid note. 2: wrong usage or no repo. */

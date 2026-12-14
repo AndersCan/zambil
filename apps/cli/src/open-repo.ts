@@ -6,7 +6,8 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { isNever } from "@zambil/core/is-never";
 import { loadRepo } from "@zambil/core/load-repo";
-import type { LoadRepoError, RepoFiles } from "@zambil/core/load-repo";
+import type { LoadRepoError } from "@zambil/core/load-repo";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { locateRepo } from "@zambil/core/locate-repo";
 import { userConfigPath } from "@zambil/core/locate-repo";
 
