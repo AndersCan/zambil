@@ -15,7 +15,7 @@ import { contentHash } from "../edit/content-hash.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import { renamePage } from "./rename-form.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const token = "test-token";
 const noteFile = "notes/a b.md";
@@ -29,12 +29,13 @@ const refusedAnswer: Either<SaveRefused, string> = {
   error: { kind: "refused", message: refusedMessage },
 };
 
-async function loadNotes(): Promise<readonly Note[]> {
-  const root = await writeTestRepo({
-    "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
-    "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+function loadNotes(): readonly Note[] {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+      "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value.notes;
 }
@@ -128,8 +129,8 @@ function renameThenChange(options: RenameThenChangeOptions): RenameNoteText {
 }
 
 describe("routeRenamePage", () => {
-  test("gives the note and a form that holds its name and the hash of its file", async () => {
-    const notes = await loadNotes();
+  test("gives the note and a form that holds its name and the hash of its file", () => {
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const result = routeRenamePage(renamePath(note), pageOptions(notes, files));
@@ -147,16 +148,16 @@ describe("routeRenamePage", () => {
     });
   });
 
-  test("gives undefined for a path that is not under /rename/", async () => {
-    const notes = await loadNotes();
+  test("gives undefined for a path that is not under /rename/", () => {
+    const notes = loadNotes();
     const files = filesOf({ [noteFile]: current });
     const paths = ["/renamed/x", "/", `/edit/${encodeURIComponent(noteFile)}`];
     const results = paths.map((path) => routeRenamePage(path, pageOptions(notes, files)));
     expect(results).toStrictEqual(paths.map(() => ({ ok: true, value: undefined })));
   });
 
-  test("decodes the whole rest of the path, so a path with a slash and a space finds its note", async () => {
-    const notes = await loadNotes();
+  test("decodes the whole rest of the path, so a path with a slash and a space finds its note", () => {
+    const notes = loadNotes();
     const files = filesOf({ [noteFile]: current });
     const result = routeRenamePage(
       `/rename/${encodeURIComponent("notes/a b.md")}`,
@@ -177,24 +178,24 @@ describe("routeRenamePage", () => {
     });
   });
 
-  test("gives undefined for an unknown note, and for /rename/ with no path after it", async () => {
-    const notes = await loadNotes();
+  test("gives undefined for an unknown note, and for /rename/ with no path after it", () => {
+    const notes = loadNotes();
     const files = filesOf({ [noteFile]: current });
     const paths = ["/rename/", `/rename/${encodeURIComponent("notes/missing.md")}`];
     const results = paths.map((path) => routeRenamePage(path, pageOptions(notes, files)));
     expect(results).toStrictEqual(paths.map(() => ({ ok: true, value: undefined })));
   });
 
-  test("gives undefined when the file of a known note cannot be read", async () => {
-    const notes = await loadNotes();
+  test("gives undefined when the file of a known note cannot be read", () => {
+    const notes = loadNotes();
     const files = filesOf({});
     const note = noteAt(notes, { path: noteFile });
     const result = routeRenamePage(renamePath(note), pageOptions(notes, files));
     expect(result).toStrictEqual({ ok: true, value: undefined });
   });
 
-  test("gives left with the request path for an escape that does not decode", async () => {
-    const notes = await loadNotes();
+  test("gives left with the request path for an escape that does not decode", () => {
+    const notes = loadNotes();
     const files = filesOf({ [noteFile]: current });
     const result = routeRenamePage("/rename/%E0%A4%A", pageOptions(notes, files));
     expect(result).toStrictEqual({ ok: false, error: "cannot decode /rename/%E0%A4%A" });
@@ -203,7 +204,7 @@ describe("routeRenamePage", () => {
 
 describe("routeRename", () => {
   test("renames the note with the posted name and hash and redirects to its new path", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const options = renameOptionsFor(notes, {
@@ -221,7 +222,7 @@ describe("routeRename", () => {
   });
 
   test("passes an empty posted name on as the empty string", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/empty.md") });
     const options = renameOptionsFor(notes, {
@@ -235,7 +236,7 @@ describe("routeRename", () => {
   });
 
   test("gives 400 for a body without a name or without a hash, and does not rename", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const options = renameOptionsFor(notes, {
@@ -259,7 +260,7 @@ describe("routeRename", () => {
   });
 
   test("gives 403 for a body without a token", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const options = renameOptionsFor(notes, {
@@ -275,7 +276,7 @@ describe("routeRename", () => {
   });
 
   test("gives 403 for a wrong token, and for any token when the run's token is empty", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const files = filesOf({ [noteFile]: current });
@@ -297,7 +298,7 @@ describe("routeRename", () => {
   });
 
   test("gives 400 for a request path that is not under /rename/ or does not decode", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const options = renameOptionsFor(notes, {
       files: filesOf({ [noteFile]: current }),
@@ -315,7 +316,7 @@ describe("routeRename", () => {
   });
 
   test("gives 404 for an unknown note, and for a known note whose file cannot be read", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const body = formBody({ name: newName, hash: contentHash(current), token });
@@ -337,7 +338,7 @@ describe("routeRename", () => {
   });
 
   test("gives 409 with the stale message and the form when the posted hash is not the file's hash", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const fakes = formFakes({ rename: right("notes/fresh.md") });
     const options = renameOptionsFor(notes, {
@@ -365,7 +366,7 @@ describe("routeRename", () => {
   });
 
   test("gives 409 with the hash of the file as read again when rename says stale", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const fakes = formFakes({ rename: staleAnswer });
@@ -394,7 +395,7 @@ describe("routeRename", () => {
   });
 
   test("gives 422 with the refusal message and the hash of the file as read again when rename refuses", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const fakes = formFakes({ rename: refusedAnswer });
@@ -423,7 +424,7 @@ describe("routeRename", () => {
   });
 
   test("gives 404 when rename refuses and the file is gone when read again", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const fakes = formFakes({ rename: refusedAnswer });
@@ -439,7 +440,7 @@ describe("routeRename", () => {
   });
 
   test("gives 404 when rename is stale and the file is gone when read again", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const fakes = formFakes({ rename: staleAnswer });
@@ -455,7 +456,7 @@ describe("routeRename", () => {
   });
 
   test("rejects with the same reason when rename rejects", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesOf({ [noteFile]: current });
     const failing: RenameNoteText = () => Promise.reject(new Error("disk full"));

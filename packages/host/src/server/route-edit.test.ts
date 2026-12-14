@@ -3,20 +3,21 @@ import { editPath, routeEdit, routeSave, savePath, staleMessage } from "./route-
 import type { ReadNoteFile, SaveNoteText } from "./host-types.ts";
 import { createHash } from "node:crypto";
 import { loadRepo } from "@zambil/core/load-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import type { Note } from "@zambil/core/note";
 import { notePath } from "./route-notes.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const token = "test-token";
 const plusFile = "notes/a+b.md";
 const noteFile = "notes/a b.md";
 
-async function loadNotes(): Promise<readonly Note[]> {
-  const root = await writeTestRepo({
-    "notes/a+b.md": "---\ndescription: Plus.\n---\nBody.\n",
-    "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+function loadNotes(): readonly Note[] {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "notes/a+b.md": "---\ndescription: Plus.\n---\nBody.\n",
+      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value.notes;
 }
@@ -48,16 +49,16 @@ function readerOf(files: Map<string, string>): ReadNoteFile {
 }
 
 describe("routeEdit edges", () => {
-  test("decodes a plus sign literally, so a note named a+b.md is found", async () => {
-    const notes = await loadNotes();
+  test("decodes a plus sign literally, so a note named a+b.md is found", () => {
+    const notes = loadNotes();
     const note = noteAt(notes, { path: plusFile });
     const files = filesFrom({ [plusFile]: "Text\n" });
     const result = routeEdit(editPath(note), { notes, read: readerOf(files), token });
     expect(result).toStrictEqual({ ok: true, value: { note, body: expect.any(String) } });
   });
 
-  test("hashes the text it shows, so the hidden field matches the file", async () => {
-    const notes = await loadNotes();
+  test("hashes the text it shows, so the hidden field matches the file", () => {
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const text = "Café\r\nline\n";
     const files = filesFrom({ [noteFile]: text });
@@ -66,8 +67,8 @@ describe("routeEdit edges", () => {
     expect(result.value.body).toMatch(`name="hash" value="${hashOf(text)}"`);
   });
 
-  test("gives undefined for the bare /edit/ prefix with no path", async () => {
-    const notes = await loadNotes();
+  test("gives undefined for the bare /edit/ prefix with no path", () => {
+    const notes = loadNotes();
     const files = filesFrom({ [noteFile]: "Text\n" });
     expect(routeEdit("/edit/", { notes, read: readerOf(files), token })).toStrictEqual({
       ok: true,
@@ -78,7 +79,7 @@ describe("routeEdit edges", () => {
 
 describe("routeSave edges", () => {
   test("saves a note whose path has a space, and locates the result at its page", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const current = "Old\n";
     const files = filesFrom({ [noteFile]: current });
@@ -99,7 +100,7 @@ describe("routeSave edges", () => {
   });
 
   test("gives 404 when the file is gone after a stale result, rather than an editor", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => {
@@ -117,7 +118,7 @@ describe("routeSave edges", () => {
   });
 
   test("gives 404 when the file is gone after a refusal", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => {
@@ -135,7 +136,7 @@ describe("routeSave edges", () => {
   });
 
   test("a stale result shows the staleMessage with the posted text in the editor", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => Promise.resolve({ ok: false, error: { kind: "stale" } });
@@ -152,7 +153,7 @@ describe("routeSave edges", () => {
   });
 
   test("a stale result links to the edit page to discard the text and reload", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => Promise.resolve({ ok: false, error: { kind: "stale" } });
@@ -170,7 +171,7 @@ describe("routeSave edges", () => {
   });
 
   test("a successful save redirects to the note with saved=1", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => Promise.resolve({ ok: true, value: undefined });
@@ -185,7 +186,7 @@ describe("routeSave edges", () => {
   });
 
   test("gives 400 for a path not under /save/, even with a valid token", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const files = filesFrom({ [noteFile]: "Old\n" });
     const save: SaveNoteText = () => Promise.resolve({ ok: true, value: undefined });
     const result = await routeSave(
@@ -201,7 +202,7 @@ describe("routeSave edges", () => {
 
 describe("routeSave missing token", () => {
   test("gives 403 when the body has no token field, as for a wrong token", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const calls: string[] = [];
@@ -221,7 +222,7 @@ describe("routeSave missing token", () => {
   });
 
   test("gives 400 when text is missing and the token is also missing", async () => {
-    const notes = await loadNotes();
+    const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
     const files = filesFrom({ [noteFile]: "Old\n" });
     const result = await routeSave(

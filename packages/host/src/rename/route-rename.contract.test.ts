@@ -15,7 +15,7 @@ import { contentHash } from "../edit/content-hash.ts";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import { renamePage } from "./rename-form.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const token = "test-token";
 const noteFile = "notes/a b.md";
@@ -30,12 +30,13 @@ const refusedAnswer: Either<SaveRefused, string> = {
   error: { kind: "refused", message: refusedMessage },
 };
 
-async function loadNotes(): Promise<readonly Note[]> {
-  const root = await writeTestRepo({
-    "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
-    "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+function loadNotes(): readonly Note[] {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+      "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value.notes;
 }
@@ -50,8 +51,8 @@ function noteAt(notes: readonly Note[], options: NoteAtOptions): Note {
   return found;
 }
 
-async function fixture(): Promise<{ notes: readonly Note[]; note: Note }> {
-  const notes = await loadNotes();
+function fixture(): { notes: readonly Note[]; note: Note } {
+  const notes = loadNotes();
   return { notes, note: noteAt(notes, { path: noteFile }) };
 }
 
@@ -141,8 +142,8 @@ function renameThen(options: ChangingRenameOptions): RenameNoteText {
 }
 
 describe("routeRenamePage contract", () => {
-  test("gives the note and its rename form when the path is /rename/ and the encoded note path", async () => {
-    const { notes, note } = await fixture();
+  test("gives the note and its rename form when the path is /rename/ and the encoded note path", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const result = routeRenamePage(renamePath(note), pageOptionsFor(notes, { files }));
     expect(result).toStrictEqual({
@@ -159,8 +160,8 @@ describe("routeRenamePage contract", () => {
     });
   });
 
-  test("gives undefined for any request path that does not start with /rename/", async () => {
-    const { notes, note } = await fixture();
+  test("gives undefined for any request path that does not start with /rename/", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const options = pageOptionsFor(notes, { files });
     const otherPaths = [
@@ -173,8 +174,8 @@ describe("routeRenamePage contract", () => {
     expect(results).toStrictEqual(otherPaths.map(() => ({ ok: true, value: undefined })));
   });
 
-  test("gives undefined for an unknown note, and for /rename/ with no path after it", async () => {
-    const { notes } = await fixture();
+  test("gives undefined for an unknown note, and for /rename/ with no path after it", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const options = pageOptionsFor(notes, { files });
     const paths = ["/rename/", `/rename/${encodeURIComponent("notes/missing.md")}`];
@@ -182,8 +183,8 @@ describe("routeRenamePage contract", () => {
     expect(results).toStrictEqual(paths.map(() => ({ ok: true, value: undefined })));
   });
 
-  test("gives undefined for a note whose file cannot be read", async () => {
-    const { notes, note } = await fixture();
+  test("gives undefined for a note whose file cannot be read", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [otherFile]: "Other\n" });
     expect(routeRenamePage(renamePath(note), pageOptionsFor(notes, { files }))).toStrictEqual({
       ok: true,
@@ -191,8 +192,8 @@ describe("routeRenamePage contract", () => {
     });
   });
 
-  test("matches the note path exactly, so a different case gives undefined", async () => {
-    const { notes } = await fixture();
+  test("matches the note path exactly, so a different case gives undefined", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const path = `/rename/${encodeURIComponent("notes/A b.md")}`;
     expect(routeRenamePage(path, pageOptionsFor(notes, { files }))).toStrictEqual({
@@ -201,8 +202,8 @@ describe("routeRenamePage contract", () => {
     });
   });
 
-  test("gives left with cannot decode and the request path for an escape that does not decode", async () => {
-    const { notes } = await fixture();
+  test("gives left with cannot decode and the request path for an escape that does not decode", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     expect(routeRenamePage("/rename/%E0%A4%A", pageOptionsFor(notes, { files }))).toStrictEqual({
       ok: false,
@@ -210,8 +211,8 @@ describe("routeRenamePage contract", () => {
     });
   });
 
-  test("gives undefined, not an error, for a bad escape under another path", async () => {
-    const { notes } = await fixture();
+  test("gives undefined, not an error, for a bad escape under another path", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     expect(routeRenamePage("/edit/%E0%A4%A", pageOptionsFor(notes, { files }))).toStrictEqual({
       ok: true,
@@ -222,7 +223,7 @@ describe("routeRenamePage contract", () => {
 
 describe("routeRename contract", () => {
   test("step 1: a body without a name or a hash gives 400, and rename is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -243,7 +244,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 1: a body without a token gives 403, and rename is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -258,7 +259,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 1: when a body lacks both the name and the token, the absent name decides and it gives 400", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -273,7 +274,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 1: an empty name is present, so the form is read and the rename gets an empty name", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/empty.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -290,7 +291,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 2: a posted token other than options.token gives 403, and the comparison is exact", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -312,7 +313,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 2: an empty options.token gives 403, even when the posted token is also empty", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options: RouteRenameOptions = {
       ...renameOptionsFor(notes, {
@@ -332,7 +333,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 3: a request path that does not start with /rename/ gives 400, and rename is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -350,7 +351,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 3: a path after /rename/ that does not decode gives 400, and rename is not called", async () => {
-    const { notes } = await fixture();
+    const { notes } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -365,7 +366,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 4: no note has the decoded path, so 404, and rename is not called", async () => {
-    const { notes } = await fixture();
+    const { notes } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -381,7 +382,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 4: a note whose file read gives undefined gives 404, even with the hash of the text", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [otherFile]: "Other\n" }),
@@ -398,7 +399,7 @@ describe("routeRename contract", () => {
   });
 
   test("step 5: a posted hash other than the contentHash of the file now gives 409 with the stale message and the form, and rename is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -425,7 +426,7 @@ describe("routeRename contract", () => {
   });
 
   test("earlier checks win: a body that fails parsing gives 400, not 403, with a wrong token", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -440,7 +441,7 @@ describe("routeRename contract", () => {
   });
 
   test("earlier checks win: a wrong token gives 403 before a bad path, an unknown note or an unreadable file", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const body = formBody({ name: newName, hash: contentHash(current), token: "wrong" });
     const options = renameOptionsFor(notes, {
@@ -470,7 +471,7 @@ describe("routeRename contract", () => {
   });
 
   test("earlier checks win: an unknown note gives 404 before the hash is compared", async () => {
-    const { notes } = await fixture();
+    const { notes } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -486,7 +487,7 @@ describe("routeRename contract", () => {
   });
 
   test("after step 5, rename gets the note with the posted name and the posted hash", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -502,7 +503,7 @@ describe("routeRename contract", () => {
   });
 
   test("a renamed result gives the new path through encodeURIComponent with ?saved=1 as its location", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const fakes = formFakes({ rename: right("notes/new name.md") });
     const options = renameOptionsFor(notes, {
       files: memoryFiles({ [noteFile]: current }),
@@ -519,7 +520,7 @@ describe("routeRename contract", () => {
   });
 
   test("a stale result gives 409 with the stale message and the hash of the file as read again", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const fakes = formFakes({ rename: staleAnswer });
     const options = renameOptionsFor(notes, {
@@ -547,7 +548,7 @@ describe("routeRename contract", () => {
   });
 
   test("a stale result, when the file read again gives undefined, gives 404", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const fakes = formFakes({ rename: staleAnswer });
     const options = renameOptionsFor(notes, {
@@ -562,7 +563,7 @@ describe("routeRename contract", () => {
   });
 
   test("a refused result gives 422 with its message and the hash of the file as read again", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const fakes = formFakes({ rename: refusedAnswer });
     const options = renameOptionsFor(notes, {
@@ -590,7 +591,7 @@ describe("routeRename contract", () => {
   });
 
   test("a refused result, when the file read again gives undefined, gives 404", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: current });
     const fakes = formFakes({ rename: refusedAnswer });
     const options = renameOptionsFor(notes, {
