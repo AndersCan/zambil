@@ -22,6 +22,4 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/rename/rename-command.test.ts",
   "apps/cli/src/rename/rename-note.test.ts",
   "apps/cli/src/save/save-command.test.ts",
-  "packages/host/src/serve/start-host.contract.test.ts",
-  "packages/host/src/serve/start-host.test.ts",
 ];

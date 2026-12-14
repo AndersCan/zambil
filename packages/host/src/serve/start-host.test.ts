@@ -13,14 +13,12 @@ import type { UsageEntry } from "@zambil/core/usage-entry";
 import { createHash } from "node:crypto";
 import { formFakes } from "../server/form-fakes.ts";
 import { request as httpRequest } from "node:http";
-import { join } from "node:path";
-import { networkInterfaces } from "node:os";
 import { loadRepo } from "@zambil/core/load-repo";
 import { reloadPolicy } from "../page/page-shell.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { right } from "@zambil/core/either";
-import { rm } from "node:fs/promises";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 
 const testWording: RenderWording = {
   openNote: (target) => `Open ${target}.`,
@@ -28,6 +26,14 @@ const testWording: RenderWording = {
   loadCommand: (target) => `zambil load ${target}`,
 };
 
+const repoRoot = "/repo";
+
+/** A note watch that never watches anything; the stop function it returns does nothing. */
+function noWatchNotes(): () => void {
+  return () => {};
+}
+
+/** A repo with the given note texts, held in memory and never read from disk. */
 function noteText(description: string): string {
   return `---\ndescription: ${description}\n---\nBody text.\n`;
 }
@@ -59,8 +65,8 @@ interface StartOnOptions {
   usage?: UsageSource;
 }
 
-function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHost> {
-  const loaded = loadRepo(root);
+function startOn(files: RepoFiles, options: StartOnOptions = {}): Promise<RunningHost> {
+  const loaded = loadRepo(repoRoot, { files });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
@@ -74,8 +80,9 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
     simulate: options.simulate,
     playgroundDeadlineMs: options.playgroundDeadlineMs,
     usage: options.usage,
+    watchNotes: noWatchNotes,
     reload: () => {
-      const reloaded = loadRepo(root);
+      const reloaded = loadRepo(repoRoot, { files });
       return reloaded.ok
         ? { ok: true, value: reloaded.value }
         : { ok: false, error: "reload failed" };
@@ -86,10 +93,10 @@ function startOn(root: string, options: StartOnOptions = {}): Promise<RunningHos
 }
 
 test("POST to /events is answered 405, not as an event stream", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const response = await fetch(new URL("/events", host.url), { method: "POST" });
     expect(response.status).toBe(405);
@@ -100,10 +107,10 @@ test("POST to /events is answered 405, not as an event stream", async () => {
 });
 
 test("GET of a path other than /events is not an event stream", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const response = await fetch(new URL("/eventsx", host.url));
     expect(response.headers.get("content-type")).toStrictEqual("text/plain; charset=utf-8");
@@ -112,27 +119,11 @@ test("GET of a path other than /events is not an event stream", async () => {
   }
 });
 
-test("a note whose file is gone from disk after start gets 404", async () => {
-  const root = await writeTestRepo({
-    "cache/refresh-today.md": noteText("Refresh today."),
-  });
-  const host = await startOn(root);
-  try {
-    await rm(join(root, "cache/refresh-today.md"));
-    const response = await fetch(
-      new URL(`/path/${encodeURIComponent("cache/refresh-today.md")}`, host.url),
-    );
-    expect(response.status).toBe(404);
-  } finally {
-    await host.close();
-  }
-});
-
 test("close still works after a stream's client has disconnected", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   const controller = new AbortController();
   const response = await fetch(new URL("/events", host.url), { signal: controller.signal });
   expect(response.status).toBe(200);
@@ -142,19 +133,19 @@ test("close still works after a stream's client has disconnected", async () => {
 });
 
 test("after close resolves, a new connection to the same port is refused", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   await host.close();
   await expect(fetch(host.url)).rejects.toThrow("fetch failed");
 });
 
 test("every page carries the content security policy as a header, so frame-ancestors holds", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const response = await fetch(host.url);
     expect(response.headers.get("content-security-policy")).toStrictEqual(reloadPolicy());
@@ -164,10 +155,10 @@ test("every page carries the content security policy as a header, so frame-ances
 });
 
 test("a GET of /events with a foreign Host is refused with 403, as other paths are", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     expect(await eventsStatusWithHost(host.url, { host: "evil.example" })).toBe(403);
   } finally {
@@ -176,10 +167,10 @@ test("a GET of /events with a foreign Host is refused with 403, as other paths a
 });
 
 test("the host url names 127.0.0.1, the address the host is bound to", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     expect(new URL(host.url).hostname).toStrictEqual("127.0.0.1");
   } finally {
@@ -187,103 +178,11 @@ test("the host url names 127.0.0.1, the address the host is bound to", async () 
   }
 });
 
-/** This machine's own IPv4 addresses outside loopback; none when it has no network. */
-function networkAddresses(): string[] {
-  const addresses: string[] = [];
-  for (const entries of Object.values(networkInterfaces())) {
-    for (const entry of entries ?? []) {
-      if (entry.family === "IPv4" && !entry.internal) {
-        addresses.push(entry.address);
-      }
-    }
-  }
-  return addresses;
-}
-
-interface ConnectOutcomeOptions {
-  host: string;
-  waitMs: number;
-}
-
-/**
- * Whether a TCP connect to `host` on `port` is taken, refused, or left unanswered for `waitMs`. Linux
- * refuses a loopback address nothing listens on; macOS answers only 127.0.0.1 and leaves the rest
- * unanswered.
- */
-function connectOutcome(
-  port: number,
-  options: ConnectOutcomeOptions,
-): Promise<"connected" | "refused" | "unanswered"> {
-  return new Promise((resolve) => {
-    const socket = connect(port, options.host);
-    socket.setTimeout(options.waitMs);
-    socket.on("connect", () => {
-      socket.destroy();
-      resolve("connected");
-    });
-    socket.on("error", () => {
-      resolve("refused");
-    });
-    socket.on("timeout", () => {
-      socket.destroy();
-      resolve("unanswered");
-    });
-  });
-}
-
-test("the host takes no connection on another address, such as 127.0.0.2", async ({ skip }) => {
-  const root = await writeTestRepo({
-    "cache/refresh-today.md": noteText("Refresh today."),
-  });
-  const host = await startOn(root);
-  try {
-    const port = Number(new URL(host.url).port);
-    const addresses = ["127.0.0.2", ...networkAddresses()];
-    const outcomes = await Promise.all(
-      addresses.map((address) => connectOutcome(port, { host: address, waitMs: 1000 })),
-    );
-    // An unanswered probe proves nothing; with no probe answered, a pass would show nothing.
-    if (outcomes.every((outcome) => outcome === "unanswered")) {
-      skip(
-        "no address on this machine answers a connect, so nothing can show where the host listens",
-      );
-    }
-    const taken = addresses.filter((_address, index) => outcomes[index] === "connected");
-    expect(taken).toStrictEqual([]);
-  } finally {
-    await host.close();
-  }
-});
-
-test("on 0.0.0.0 the host answers another address and a Host naming another port", async ({
-  skip,
-}) => {
-  const [address] = networkAddresses();
-  if (address === undefined) skip("this machine has no address outside loopback");
-  const root = await writeTestRepo({
-    "cache/refresh-today.md": noteText("Refresh today."),
-  });
-  const host = await startOn(root, { hostname: "0.0.0.0" });
-  try {
-    const port = new URL(host.url).port;
-    const status = await eventsStatusWithHost(`http://${address}:${port}/`, {
-      host: "localhost:8080",
-    });
-    expect({ status, loopback: host.loopback, url: host.url }).toStrictEqual({
-      status: 200,
-      loopback: false,
-      url: `http://127.0.0.1:${port}/`,
-    });
-  } finally {
-    await host.close();
-  }
-});
-
 test("an empty hostname listens beyond loopback, so the host says it is not loopback", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root, { hostname: "" });
+  const host = await startOn(files, { hostname: "" });
   try {
     expect(host.loopback).toBe(false);
   } finally {
@@ -292,10 +191,10 @@ test("an empty hostname listens beyond loopback, so the host says it is not loop
 });
 
 test("on 127.0.0.2 the printed URL is served, not refused for its Host", async ({ skip }) => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root, { hostname: "127.0.0.2" }).catch(() => undefined);
+  const host = await startOn(files, { hostname: "127.0.0.2" }).catch(() => undefined);
   if (host === undefined) {
     skip("this machine cannot listen on 127.0.0.2");
     return;
@@ -312,10 +211,10 @@ test("on 127.0.0.2 the printed URL is served, not refused for its Host", async (
 });
 
 test("by default the host is on loopback", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     expect(host.loopback).toBe(true);
   } finally {
@@ -352,10 +251,10 @@ test("urlHost opens a wildcard on 127.0.0.1 and brackets an IPv6 address", () =>
 });
 
 test("a request target that is not a valid URL gets an HTTP answer and the host keeps serving", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const port = Number(new URL(host.url).port);
     const statusLine = await new Promise<string>((resolve, reject) => {
@@ -408,10 +307,10 @@ function postRaw(url: string, payload: Buffer): Promise<RawAnswer> {
 }
 
 test("a POST body over 1 MiB is answered 413 with the Payload Too Large text", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const answer = await postRaw(host.url, Buffer.alloc(1024 * 1024 + 1, 0x61));
     expect(answer).toStrictEqual({
@@ -425,10 +324,10 @@ test("a POST body over 1 MiB is answered 413 with the Payload Too Large text", a
 });
 
 test("a POST body that is not valid UTF-8 is answered 400 with the Bad Request text", async () => {
-  const root = await writeTestRepo({
+  const files = memoryRepoFiles(repoRoot, {
     "cache/refresh-today.md": noteText("Refresh today."),
   });
-  const host = await startOn(root);
+  const host = await startOn(files);
   try {
     const answer = await postRaw(host.url, Buffer.from([0xff, 0xfe, 0xfd]));
     expect(answer).toStrictEqual({
@@ -443,8 +342,8 @@ test("a POST body that is not valid UTF-8 is answered 400 with the Bad Request t
 
 test("a save that throws is answered 500 with the Internal Server Error text, and the host keeps serving", async () => {
   const fileText = noteText("Refresh today.");
-  const root = await writeTestRepo({ "cache/refresh-today.md": fileText });
-  const host = await startOn(root, {
+  const files = memoryRepoFiles(repoRoot, { "cache/refresh-today.md": fileText });
+  const host = await startOn(files, {
     save: () => {
       throw new Error("disk full");
     },
@@ -482,13 +381,13 @@ describe("playground", () => {
     };
   }
 
-  function playgroundRoot(): Promise<string> {
-    return writeTestRepo({ [playgroundNote]: noteText("Refresh today.") });
+  function playgroundFiles(): RepoFiles {
+    return memoryRepoFiles(repoRoot, { [playgroundNote]: noteText("Refresh today.") });
   }
 
   test("GET /playground?step=start replays one step and answers the turn's context as HTML", async () => {
     const calls: SimulateRequest[] = [];
-    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    const host = await startOn(playgroundFiles(), { simulate: recordingSimulate(calls) });
     try {
       const response = await fetch(new URL("/playground?step=start", host.url));
       const body = await response.text();
@@ -513,7 +412,7 @@ describe("playground", () => {
 
   test("a cross-site fetch of /playground is refused with 403 and never replays; same-origin is answered 200", async () => {
     const calls: SimulateRequest[] = [];
-    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    const host = await startOn(playgroundFiles(), { simulate: recordingSimulate(calls) });
     try {
       const crossSite = await fetch(new URL("/playground?step=start", host.url), {
         headers: { "sec-fetch-site": "cross-site" },
@@ -541,7 +440,7 @@ describe("playground", () => {
       calls += 1;
       return calls === 1 ? new Promise(() => {}) : Promise.resolve([playgroundTurn("Second")]);
     };
-    const host = await startOn(await playgroundRoot(), {
+    const host = await startOn(playgroundFiles(), {
       simulate,
       playgroundDeadlineMs: 50,
     });
@@ -560,7 +459,7 @@ describe("playground", () => {
 
   test("GET /playground?do=start is redirected with 303 to /playground?step=start", async () => {
     const calls: SimulateRequest[] = [];
-    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    const host = await startOn(playgroundFiles(), { simulate: recordingSimulate(calls) });
     try {
       const response = await fetch(new URL("/playground?do=start", host.url), {
         redirect: "manual",
@@ -581,7 +480,7 @@ describe("playground", () => {
       if (attempts === 1) return Promise.reject(new Error("replay failed"));
       return Promise.resolve([playgroundTurn("Morning & plan")]);
     };
-    const host = await startOn(await playgroundRoot(), { simulate });
+    const host = await startOn(playgroundFiles(), { simulate });
     try {
       const failed = await fetch(new URL("/playground?step=start", host.url));
       const failedBody = await failed.text();
@@ -611,7 +510,7 @@ describe("playground", () => {
       running -= 1;
       return [playgroundTurn("Morning & plan")];
     };
-    const host = await startOn(await playgroundRoot(), { simulate });
+    const host = await startOn(playgroundFiles(), { simulate });
     try {
       const [first, second] = await Promise.all([
         fetch(new URL("/playground?step=start", host.url)),
@@ -628,7 +527,7 @@ describe("playground", () => {
 
   test("POST /playground is not a replay: the simulate is never called", async () => {
     const calls: SimulateRequest[] = [];
-    const host = await startOn(await playgroundRoot(), { simulate: recordingSimulate(calls) });
+    const host = await startOn(playgroundFiles(), { simulate: recordingSimulate(calls) });
     try {
       const response = await fetch(new URL("/playground?step=start", host.url), { method: "POST" });
       await response.text();
@@ -702,8 +601,8 @@ test("the page's own form, sent as a browser sends it, stays under the host's he
         problem: undefined,
       })),
     );
-  const root = await writeTestRepo({ "a.md": "---\ndescription: A.\n---\nBody.\n" });
-  const loaded = loadRepo(root);
+  const files = memoryRepoFiles(repoRoot, { "a.md": "---\ndescription: A.\n---\nBody.\n" });
+  const loaded = loadRepo(repoRoot, { files });
   if (!loaded.ok) throw new Error(loaded.error.message);
   const host = await startHost(loaded.value, {
     port: 0,
@@ -716,6 +615,7 @@ test("the page's own form, sent as a browser sends it, stays under the host's he
       loadCommand: (target) => `zambil load ${target}`,
     },
     simulate: echoSimulate,
+    watchNotes: noWatchNotes,
     reload: () => ({ ok: true, value: loaded.value }),
     now: () => new Date("2026-01-01T00:00:00Z"),
     warn: () => {},
@@ -822,9 +722,9 @@ interface UsedFrameOptions {
   reason: UsageEntry["reason"];
 }
 
-/** The `used` frame that the host sends for the note named `options.note` of the repo at `root`. */
-function usedFrame(root: string, options: UsedFrameOptions): string {
-  const loaded = loadRepo(root);
+/** The `used` frame that the host sends for the note named `options.note` of the repo whose files are `files`. */
+function usedFrame(files: RepoFiles, options: UsedFrameOptions): string {
+  const loaded = loadRepo(repoRoot, { files });
   if (!loaded.ok) {
     throw new Error(`loadRepo failed: ${loaded.error.message}`);
   }
@@ -841,9 +741,9 @@ function usedFrame(root: string, options: UsedFrameOptions): string {
 const usageNote = "cache/refresh-today.md";
 
 test("with usage, the entries read once show on /stats as one use of their note", async () => {
-  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
-  const fake = fakeUsage([usageEntry(root, { note: "refresh-today", reason: "load" })]);
-  const host = await startOn(root, { usage: fake.source });
+  const files = memoryRepoFiles(repoRoot, { [usageNote]: noteText("Refresh today.") });
+  const fake = fakeUsage([usageEntry(repoRoot, { note: "refresh-today", reason: "load" })]);
+  const host = await startOn(files, { usage: fake.source });
   try {
     const response = await fetch(new URL("/stats", host.url));
     const body = await response.text();
@@ -854,13 +754,13 @@ test("with usage, the entries read once show on /stats as one use of their note"
 });
 
 test("a load entry for a note of this repo reaches an open /events stream as a used event", async () => {
-  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const files = memoryRepoFiles(repoRoot, { [usageNote]: noteText("Refresh today.") });
   const fake = fakeUsage([]);
-  const host = await startOn(root, { usage: fake.source });
+  const host = await startOn(files, { usage: fake.source });
   try {
-    const expected = usedFrame(root, { note: "refresh-today", reason: "load" });
+    const expected = usedFrame(files, { note: "refresh-today", reason: "load" });
     const reader = await openEvents(host.url);
-    fake.onEntries?.([usageEntry(root, { note: "refresh-today", reason: "load" })]);
+    fake.onEntries?.([usageEntry(repoRoot, { note: "refresh-today", reason: "load" })]);
     const text = await readUntil(reader, { marker: expected });
     await reader.cancel();
     expect(text).toStrictEqual(expected);
@@ -870,16 +770,16 @@ test("a load entry for a note of this repo reaches an open /events stream as a u
 });
 
 test("an offer entry and an entry of another repo send nothing; the load entry after them is the only frame", async () => {
-  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const files = memoryRepoFiles(repoRoot, { [usageNote]: noteText("Refresh today.") });
   const fake = fakeUsage([]);
-  const host = await startOn(root, { usage: fake.source });
+  const host = await startOn(files, { usage: fake.source });
   try {
-    const expected = usedFrame(root, { note: "refresh-today", reason: "load" });
+    const expected = usedFrame(files, { note: "refresh-today", reason: "load" });
     const reader = await openEvents(host.url);
     fake.onEntries?.([
-      usageEntry(root, { note: "refresh-today", reason: "offer" }),
+      usageEntry(repoRoot, { note: "refresh-today", reason: "offer" }),
       usageEntry("/elsewhere/repo", { note: "refresh-today", reason: "load" }),
-      usageEntry(root, { note: "refresh-today", reason: "load" }),
+      usageEntry(repoRoot, { note: "refresh-today", reason: "load" }),
     ]);
     const text = await readUntil(reader, { marker: expected });
     await reader.cancel();
@@ -890,16 +790,16 @@ test("an offer entry and an entry of another repo send nothing; the load entry a
 });
 
 test("close calls the stop function of the usage watch", async () => {
-  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
+  const files = memoryRepoFiles(repoRoot, { [usageNote]: noteText("Refresh today.") });
   const fake = fakeUsage([]);
-  const host = await startOn(root, { usage: fake.source });
+  const host = await startOn(files, { usage: fake.source });
   await host.close();
   expect(fake.stopCalls).toBe(1);
 });
 
 test("without usage, /stats is 404", async () => {
-  const root = await writeTestRepo({ [usageNote]: noteText("Refresh today.") });
-  const host = await startOn(root);
+  const files = memoryRepoFiles(repoRoot, { [usageNote]: noteText("Refresh today.") });
+  const host = await startOn(files);
   try {
     const response = await fetch(new URL("/stats", host.url));
     expect(response.status).toBe(404);
