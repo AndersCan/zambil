@@ -5,13 +5,15 @@ import type { Embedder } from "../embed/open-embedder.ts";
 import { isExpired } from "@zambil/core/is-expired";
 import { minimumNameScore } from "../model/search-model.ts";
 import type { Note } from "@zambil/core/note";
+import type { NoteIndexDisk } from "../index/note-index-file.ts";
 import { readNoteIndex } from "../index/note-index-file.ts";
 import { right } from "@zambil/core/either";
 
 /**
  * The text to match, the moment that decides which notes are expired, the model and the cache folder.
  * `unindexedLimit` is the most search texts that are not in the index to embed now. Without it, each
- * one is embedded. With `matchNames: false`, names and aliases do not score.
+ * one is embedded. With `matchNames: false`, names and aliases do not score. `indexDisk` reads the
+ * index and defaults to the real disk.
  */
 export interface ScoreNotesOptions {
   text: string;
@@ -20,6 +22,7 @@ export interface ScoreNotesOptions {
   cacheFolder: string;
   unindexedLimit?: number;
   matchNames?: boolean;
+  indexDisk?: NoteIndexDisk | undefined;
 }
 
 /** A text of a note that was matched: its kind, and the text as it was embedded. */
@@ -130,7 +133,11 @@ export async function scoreNotes(
   options: ScoreNotesOptions,
 ): Promise<Either<string, ScoredNotes>> {
   const { embedder, cacheFolder, now } = options;
-  const index = readNoteIndex(repo.root, { cacheFolder, modelKey: embedder.modelKey });
+  const index = readNoteIndex(repo.root, {
+    cacheFolder,
+    modelKey: embedder.modelKey,
+    disk: options.indexDisk,
+  });
   const current = repo.notes.filter(
     (note) => searchTextsOf(note).length > 0 && !isExpired(note, { now }),
   );

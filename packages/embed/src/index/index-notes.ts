@@ -1,8 +1,10 @@
+import type { NoteIndexDisk } from "./note-index-file.ts";
 import { noteIndexPath, readNoteIndex, writeNoteIndex } from "./note-index-file.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import type { Embedder } from "../embed/open-embedder.ts";
 import { right } from "@zambil/core/either";
+import type { LockDisk } from "./index-lock.ts";
 import { withIndexLock } from "./index-lock.ts";
 import { searchTextsOf } from "@zambil/core/search-texts";
 
@@ -13,11 +15,16 @@ import { searchTextsOf } from "@zambil/core/search-texts";
  */
 export type RemovedTexts = "drop" | "keep";
 
-/** The loaded model, the zambil cache folder where the index goes, and what happens to texts of removed notes. */
+/**
+ * The loaded model, the zambil cache folder where the index goes, and what happens to texts of removed notes.
+ * `indexDisk` and `lockDisk` default to the real disk.
+ */
 export interface IndexNotesOptions {
   embedder: Embedder;
   cacheFolder: string;
   removedTexts: RemovedTexts;
+  indexDisk?: NoteIndexDisk | undefined;
+  lockDisk?: LockDisk | undefined;
 }
 
 /** The index file, how many texts it holds, and how many of them the model embedded this time. */
@@ -71,8 +78,12 @@ export async function indexNotes(
   repo: ConfigurationRepo,
   options: IndexNotesOptions,
 ): Promise<Either<string, IndexSummary>> {
-  const { embedder, cacheFolder, removedTexts } = options;
-  const previous = readNoteIndex(repo.root, { cacheFolder, modelKey: embedder.modelKey });
+  const { embedder, cacheFolder, removedTexts, indexDisk, lockDisk } = options;
+  const previous = readNoteIndex(repo.root, {
+    cacheFolder,
+    modelKey: embedder.modelKey,
+    disk: indexDisk,
+  });
   const texts = listSearchTexts(repo);
   const missing = texts.filter((text) => !previous.vectors.has(text));
   const embedded = await embedder.embed(missing, { role: "document" });
@@ -84,15 +95,19 @@ export async function indexNotes(
   }
   const { modelKey } = embedder;
   const written = await withIndexLock(noteIndexPath(repo.root, { cacheFolder }), {
+    disk: lockDisk,
     action: () => {
-      const latest = readNoteIndex(repo.root, { cacheFolder, modelKey });
+      const latest = readNoteIndex(repo.root, { cacheFolder, modelKey, disk: indexDisk });
       const vectors = mergeVectors(texts, {
         fresh,
         previous: previous.vectors,
         latest: latest.vectors,
         removedTexts,
       });
-      return writeNoteIndex({ modelKey, root: repo.root, vectors }, { cacheFolder });
+      return writeNoteIndex(
+        { modelKey, root: repo.root, vectors },
+        { cacheFolder, disk: indexDisk },
+      );
     },
   });
   if (!written.ok) return written;

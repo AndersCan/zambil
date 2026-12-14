@@ -36,7 +36,7 @@ const unsafeDiskLock: LockDisk = {
 /** The work to do while this process holds the lock, and the disk that holds the lock file. */
 export interface WithIndexLockOptions<Result> {
   action: () => Promise<Either<string, Result>>;
-  disk?: LockDisk;
+  disk?: LockDisk | undefined;
 }
 
 function errorCode(error: unknown): unknown {

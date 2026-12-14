@@ -4,13 +4,12 @@ import { cacheFolder } from "../model/cache-folder.ts";
 import { indexNotes } from "../index/index-notes.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
-import { mkdtemp } from "node:fs/promises";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import { memoryIndexDisks } from "../index/memory-index-disks.ts";
 import { openEmbedder } from "../embed/open-embedder.ts";
 import { readMeasureEnvironment } from "../measure/config.ts";
 import { searchModel } from "../model/search-model.ts";
 import { searchNotes } from "./search-notes.ts";
-import { tmpdir } from "node:os";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 async function openSearchModel() {
   const models = cacheFolder(readMeasureEnvironment());
@@ -31,16 +30,24 @@ describe("searchNotes", () => {
       const repo = loadRepo(proseRepo);
       if (!repo.ok) throw new Error(repo.error.message);
       const embedder = await openSearchModel();
-      const emptyCache = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const disks = memoryIndexDisks();
+      const emptyCache = "/cache";
       const indexed = await indexNotes(repo.value, {
         embedder,
         cacheFolder: emptyCache,
         removedTexts: "drop",
+        indexDisk: disks.indexDisk,
+        lockDisk: disks.lockDisk,
       });
       if (!indexed.ok) throw new Error(indexed.error);
       const found: string[] = [];
       const falseMatches: string[] = [];
-      const options = { embedder, now: new Date(), cacheFolder: emptyCache };
+      const options = {
+        embedder,
+        now: new Date(),
+        cacheFolder: emptyCache,
+        indexDisk: disks.indexDisk,
+      };
       const cases = [...matchCases, ...noMatchCases];
       const results = await Promise.all(
         cases.map((proseCase) => searchNotes(repo.value, { ...options, text: proseCase.query })),
@@ -102,13 +109,15 @@ describe("searchNotes", () => {
     { timeout: 120_000 },
     async () => {
       const description = 'What "counter" means, the file src/tally.ts in the repository xyz.';
-      const root = await writeTestRepo({
+      const root = "/repo";
+      const files = memoryRepoFiles(root, {
         "counter.md": `---\ndescription: ${description}\naliases: [tally]\n---\n`,
       });
-      const repo = loadRepo(root);
+      const repo = loadRepo(root, { files });
       if (!repo.ok) throw new Error(repo.error.message);
       const embedder = await openSearchModel();
-      const counterIndex = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const counterIndex = "/cache";
+      const { indexDisk } = memoryIndexDisks();
       const prompts = [
         "I want to increase my counter by 5",
         "increase the counter",
@@ -117,7 +126,13 @@ describe("searchNotes", () => {
       ];
       const results = await Promise.all(
         prompts.map((text) =>
-          searchNotes(repo.value, { embedder, now: new Date(), cacheFolder: counterIndex, text }),
+          searchNotes(repo.value, {
+            embedder,
+            now: new Date(),
+            cacheFolder: counterIndex,
+            text,
+            indexDisk,
+          }),
         ),
       );
       const found = results.map((result) =>
@@ -131,13 +146,14 @@ describe("searchNotes", () => {
     "finds a note for a question at the end of a long pasted log",
     { timeout: 120_000 },
     async () => {
-      const root = await writeTestRepo({
+      const root = "/repo";
+      const files = memoryRepoFiles(root, {
         "blog.md": "---\ndescription: How to deploy the blog.\n---\n",
       });
-      const repo = loadRepo(root);
+      const repo = loadRepo(root, { files });
       if (!repo.ok) throw new Error(repo.error.message);
       const embedder = await openSearchModel();
-      const indexFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const { indexDisk } = memoryIndexDisks();
       const log = Array.from({ length: 40 }, (_, line) => {
         const second = String(line).padStart(2, "0");
         return `2026-12-08T10:00:${second} ERROR worker-${line} timeout after 30s`;
@@ -146,8 +162,9 @@ describe("searchNotes", () => {
       const result = await searchNotes(repo.value, {
         embedder,
         now: new Date(),
-        cacheFolder: indexFolder,
+        cacheFolder: "/cache",
         text,
+        indexDisk,
       });
       expect(
         result.ok ? result.value.matches.map((match) => match.note.name) : result.error,
@@ -161,21 +178,23 @@ describe("searchNotes", () => {
     async () => {
       const description = "description: How to open a pull request and write its description.";
       const triggers = "triggers: [open a PR, create a pull request]";
-      const root = await writeTestRepo({
+      const root = "/repo";
+      const files = memoryRepoFiles(root, {
         "plain/pull-requests.md": `---\n${description}\n---\n`,
         "with-triggers/pull-requests.md": `---\n${description}\n${triggers}\n---\n`,
       });
       const embedder = await openSearchModel();
-      const indexFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+      const { indexDisk } = memoryIndexDisks();
       async function matches(folder: string) {
-        const repo = loadRepo(join(root, folder));
+        const repo = loadRepo(join(root, folder), { files });
         if (!repo.ok) throw new Error(repo.error.message);
         const text = "open a PR for this";
         const result = await searchNotes(repo.value, {
           embedder,
           now: new Date(),
-          cacheFolder: indexFolder,
+          cacheFolder: "/cache",
           text,
+          indexDisk,
         });
         return result.ok ? result.value.matches.map((match) => match.note.path) : result.error;
       }
