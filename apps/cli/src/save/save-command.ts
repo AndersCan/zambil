@@ -284,7 +284,7 @@ interface FollowUpOptions {
 
 /** What to print after a save: a failed index update, and a hook that needs install. Neither fails the save. */
 async function followUps(saved: SavedNote, options: FollowUpOptions): Promise<string[]> {
-  const repo = loadRepo(options.root, options.files === undefined ? {} : { files: options.files });
+  const repo = loadRepo(options.root, { files: options.files });
   if (!repo.ok) return [];
   // A verified save changes only the expiry, so it never loads the model.
   const needsIndex = saved.mode !== "verify";
