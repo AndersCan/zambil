@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { Embedder } from "../embed/open-embedder.ts";
 import { indexNotes } from "../index/index-notes.ts";
-import { join } from "node:path";
+import type { NoteIndexDisk } from "../index/note-index-file.ts";
+import { noteIndexPath } from "../index/note-index-file.ts";
 import { loadRepo } from "@zambil/core/load-repo";
-import { mkdtemp } from "node:fs/promises";
+import { memoryIndexDisks } from "../index/memory-index-disks.ts";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import { right } from "@zambil/core/either";
 import { scoreNotes } from "./score-notes.ts";
-import { tmpdir } from "node:os";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const topics = ["loop", "git", "deploy"];
 
@@ -26,16 +26,29 @@ const topicEmbedder: Embedder = {
 
 describe("scoreNotes", () => {
   test("checks expiry at query time, so a note that expires after indexing is left out", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "for-loops.md": "---\ndescription: How to write a loop.\nexpires: 2026-12-01\n---\n",
       "loop-style.md": "---\ndescription: Which loop and git style to use.\n---\n",
       "no-description.md": "A loop without a description.\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    await indexNotes(repo.value, { embedder: topicEmbedder, cacheFolder, removedTexts: "drop" });
-    const options = { text: "a loop", embedder: topicEmbedder, cacheFolder };
+    const cacheFolder = "/cache";
+    const disks = memoryIndexDisks();
+    await indexNotes(repo.value, {
+      embedder: topicEmbedder,
+      cacheFolder,
+      removedTexts: "drop",
+      indexDisk: disks.indexDisk,
+      lockDisk: disks.lockDisk,
+    });
+    const options = {
+      text: "a loop",
+      embedder: topicEmbedder,
+      cacheFolder,
+      indexDisk: disks.indexDisk,
+    };
     const before = await scoreNotes(repo.value, { ...options, now: new Date(2026, 10, 30) });
     const after = await scoreNotes(repo.value, { ...options, now: new Date(2026, 11, 1) });
     function names(result: typeof before) {
@@ -53,15 +66,17 @@ describe("scoreNotes", () => {
   });
 
   test("scores a note by the best of its description and triggers", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "loops.md": "---\ndescription: How to write a loop.\n---\n",
       "release.md": "---\ndescription: How to cut a release.\ntriggers: [deploy it]\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
     const text = "deploy it now";
-    const options = { text, embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const options = { text, embedder: topicEmbedder, cacheFolder, now: new Date(), indexDisk };
     const scored = await scoreNotes(repo.value, options);
     if (!scored.ok) throw new Error(scored.error);
     const scores = scored.value.scores.map((score) => [score.note.name, score.score.toFixed(2)]);
@@ -75,11 +90,19 @@ describe("scoreNotes", () => {
   });
 
   test("embeds a description that is not in the index at query time", async () => {
-    const root = await writeTestRepo({ "deploy.md": "---\ndescription: How to deploy.\n---\n" });
-    const repo = loadRepo(root);
+    const root = "/repo";
+    const files = memoryRepoFiles(root, { "deploy.md": "---\ndescription: How to deploy.\n---\n" });
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    const options = { text: "deploy it", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy it",
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, options);
     const scores = scored.ok ? scored.value.scores.map((score) => score.score) : [];
     expect({ scores, unindexed: scored.ok ? scored.value.unindexed : -1 }).toEqual({
@@ -89,15 +112,23 @@ describe("scoreNotes", () => {
   });
 
   test("embeds at most unindexedLimit descriptions that are not in the index, and leaves out the rest", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy.md": "---\ndescription: How to deploy.\n---\n",
       "deploy-checks.md": "---\ndescription: What to check before a deploy.\n---\n",
       "git-deploy.md": "---\ndescription: How git starts a deploy.\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    const options = { text: "deploy it", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy it",
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, { ...options, unindexedLimit: 2 });
     if (!scored.ok) throw new Error(scored.error);
     const { scores, unindexed, skipped } = scored.value;
@@ -110,14 +141,22 @@ describe("scoreNotes", () => {
   });
 
   test("leaves out the names before any description when unindexedLimit is reached", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy.md": "---\ndescription: Steps.\n---\n",
       "git.md": "---\ndescription: Rules.\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    const options = { text: "deploy it", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy it",
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, { ...options, unindexedLimit: 2 });
     if (!scored.ok) throw new Error(scored.error);
     const scores = scored.value.scores.map((score) => [score.note.name, score.score.toFixed(2)]);
@@ -136,19 +175,55 @@ interface NameOptions {
   matchNames?: boolean;
 }
 
+describe("scoreNotes index disk", () => {
+  test("reads the index of the repo through the injected indexDisk", async () => {
+    const root = "/repo";
+    const files = memoryRepoFiles(root, { "deploy.md": "---\ndescription: How to deploy.\n---\n" });
+    const repo = loadRepo(root, { files });
+    if (!repo.ok) throw new Error(repo.error.message);
+    const cacheFolder = "/cache";
+    const disks = memoryIndexDisks();
+    const reads: string[] = [];
+    const recording: NoteIndexDisk = {
+      ...disks.indexDisk,
+      readBytes: (path) => {
+        reads.push(path);
+        return disks.indexDisk.readBytes(path);
+      },
+    };
+    await scoreNotes(repo.value, {
+      text: "deploy it",
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk: recording,
+    });
+    expect(reads).toEqual([noteIndexPath(root, { cacheFolder })]);
+  });
+});
+
 describe("scoreNotes and names", () => {
   async function scoresOf(text: string, extra: NameOptions = {}) {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy-it.md": "---\ndescription: Steps.\n---\n",
       "ship.md": "---\ndescription: Rules.\naliases: [deploy]\n---\n",
       "other.md": "---\ndescription: Notes.\n---\n",
       "git-deploy-loop.md": "---\ndescription: Many.\n---\n",
       "no-description.md": "Deploy.\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    const options = { text, embedder: topicEmbedder, cacheFolder, now: new Date(), ...extra };
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text,
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk,
+      ...extra,
+    };
     const scored = await scoreNotes(repo.value, options);
     if (!scored.ok) throw new Error(scored.error);
     return scored.value.scores.map((score) => [score.note.name, score.score.toFixed(2)]);
@@ -176,16 +251,24 @@ describe("scoreNotes and names", () => {
   });
 
   test("reports the text that gave the best score: a name, an alias or a trigger", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy-it.md": "---\ndescription: Steps.\n---\n",
       "ship.md": "---\ndescription: Rules.\naliases: [deploy]\n---\n",
       "release.md": "---\ndescription: How to cut a release.\ntriggers: [deploy it]\n---\n",
       "deploy-notes.md": "---\ndescription: Deploy.\ntriggers: [deploy]\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    // The repo folder holds no index, so every text is embedded now and nothing is written.
-    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder: root, now: new Date() };
+    // The index is empty, so every text is embedded now and nothing is written.
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy",
+      embedder: topicEmbedder,
+      cacheFolder: root,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, options);
     if (!scored.ok) throw new Error(scored.error);
     const found = scored.value.scores.map((score) => ({
@@ -201,13 +284,21 @@ describe("scoreNotes and names", () => {
   });
 
   test("a note keeps the score of its description when its name scores lower", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "git-deploy.md": "---\ndescription: How to deploy.\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
-    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder, now: new Date() };
+    const cacheFolder = "/cache";
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy",
+      embedder: topicEmbedder,
+      cacheFolder,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, options);
     expect(scored.ok ? scored.value.scores.map(({ score }) => score.toFixed(2)) : []).toEqual([
       "1.00",
@@ -215,14 +306,22 @@ describe("scoreNotes and names", () => {
   });
 
   test("on a tie the description is named before a trigger, and a name before an alias", async () => {
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "deploy-it.md": "---\ndescription: deploy steps.\ntriggers: [deploy]\n---\n",
       "deploy-notes.md": "---\ntriggers: [deploy]\n---\n",
       "ship.md": "---\ndescription: Rules.\naliases: [deploy, deploy later]\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const options = { text: "deploy", embedder: topicEmbedder, cacheFolder: root, now: new Date() };
+    const { indexDisk } = memoryIndexDisks();
+    const options = {
+      text: "deploy",
+      embedder: topicEmbedder,
+      cacheFolder: root,
+      now: new Date(),
+      indexDisk,
+    };
     const scored = await scoreNotes(repo.value, options);
     if (!scored.ok) throw new Error(scored.error);
     const found = scored.value.scores.map((score) => ({
@@ -254,17 +353,19 @@ describe("scoreNotes and names", () => {
           ),
         ),
     };
-    const root = await writeTestRepo({
+    const root = "/repo";
+    const files = memoryRepoFiles(root, {
       "hit.md": "---\ndescription: nothing here\n---\n",
     });
-    const repo = loadRepo(root);
+    const repo = loadRepo(root, { files });
     if (!repo.ok) throw new Error(repo.error.message);
-    const cacheFolder = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const { indexDisk } = memoryIndexDisks();
     const scored = await scoreNotes(repo.value, {
       text: "query",
       embedder: exactEmbedder,
-      cacheFolder,
+      cacheFolder: "/cache",
       now: new Date(),
+      indexDisk,
     });
     if (!scored.ok) throw new Error(scored.error);
     expect(
