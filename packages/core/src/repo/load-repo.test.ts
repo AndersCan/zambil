@@ -37,4 +37,10 @@ describe("loadRepo", () => {
     });
     expect(kinds).toEqual(["missing-root", "not-a-folder"]);
   });
+
+  test("returns the files object it was given as repo.files", () => {
+    const files = memoryRepoFiles(root, { "notes/a.md": "A note." });
+    const loaded = loadRepo(root, { files });
+    expect(loaded.ok && loaded.value.files).toBe(files);
+  });
 });

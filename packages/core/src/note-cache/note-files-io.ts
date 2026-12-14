@@ -3,25 +3,9 @@ import { mkdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path";
 import type { Either } from "../either.ts";
 import { randomUUID } from "node:crypto";
+import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import { readFolder } from "../repo/read-folder.ts";
 import { readTextFile } from "../repo/read-text-file.ts";
-
-/** The times and size of a file, as the note cache compares them. */
-export interface FileTimes {
-  size: number;
-  mtimeMs: number;
-  ctimeMs: number;
-}
-
-/** The file actions that the note cache and the note parser use. Each returns its error as a value. */
-export interface NoteFilesIo {
-  readText(path: string): Either<unknown, string>;
-  /** The names of the entries in a folder. */
-  listFolder(path: string): Either<unknown, string[]>;
-  stat(path: string): Either<unknown, FileTimes>;
-  /** Creates the parent folder, then writes through a temporary file in that folder, so a reader never sees half a file. */
-  writeText(path: string, text: string): Either<unknown, undefined>;
-}
 
 /** Runs one synchronous file action, and returns its error as a value. */
 function attempt<Value>(action: () => Value): Either<unknown, Value> {

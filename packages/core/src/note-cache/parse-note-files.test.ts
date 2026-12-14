@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { left, right } from "../either.ts";
 import type { NoteFile } from "../note/note-file.ts";
-import type { NoteFilesIo } from "./note-files-io.ts";
+import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import { parseNoteFiles } from "./parse-note-files.ts";
 
 const settledMs = Date.now() - 60_000;

@@ -11,7 +11,7 @@ import { findTarget } from "./find-target.ts";
 import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { findWikilinks } from "./find-wikilinks.ts";
 import { formatMoment } from "./describe-expiry.ts";
-import { isFile } from "../repo/is-file.ts";
+import { filesOf } from "../repo/load-repo.ts";
 import { isNever } from "../is-never.ts";
 import type { MarkdownLine } from "./scan-lines.ts";
 import { nameKey } from "../repo/index-names.ts";
@@ -139,7 +139,9 @@ function readAnywayLines(note: Note, options: BlockOptions): string[] {
 
 function scriptSentence(note: ScriptNote, options: BlockOptions): string {
   const path = join(options.context.repo.root, note.script.path);
-  if (!isFile(path)) return `Warning: no file is at ${path}, so the script cannot run.`;
+  if (!filesOf(options.context.repo).isFile(path)) {
+    return `Warning: no file is at ${path}, so the script cannot run.`;
+  }
   const quoted = quoteArgument(path);
   const command = note.script.runWith === undefined ? quoted : `${note.script.runWith} ${quoted}`;
   return `The script is ${path}. Run it with \`${command}\`.`;

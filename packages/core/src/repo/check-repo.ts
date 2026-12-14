@@ -1,7 +1,7 @@
 import { comparePaths } from "./compare-paths.ts";
 import type { ConfigurationRepo } from "./configuration-repo.ts";
 import { findNote } from "./find-note.ts";
-import { isFile } from "./is-file.ts";
+import { filesOf } from "./load-repo.ts";
 import { join } from "node:path";
 import type { Note } from "../note/note.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
@@ -11,7 +11,12 @@ interface ProblemOptions {
 }
 
 function scriptProblem(note: Note, options: ProblemOptions): NoteProblem | undefined {
-  if (note.kind !== "script" || isFile(join(options.repo.root, note.script.path))) return undefined;
+  if (
+    note.kind !== "script" ||
+    filesOf(options.repo).isFile(join(options.repo.root, note.script.path))
+  ) {
+    return undefined;
+  }
   const message = `\`script\` points to ${note.script.path}, but no file is there`;
   return { severity: "error", path: note.path, message };
 }

@@ -9,7 +9,7 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 
 /** What every part of a rendering needs: the repo, the clock and the wording of the agent tool. */
 export interface RenderContext {
-  repo: Pick<ConfigurationRepo, "root" | "names" | "notes">;
+  repo: Pick<ConfigurationRepo, "files" | "root" | "names" | "notes">;
   now: Date;
   wording: RenderWording;
 }
