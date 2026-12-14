@@ -7,14 +7,7 @@ import { openRepo } from "../open-repo.ts";
 import { readFileSync } from "node:fs";
 import { renameNote } from "./rename-note.ts";
 import { repoFiles } from "@zambil/core/repo-files";
-
-function unsafeReadText(absolutePath: string): string | undefined {
-  try {
-    return readFileSync(absolutePath, "utf8");
-  } catch {
-    return undefined;
-  }
-}
+import { filesOf } from "@zambil/core/load-repo";
 
 function unsafeReadBytes(absolutePath: string): Buffer | undefined {
   try {
@@ -57,15 +50,19 @@ async function runRename(options: CommandRunOptions): Promise<ExitCode> {
     return 2;
   }
   const root = repo.value.root;
+  const files = filesOf(repo.value);
   const renamed = renameNote(repo.value, {
     name,
     newName,
-    read: (path) => unsafeReadText(join(root, path)),
+    read: (path) => {
+      const text = files.io.readText(join(root, path));
+      return text.ok ? text.value : undefined;
+    },
     isUtf8: (path) => {
       const bytes = unsafeReadBytes(join(root, path));
       return bytes !== undefined && isValidUtf8(bytes);
     },
-    files: repoFiles(root),
+    files: repoFiles(root, files),
   });
   if (!renamed.ok) {
     output.error(`${renamed.error}\n`);

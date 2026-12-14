@@ -10,6 +10,7 @@ import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNoteFiles } from "../note-cache/parse-note-files.ts";
 import { readFolder } from "./read-folder.ts";
 import { resolve } from "node:path";
+import { unsafeRemoveFile } from "../rename/unsafe-remove-file.ts";
 import { unsafeFolderState } from "../write/unsafe-folder-state.ts";
 import { writeNoteFile } from "../write/write-note-file.ts";
 
@@ -30,6 +31,7 @@ export const unsafeDiskRepoFiles: RepoFiles = {
   isFile,
   folderState: unsafeFolderState,
   writeNote: writeNoteFile,
+  removeFile: unsafeRemoveFile,
 };
 
 /** Where a loaded repo reads its files. A repo built without them reads the real disk. */

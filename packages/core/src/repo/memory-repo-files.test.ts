@@ -118,4 +118,17 @@ describe("memoryRepoFiles", () => {
       oldText: oldText.ok && oldText.value,
     }).toEqual({ created: true, replaced: true, newText: "fresh", oldText: "replaced" });
   });
+
+  test("removes a file, and a second remove fails with ENOENT", () => {
+    const files = memoryRepoFiles(root, { "a.md": "A" });
+    const path = `${root}/a.md`;
+    const first = files.removeFile(path);
+    const second = files.removeFile(path);
+    expect({
+      first: first.ok,
+      isFile: files.isFile(path),
+      code:
+        !second.ok && second.error instanceof Error && "code" in second.error && second.error.code,
+    }).toEqual({ first: true, isFile: false, code: "ENOENT" });
+  });
 });

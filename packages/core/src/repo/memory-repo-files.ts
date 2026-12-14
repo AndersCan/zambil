@@ -85,11 +85,25 @@ export function memoryRepoFiles(root: string, files: Record<string, string>): Re
     return right(true);
   }
 
+  function removeFile(path: string): Either<unknown, true> {
+    const key = keyOf(path);
+    if (!texts.has(key)) {
+      return left(
+        Object.assign(new Error(`ENOENT: no such file or directory, unlink '${path}'`), {
+          code: "ENOENT",
+        }),
+      );
+    }
+    texts.delete(key);
+    return right(true);
+  }
+
   return {
     readFolder,
     isFile: (path) => texts.has(keyOf(path)),
     folderState,
     writeNote,
+    removeFile,
     io: {
       readText(path) {
         const text = texts.get(keyOf(path));
