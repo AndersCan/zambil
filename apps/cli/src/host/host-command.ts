@@ -11,6 +11,7 @@ import { hostInstallHint } from "../save/install-hint.ts";
 import { indexHint } from "../index/index-hint.ts";
 import { hostUsage } from "../usage/host-usage.ts";
 import { loadWording } from "../load/load-wording.ts";
+import { noteSearchOnce } from "./note-search-once.ts";
 import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -101,9 +102,22 @@ export async function runHost(
     load: () => openRepo({ flag: values.repo, config: options.config, files: options.files }),
     repoFlag: values.repo,
   });
+  const openSearch = noteSearchOnce(() =>
+    import("@zambil/embed/open-note-search").then((search) =>
+      search.openNoteSearch(options.config.environment, {
+        report: () => undefined,
+        download: "never",
+      }),
+    ),
+  );
+  /** One model for the life of the host: opening it blocks the server for most of a second. */
+  function loadEmbedder(): Promise<{ openNoteSearch: typeof openSearch }> {
+    return Promise.resolve({ openNoteSearch: openSearch });
+  }
   const writes = {
     reload: () => openRepo({ flag: values.repo, config: options.config, files: options.files }),
-    index: (loaded: ConfigurationRepo) => updateIndex(loaded, { config: options.config }),
+    index: (loaded: ConfigurationRepo) =>
+      updateIndex(loaded, { config: options.config, loadEmbedder }),
     now: () => new Date(),
     warn: (message: string) => output.error(`${message}\n`),
   };
@@ -137,7 +151,8 @@ export async function runHost(
         environment: options.config.environment,
         now: () => new Date(),
         findPlace: (folder) => findProjectPlace(folder, { home: options.config.environment.home }),
-        findSimilarNotes,
+        findSimilarNotes: (searched, similar) =>
+          findSimilarNotes(searched, { ...similar, loadEmbedder }),
         indexHint: indexHint(values.repo),
       }),
       usage: hostUsage({ environment: options.config.environment, wording }),

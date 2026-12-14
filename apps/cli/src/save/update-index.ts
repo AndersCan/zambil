@@ -3,13 +3,21 @@ import { checkSearchFiles } from "@zambil/embed/check-search-files";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
+import type * as NoteSearchModule from "@zambil/embed/open-note-search";
 
 /** `updated`: the index now holds each description and trigger. `skipped`: nothing was missing, or the model is not in the cache. */
 export type IndexUpdate = "updated" | "skipped";
 
-/** Where the cache folder is. */
+/** Where the cache folder is, and how to load the note search. */
 export interface UpdateIndexOptions {
   config: CliConfig;
+  /** Loads the note-search module. The real embedder, loaded on first use, when not given. */
+  loadEmbedder?: () => Promise<Pick<typeof NoteSearchModule, "openNoteSearch">>;
+}
+
+/** Loads the real embedder. A save that indexes nothing never loads it. */
+function unsafeLoadEmbedder(): Promise<typeof NoteSearchModule> {
+  return import("@zambil/embed/open-note-search");
 }
 
 /**
@@ -24,7 +32,8 @@ export async function updateIndex(
   const files = await checkSearchFiles(repo, { environment });
   const isNeeded = files.model === "ready" && files.unindexed > 0;
   if (!isNeeded) return right("skipped");
-  const loaded = await wrap(import("@zambil/embed/open-note-search"));
+  const loadEmbedder = options.loadEmbedder ?? unsafeLoadEmbedder;
+  const loaded = await wrap(loadEmbedder());
   if (!loaded.ok) return left(String(loaded.error));
   const noteSearch = await loaded.value.openNoteSearch(environment, {
     report: () => undefined,
