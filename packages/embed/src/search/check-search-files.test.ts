@@ -1,35 +1,49 @@
 import { describe, expect, test } from "vite-plus/test";
+import type { SearchFilesDisk } from "./check-search-files.ts";
 import { checkSearchFiles } from "./check-search-files.ts";
 import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
-import { mkdtemp } from "node:fs/promises";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import { modelFilePath } from "../model/fetch-model.ts";
+import { noteIndexPath } from "../index/note-index-file.ts";
 import { searchModel } from "../model/search-model.ts";
-import { tmpdir } from "node:os";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
-import { writeTestSearchFiles } from "./write-test-search-files.ts";
 
 describe("checkSearchFiles", () => {
   test("reports a missing model, then the descriptions that the index lacks", async () => {
-    const root = await writeTestRepo({
-      "a.md": "---\ndescription: Pay with a card\n---\nA.\n",
-      "b.md": "---\ndescription: Ship an order\n---\nB.\n",
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, {
+        "a.md": "---\ndescription: Pay with a card\n---\nA.\n",
+        "b.md": "---\ndescription: Ship an order\n---\nB.\n",
+      }),
     });
-    const repo = loadRepo(root);
     if (!repo.ok) throw new Error(repo.error.kind);
-    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const cacheHome = "/cache";
     const environment = { home: "/home/ada", workingFolder: "/", cacheHome };
-    const before = await checkSearchFiles(repo.value, { environment });
-    const written = await writeTestSearchFiles(environment, {
-      root,
-      texts: ["Pay with a card", "a"],
-    });
-    if (!written.ok) throw new Error(written.error);
-    const indexPath = written.value;
-    const after = await checkSearchFiles(repo.value, { environment });
     const cacheFolder = join(cacheHome, "zambil");
     const weights = modelFilePath(searchModel, { file: searchModel.weights, cacheFolder });
+    const vocabulary = modelFilePath(searchModel, { file: searchModel.vocabulary, cacheFolder });
     const modelFolder = join(weights, "..");
+    const indexPath = noteIndexPath(root, { cacheFolder });
+
+    const sizes = new Map<string, number>();
+    const vectors = new Map<string, Float32Array>();
+    const disk: SearchFilesDisk = {
+      fileSize: (path) => Promise.resolve(sizes.get(path)),
+      readIndex: (indexRoot, options) => ({
+        modelKey: options.modelKey,
+        root: indexRoot,
+        vectors,
+      }),
+    };
+
+    const before = await checkSearchFiles(repo.value, { environment, disk });
+    sizes.set(weights, searchModel.weights.bytes);
+    sizes.set(vocabulary, searchModel.vocabulary.bytes);
+    vectors.set("Pay with a card", new Float32Array([1, 0]));
+    vectors.set("a", new Float32Array([1, 0]));
+    const after = await checkSearchFiles(repo.value, { environment, disk });
+
     const shared = { modelFolder, indexPath, texts: 4 };
     expect({ before, after }).toEqual({
       before: { ...shared, model: "missing", unindexed: 4 },

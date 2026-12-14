@@ -9,6 +9,7 @@ import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import { offerKey } from "../session/shown-notes.ts";
 import type { ProjectPlace } from "@zambil/core/project-place";
+import type * as NoteSearchModule from "@zambil/embed/open-note-search";
 import { searchTextsOf } from "@zambil/core/search-texts";
 import type { ShownNotes } from "../session/shown-notes.ts";
 import { targetVersion } from "../context/render-block.ts";
@@ -23,6 +24,8 @@ export interface FindSimilarNotesOptions {
   environment: UserEnvironment;
   inContext?: ShownNotes;
   place?: ProjectPlace;
+  /** Loads the note-search module. The real embedder, loaded on first use, when not given. */
+  loadEmbedder?: () => Promise<Pick<typeof NoteSearchModule, "openNoteSearch">>;
 }
 
 /** The notes that match the prompt, best first, and how many notes were left out because they are not in the index. */
@@ -123,6 +126,11 @@ function failed(message: string): Either<SimilarNotesError, never> {
   return left({ kind: "failed", message });
 }
 
+/** Loads the real embedder. A prompt with no text to search never loads it. */
+function unsafeLoadEmbedder(): Promise<typeof NoteSearchModule> {
+  return import("@zambil/embed/open-note-search");
+}
+
 /**
  * Finds the current notes whose description, a trigger, a name or an alias is similar to the prompt. It never downloads the model,
  * so a missing model is an error. Every failure, a thrown one too, is an error value, so that the hook
@@ -137,7 +145,8 @@ export async function findSimilarNotes(
   if (readPrompt(options.prompt) !== "text") return none;
   const hasSearchText = repo.notes.some((note) => searchTextsOf(note).length > 0);
   if (!hasSearchText) return none;
-  const loaded = await wrap(import("@zambil/embed/open-note-search"));
+  const loadEmbedder = options.loadEmbedder ?? unsafeLoadEmbedder;
+  const loaded = await wrap(loadEmbedder());
   if (!loaded.ok) return failed(`cannot load the embedder: ${describe(loaded.error)}`);
   const opened = await wrap(
     loaded.value.openNoteSearch(options.environment, { report: () => {}, download: "never" }),

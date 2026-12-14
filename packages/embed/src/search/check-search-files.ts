@@ -2,14 +2,15 @@ import { cacheFolder } from "../model/cache-folder.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { dirname } from "node:path";
 import { listSearchTexts } from "../index/index-notes.ts";
+import type { NoteIndex } from "../index/parse-note-index.ts";
 import { modelFilePath } from "../model/fetch-model.ts";
 import { modelKeyOf } from "../model/embedding-model.ts";
 import { noteIndexPath } from "../index/note-index-file.ts";
+import type { ReadNoteIndexOptions } from "../index/note-index-file.ts";
 import { readNoteIndex } from "../index/note-index-file.ts";
 import { searchModel } from "../model/search-model.ts";
 import { stat } from "node:fs/promises";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
-import { wrap } from "@zambil/core/either";
 
 /** `ready`: each file of the search model is in the cache with its pinned size. */
 export type ModelState = "ready" | "missing";
@@ -23,9 +24,29 @@ export interface SearchFiles {
   unindexed: number;
 }
 
-/** Where the cache folder is. */
+/** The disk that the check reads: the size of a file, `undefined` when there is none, and the index of a repo. */
+export interface SearchFilesDisk {
+  fileSize(path: string): Promise<number | undefined>;
+  readIndex(root: string, options: ReadNoteIndexOptions): NoteIndex;
+}
+
+/** The size of a file on the real disk, `undefined` when it cannot be read. */
+function unsafeFileSize(path: string): Promise<number | undefined> {
+  return stat(path).then(
+    (stats) => stats.size,
+    () => undefined,
+  );
+}
+
+const unsafeSearchFilesDisk: SearchFilesDisk = {
+  fileSize: unsafeFileSize,
+  readIndex: readNoteIndex,
+};
+
+/** Where the cache folder is, and the disk to read. The disk defaults to the real one. */
 export interface CheckSearchFilesOptions {
   environment: UserEnvironment;
+  disk?: SearchFilesDisk;
 }
 
 /**
@@ -34,14 +55,12 @@ export interface CheckSearchFilesOptions {
  */
 export async function checkModel(options: CheckSearchFilesOptions): Promise<ModelState> {
   const folder = cacheFolder(options.environment);
+  const disk = options.disk ?? unsafeSearchFilesDisk;
   const files = [searchModel.weights, searchModel.vocabulary];
   const sizes = await Promise.all(
-    files.map((file) => wrap(stat(modelFilePath(searchModel, { file, cacheFolder: folder })))),
+    files.map((file) => disk.fileSize(modelFilePath(searchModel, { file, cacheFolder: folder }))),
   );
-  const isReady = files.every((file, position) => {
-    const size = sizes[position];
-    return size?.ok === true && size.value.size === file.bytes;
-  });
+  const isReady = files.every((file, position) => sizes[position] === file.bytes);
   return isReady ? "ready" : "missing";
 }
 
@@ -54,10 +73,11 @@ export async function checkSearchFiles(
   options: CheckSearchFilesOptions,
 ): Promise<SearchFiles> {
   const folder = cacheFolder(options.environment);
+  const disk = options.disk ?? unsafeSearchFilesDisk;
   const model = await checkModel(options);
   const weights = modelFilePath(searchModel, { file: searchModel.weights, cacheFolder: folder });
   const modelKey = modelKeyOf(searchModel);
-  const index = readNoteIndex(repo.root, { cacheFolder: folder, modelKey });
+  const index = disk.readIndex(repo.root, { cacheFolder: folder, modelKey });
   const texts = listSearchTexts(repo);
   const unindexed = texts.filter((text) => !index.vectors.has(text));
   return {
