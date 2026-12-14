@@ -3,6 +3,7 @@ import { join as joinPath, resolve as resolvePath } from "node:path";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { type RunningHost, startHost } from "@zambil/host/start-host";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
+import { filesOf } from "@zambil/core/load-repo";
 import { createNoteText } from "./create-note-text.ts";
 import { findProjectPlace } from "@zambil/core/project-place";
 import { findSimilarNotes } from "../hook-engine/similar/find-similar-notes.ts";
@@ -101,7 +102,7 @@ export async function runHost(
     now: () => new Date(),
     warn: (message: string) => output.error(`${message}\n`),
   };
-  const noteFiles = repoFiles(repo.value.root);
+  const noteFiles = repoFiles(repo.value.root, filesOf(repo.value));
   const repoRoot = repo.value.root;
   function readRepoFile(path: string): string | undefined {
     return readTextOrUndefined(joinPath(repoRoot, path));

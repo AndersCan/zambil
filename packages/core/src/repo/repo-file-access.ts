@@ -46,4 +46,6 @@ export interface RepoFiles {
   folderState: (path: string) => FolderState;
   /** Writes a note at the absolute path. `create` makes missing folders and fails when a file is there. `replace` overwrites. */
   writeNote: (path: string, options: WriteNoteFileOptions) => Either<unknown, true>;
+  /** Deletes the file at the absolute path. A file that is not there fails with its error. */
+  removeFile: (path: string) => Either<unknown, true>;
 }

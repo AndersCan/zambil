@@ -2,44 +2,45 @@ import type { FileText, RenameFiles } from "./apply-rename.ts";
 import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
 import { join } from "node:path";
-import { unlinkSync } from "node:fs";
-import { writeNoteFile } from "../write/write-note-file.ts";
+import type { RepoFiles } from "../repo/repo-file-access.ts";
+import { unsafeDiskRepoFiles } from "../repo/load-repo.ts";
 
 function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function unsafeRemoveFile(path: string): void {
-  unlinkSync(path);
-}
-
-function removeFile(path: string): Either<string, void> {
-  try {
-    unsafeRemoveFile(path);
-    return right(undefined);
-  } catch (error: unknown) {
-    return left(describeError(error));
-  }
-}
-
 interface WriteOptions {
   root: string;
   mode: "create" | "replace";
+  files: RepoFiles;
 }
 
 function writeFile(file: FileText, options: WriteOptions): Either<string, void> {
-  const written = writeNoteFile(join(options.root, file.path), {
+  const written = options.files.writeNote(join(options.root, file.path), {
     text: file.text,
     mode: options.mode,
   });
   return written.ok ? right(undefined) : left(describeError(written.error));
 }
 
-/** The rename's writes on the files of the repo at `root`; each failure gives the error's message. */
-export function repoFiles(root: string): RenameFiles {
+interface RemoveOptions {
+  root: string;
+  files: RepoFiles;
+}
+
+function removeFile(path: string, options: RemoveOptions): Either<string, void> {
+  const removed = options.files.removeFile(join(options.root, path));
+  return removed.ok ? right(undefined) : left(describeError(removed.error));
+}
+
+/**
+ * The rename's writes on the files of the repo at `root`; each failure gives the error's message.
+ * `files` is where the files are written and removed: the real disk by default, or a loaded repo's files.
+ */
+export function repoFiles(root: string, files: RepoFiles = unsafeDiskRepoFiles): RenameFiles {
   return {
-    create: (file) => writeFile(file, { root, mode: "create" }),
-    replace: (file) => writeFile(file, { root, mode: "replace" }),
-    remove: (path) => removeFile(join(root, path)),
+    create: (file) => writeFile(file, { root, mode: "create", files }),
+    replace: (file) => writeFile(file, { root, mode: "replace", files }),
+    remove: (path) => removeFile(path, { root, files }),
   };
 }
