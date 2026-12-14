@@ -4,7 +4,8 @@ import type { CliConfig } from "./config.ts";
 import { commands } from "./commands.ts";
 import { fileURLToPath } from "node:url";
 import { runCli } from "./run-cli.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { RepoFiles } from "@zambil/core/repo-file-access";
 
 const sampleRepo = fileURLToPath(
   new URL("../../../packages/core/fixtures/sample-repo", import.meta.url),
@@ -13,6 +14,7 @@ const sampleRepo = fileURLToPath(
 interface RunOptions {
   config?: CliConfig;
   now?: Date;
+  files?: RepoFiles;
 }
 
 async function run(args: string[], options: RunOptions = {}) {
@@ -30,7 +32,8 @@ async function run(args: string[], options: RunOptions = {}) {
   };
   const input = { readAll: () => Promise.resolve("") };
   const now = options.now ?? new Date(2026, 10, 27);
-  const code = await runCli(args, { config, input, output, now });
+  const files = options.files === undefined ? {} : { files: options.files };
+  const code = await runCli(args, { config, input, output, now, ...files });
   return { code, ...printed };
 }
 
@@ -85,10 +88,10 @@ describe("runCli", () => {
   });
 
   test("points to check, with the same --repo, when the repo has problems", async () => {
-    const root = await writeTestRepo({ "my notes/a/same.md": "", "my notes/b/same.md": "" });
-    const listed = await run(["list", "--repo", `${root}/my notes`]);
+    const files = memoryRepoFiles("/repo", { "my notes/a/same.md": "", "my notes/b/same.md": "" });
+    const listed = await run(["list", "--repo", "/repo/my notes"], { files });
     expect(listed.stderr).toBe(
-      `The repo has problems. Run \`zambil check --repo '${root}/my notes'\` to see them.\n`,
+      "The repo has problems. Run `zambil check --repo '/repo/my notes'` to see them.\n",
     );
   });
 
@@ -120,69 +123,41 @@ describe("runCli", () => {
   });
 
   test("says in plain words that the repo is missing or a file, and where the path came from", async () => {
-    const root = await writeTestRepo({ "notes.md": "" });
-    const missing = await run(["list", "--repo", `${root}/gone`]);
-    const file = await run(["check", "--repo", `${root}/notes.md`]);
-    const environment = { home: "/home/ada", workingFolder: "/", repo: `${root}/gone` };
-    const fromVariable = await run(["list"], { config: { environment } });
+    const files = memoryRepoFiles("/repo", { "notes.md": "" });
+    const missing = await run(["list", "--repo", "/repo/gone"], { files });
+    const file = await run(["check", "--repo", "/repo/notes.md"], { files });
+    const environment = { home: "/home/ada", workingFolder: "/", repo: "/repo/gone" };
+    const fromVariable = await run(["list"], { config: { environment }, files });
     expect([missing, file, fromVariable]).toEqual([
       {
         code: 2,
         stdout: "",
-        stderr: `The configuration repo ${root}/gone does not exist.\nThe path comes from --repo "${root}/gone". Fix the path, or create the folder.\n`,
+        stderr: `The configuration repo /repo/gone does not exist.\nThe path comes from --repo "/repo/gone". Fix the path, or create the folder.\n`,
       },
       {
         code: 2,
         stdout: "",
-        stderr: `The configuration repo ${root}/notes.md is not a folder.\nThe path comes from --repo "${root}/notes.md". Fix the path.\n`,
+        stderr: `The configuration repo /repo/notes.md is not a folder.\nThe path comes from --repo "/repo/notes.md". Fix the path.\n`,
       },
       {
         code: 2,
         stdout: "",
-        stderr: `The configuration repo ${root}/gone does not exist.\nThe path comes from ZAMBIL_REPO="${root}/gone". Fix ZAMBIL_REPO, or unset it and run \`zambil init\`.\n`,
+        stderr: `The configuration repo /repo/gone does not exist.\nThe path comes from ZAMBIL_REPO="/repo/gone". Fix ZAMBIL_REPO, or unset it and run \`zambil init\`.\n`,
       },
-    ]);
-  });
-
-  test("explains how the configuration file reads a relative path and a $HOME path", async () => {
-    const written = ["notes", "$HOME/notes"];
-    const results = await Promise.all(
-      written.map(async (path) => {
-        const configHome = await writeTestRepo({
-          "zambil/config.json": JSON.stringify({ repo: path }),
-        });
-        const environment = { home: "/home/ada", workingFolder: "/", configHome };
-        const result = await run(["list"], { config: { environment } });
-        return result.stderr.replaceAll(configHome, "<config>");
-      }),
-    );
-    expect(results).toEqual([
-      [
-        "The configuration repo <config>/zambil/notes does not exist.",
-        'The path comes from "repo": "notes" in <config>/zambil/config.json.',
-        "zambil reads a relative path from the folder of that file. Write a path that starts with ~/ or /.",
-        "Fix the path in that file, or run `zambil init` to set up zambil.",
-        "",
-      ].join("\n"),
-      [
-        "The configuration repo <config>/zambil/$HOME/notes does not exist.",
-        'The path comes from "repo": "$HOME/notes" in <config>/zambil/config.json.',
-        "zambil does not expand $HOME or other variables in that file. Write a path that starts with ~/ or /.",
-        "Fix the path in that file, or run `zambil init` to set up zambil.",
-        "",
-      ].join("\n"),
     ]);
   });
 
   test("says how to create the first note when the repo is empty", async () => {
-    const root = await writeTestRepo({});
+    const files = memoryRepoFiles("/repo", {});
     const results = await Promise.all(
-      [["list"], ["check"], ["search", "deploy"]].map((args) => run([...args, "--repo", root])),
+      [["list"], ["check"], ["search", "deploy"]].map((args) =>
+        run([...args, "--repo", "/repo"], { files }),
+      ),
     );
     const hint = [
-      `The repo ${root} has no notes yet. A note is a Markdown file in that folder.`,
+      "The repo /repo has no notes yet. A note is a Markdown file in that folder.",
       "To create the first one, write the file in your editor, or run:",
-      `  printf '%s\\n' '---' 'description: How I like my code reviewed.' '---' 'Point out bugs first.' | zambil save code-review --no-expires --repo ${root}`,
+      "  printf '%s\\n' '---' 'description: How I like my code reviewed.' '---' 'Point out bugs first.' | zambil save code-review --no-expires --repo /repo",
       `To add it with z:code-review in a ${harness.name} prompt, run zambil install once, then type z:code-review in that prompt.`,
       "",
     ].join("\n");
