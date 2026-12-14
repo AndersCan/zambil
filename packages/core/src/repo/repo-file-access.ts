@@ -14,6 +14,18 @@ export interface FileTimes {
   ctimeMs: number;
 }
 
+/** `create` fails when a file is already at the path. `replace` overwrites the note that is there. */
+export type WriteMode = "create" | "replace";
+
+/** The text of the note and how to treat a file that is already there. */
+export interface WriteNoteFileOptions {
+  text: string;
+  mode: WriteMode;
+}
+
+/** What is at an absolute path, without following a link: nothing, a folder, a symbolic link, or another kind of entry. */
+export type FolderState = "missing" | "folder" | "link" | "other";
+
 /** The file actions that the note cache and the note parser use. Each returns its error as a value. */
 export interface NoteFilesIo {
   readText(path: string): Either<unknown, string>;
@@ -30,4 +42,8 @@ export interface RepoFiles {
   io: NoteFilesIo;
   /** True when a regular file is at the absolute path. */
   isFile: (path: string) => boolean;
+  /** What is at the absolute path, without following a link. */
+  folderState: (path: string) => FolderState;
+  /** Writes a note at the absolute path. `create` makes missing folders and fails when a file is there. `replace` overwrites. */
+  writeNote: (path: string, options: WriteNoteFileOptions) => Either<unknown, true>;
 }

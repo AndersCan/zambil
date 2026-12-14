@@ -1,36 +1,15 @@
 import { join, posix } from "node:path";
 import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
-import { isFile } from "../repo/is-file.ts";
 import { isNever } from "../is-never.ts";
-import { lstatSync } from "node:fs";
-import type { Stats } from "node:fs";
+import type { RepoFiles } from "../repo/repo-file-access.ts";
+import { unsafeDiskRepoFiles } from "../repo/load-repo.ts";
 
-/** The root of the repo that the folder must be inside. */
+/** The root of the repo that the folder must be inside, and the files it is checked in. */
 export interface CheckFolderOptions {
   root: string;
-}
-
-type FolderState = "missing" | "folder" | "link" | "other";
-
-function unsafeLstat(path: string): Stats | undefined {
-  return lstatSync(path, { throwIfNoEntry: false });
-}
-
-function readStats(path: string): Either<unknown, Stats | undefined> {
-  try {
-    return right(unsafeLstat(path));
-  } catch (error: unknown) {
-    return left(error);
-  }
-}
-
-function folderState(path: string): FolderState {
-  const stats = readStats(path);
-  if (!stats.ok) return "other";
-  if (stats.value === undefined) return "missing";
-  if (stats.value.isSymbolicLink()) return "link";
-  return stats.value.isDirectory() ? "folder" : "other";
+  /** The files of the repo. Defaults to the real disk. */
+  files?: RepoFiles;
 }
 
 function isHiddenPart(part: string): boolean {
@@ -38,10 +17,11 @@ function isHiddenPart(part: string): boolean {
 }
 
 function checkExistingParts(parts: string[], options: CheckFolderOptions): Either<string, true> {
+  const files = options.files ?? unsafeDiskRepoFiles;
   let folder = "";
   for (const part of parts) {
     folder = folder === "" ? part : `${folder}/${part}`;
-    const state = folderState(join(options.root, folder));
+    const state = files.folderState(join(options.root, folder));
     switch (state) {
       case "missing":
         return right(true);
@@ -54,7 +34,7 @@ function checkExistingParts(parts: string[], options: CheckFolderOptions): Eithe
       default:
         return isNever(state);
     }
-    if (isFile(join(options.root, folder, "SKILL.md"))) {
+    if (files.isFile(join(options.root, folder, "SKILL.md"))) {
       return left(
         `${folder} is a skill folder, and its other files are not notes; pick another folder`,
       );

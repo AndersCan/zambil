@@ -3,11 +3,11 @@ import { checkFolder } from "./check-folder.ts";
 import { checkNewName } from "./check-new-name.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import type { Either } from "../either.ts";
+import { filesOf } from "../repo/load-repo.ts";
 import { findNote } from "../repo/find-note.ts";
 import { isNever } from "../is-never.ts";
 import { nameKey } from "../repo/index-names.ts";
 import type { NoteFile } from "../note/note-file.ts";
-import { readTextFile } from "../repo/read-text-file.ts";
 import type { SaveRefusal } from "./save-note.ts";
 
 /** The file to write, and its current text when the note exists. */
@@ -53,7 +53,10 @@ export function findNewTarget(
       message: `The name "${name}" is already used by ${note.path}.`,
     });
   }
-  const folder = checkFolder(options.folder ?? "", { root: options.repo.root });
+  const folder = checkFolder(options.folder ?? "", {
+    root: options.repo.root,
+    files: filesOf(options.repo),
+  });
   if (!folder.ok) return invalid(`${folder.error}.`);
   const path = folder.value === "" ? `${name}.md` : `${folder.value}/${name}.md`;
   return right({ file: { path, name, kind: "note" } });
@@ -84,7 +87,7 @@ export function findExistingTarget(
   if (nameKey(note.name) !== nameKey(name.trim())) {
     return invalid(`"${name}" is an alias of ${note.path}. Use its name, "${note.name}".`);
   }
-  const text = readTextFile(`${options.repo.root}/${note.path}`);
+  const text = filesOf(options.repo).io.readText(`${options.repo.root}/${note.path}`);
   if (!text.ok) return invalid(`zambil cannot read ${note.path}: ${describeError(text.error)}.`);
   const kind = note.kind === "skill" ? "skill" : "note";
   return right({ file: { path: note.path, name: note.name, kind }, oldText: text.value });
