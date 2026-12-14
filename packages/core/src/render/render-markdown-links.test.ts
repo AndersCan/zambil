@@ -3,7 +3,7 @@ import type { ExpiredMode } from "./find-target.ts";
 import { findMarkdownLinks } from "./find-markdown-links.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { renderNote } from "./render-note.ts";
-import { writeTestRepo } from "../repo/write-test-repo.ts";
+import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
 const wording = {
   openNote: (target: string) => `Open ${target}.`,
@@ -17,9 +17,9 @@ interface RenderOptions {
   expired?: ExpiredMode;
 }
 
-async function render(files: Record<string, string>, options: RenderOptions) {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function render(files: Record<string, string>, options: RenderOptions) {
+  const root = "/repo";
+  const loaded = loadRepo(root, { files: memoryRepoFiles(root, files) });
   if (!loaded.ok) throw loaded.error;
   const now = options.now ?? new Date(2026, 10, 27);
   const rendered = renderNote(loaded.value, { ...options, now, wording });
@@ -29,14 +29,14 @@ async function render(files: Record<string, string>, options: RenderOptions) {
 const folderNote = "# Use\nRun it.\n# Other\nNot this.\n";
 
 describe("renderNote with Markdown links to notes", () => {
-  test("lists a Markdown link like a wikilink, with a path and a heading", async () => {
+  test("lists a Markdown link like a wikilink, with a path and a heading", () => {
     const files = {
       "host.md":
         "---\ndescription: The host.\n---\nSee [the guest](guest.md) and [a part](folder/My%20note.md#Use).\n",
       "guest.md": "---\ndescription: A guest.\n---\nGuest content.\n",
       "folder/My note.md": folderNote,
     };
-    expect((await render(files, { target: "host" })).text).toBe(
+    expect(render(files, { target: "host" }).text).toBe(
       [
         '<zambil-note name="host" kind="note" path="host.md">',
         "Description: The host.",
@@ -51,13 +51,13 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("embeds a Markdown embed as it embeds a wikilink", async () => {
+  test("embeds a Markdown embed as it embeds a wikilink", () => {
     const files = {
       "host.md": "![embedded](embedded.md)\n![section](folder/My%20note.md#Use)\n",
       "embedded.md": "Embedded.\n",
       "folder/My note.md": folderNote,
     };
-    expect((await render(files, { target: "host" })).text).toBe(
+    expect(render(files, { target: "host" }).text).toBe(
       [
         '<zambil-note name="host" kind="note" path="host.md">',
         '<zambil-note name="embedded" kind="note" path="embedded.md">',
@@ -72,12 +72,12 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("detects a cycle made of Markdown embeds", async () => {
+  test("detects a cycle made of Markdown embeds", () => {
     const files = {
       "a.md": "---\ndescription: A.\n---\nLoop: ![b](b.md)\n",
       "b.md": "Back: ![a](a.md)\n",
     };
-    expect((await render(files, { target: "a" })).text).toBe(
+    expect(render(files, { target: "a" }).text).toBe(
       [
         '<zambil-note name="a" kind="note" path="a.md">',
         "Description: A.",
@@ -92,13 +92,13 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("warns about an expired note with the same wording as a wikilink", async () => {
+  test("warns about an expired note with the same wording as a wikilink", () => {
     const files = {
       "today.md": "---\ndescription: The date.\nexpires: 2026-11-28\n---\nToday.\n",
       "host.md": "![today](today.md)\nSee [today](today.md).\n",
     };
     const now = new Date(2026, 10, 29);
-    expect((await render(files, { target: "host", now })).text).toBe(
+    expect(render(files, { target: "host", now }).text).toBe(
       [
         '<zambil-note name="host" kind="note" path="host.md">',
         '<zambil-note name="today" kind="note" path="today.md">',
@@ -115,7 +115,7 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("leaves links to other files, URLs, code and non-note files as written", async () => {
+  test("leaves links to other files, URLs, code and non-note files as written", () => {
     const files = {
       "skills/release/SKILL.md": "---\ndescription: Release.\n---\nStep one.\n",
       "skills/release/reference.md": "Secret reference.\n",
@@ -125,7 +125,7 @@ describe("renderNote with Markdown links to notes", () => {
         "[ref](skills/release/reference.md) [skill](skills/release/SKILL.md) [s2](release/SKILL.md) [gone](missing.md)\n",
       "guest.md": "---\ndescription: A guest.\n---\n",
     };
-    const host = await render(files, { target: "host" });
+    const host = render(files, { target: "host" });
     expect(host.text).toBe(
       [
         '<zambil-note name="host" kind="note" path="host.md">',
@@ -140,12 +140,12 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("resolves a link to a note in another folder by its name when the path is missing", async () => {
+  test("resolves a link to a note in another folder by its name when the path is missing", () => {
     const files = {
       "host.md": "[deploy](deploy.md)\n",
       "ops/deploy.md": "---\ndescription: Deploy.\n---\n",
     };
-    expect((await render(files, { target: "host" })).text).toBe(
+    expect(render(files, { target: "host" }).text).toBe(
       [
         '<zambil-note name="host" kind="note" path="host.md">',
         "[deploy](deploy.md)",
@@ -157,18 +157,28 @@ describe("renderNote with Markdown links to notes", () => {
     );
   });
 
-  test("matches a path with other capitalisation, so an expired note is still warned about", async () => {
+  test("matches a path with other capitalisation, so an expired note is still warned about", () => {
     const files = {
       "old.md": "---\ndescription: Old.\nexpires: 2026-11-28\n---\nOld.\n",
       "host.md": "See [case](OLD.MD).\n",
     };
-    const text = (await render(files, { target: "host", now: new Date(2026, 10, 29) })).text;
-    expect(text).toContain("Warning: it expired on 2026-11-28");
+    const text = render(files, { target: "host", now: new Date(2026, 10, 29) }).text;
+    expect(text).toBe(
+      [
+        '<zambil-note name="host" kind="note" path="host.md">',
+        "See [case](OLD.MD).",
+        "",
+        "Links:",
+        "- [[old]]: Old. Warning: it expired on 2026-11-28, so it can be out of date. Open old anyway.",
+        "</zambil-note>",
+      ].join("\n"),
+    );
   });
 
   test("finds links fast in a long line of brackets", () => {
     const started = performance.now();
-    findMarkdownLinks(`${"[".repeat(120_000)}](a.md)`, {
+    const brackets = "[".repeat(120_000);
+    findMarkdownLinks(`${brackets}](a.md)`, {
       notePath: "n.md",
       repo: { root: "/nowhere", notes: [] },
     });

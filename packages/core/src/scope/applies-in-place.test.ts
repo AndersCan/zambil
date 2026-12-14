@@ -1,19 +1,19 @@
 import { describe, expect, test } from "vite-plus/test";
 import { appliesInPlace } from "./applies-in-place.ts";
 import { loadRepo } from "../repo/load-repo.ts";
-import { writeTestRepo } from "../repo/write-test-repo.ts";
+import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
 const home = "/home/ada";
 
 describe("appliesInPlace", () => {
-  test("applies a note with projects or paths only in that project or under that path", async () => {
-    const root = await writeTestRepo({
+  test("applies a note with projects or paths only in that project or under that path", () => {
+    const files = {
       "anywhere.md": "Everywhere.\n",
       "deploy-blog.md": "---\nprojects: [Blog]\n---\nRun make blog.\n",
       "deploy-webshop.md": '---\npaths: ["~/git/webshop"]\n---\nRun make shop.\n',
       "both.md": '---\nprojects: blog\npaths: ["/srv/shop/", "relative/path"]\n---\nBoth.\n',
-    });
-    const repo = loadRepo(root);
+    };
+    const repo = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
     if (!repo.ok) throw new Error(repo.error.message);
     const places = {
       blog: { folder: "/home/ada/git/blog/posts", projects: ["blog", "posts"], home },
