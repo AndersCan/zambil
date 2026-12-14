@@ -91,4 +91,4 @@ CI also runs `node scripts/install-smoke.ts` on Linux and macOS. It packs the np
 
 `install.sh` only tells users of earlier versions how to switch to the npm package. Do not add install steps to it.
 
-If you rename a script in `package.json`, update this file too. If this file names a `pnpm` script that does not exist, `scripts/documented-scripts.test.ts` fails.
+If you rename a script in `package.json`, update this file too. If this file names a `pnpm` script that does not exist, `scripts/documented-scripts.e2e.test.ts` fails.

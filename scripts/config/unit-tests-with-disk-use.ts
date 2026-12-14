@@ -82,9 +82,5 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "packages/host/src/server/route-request.hook-hint.test.ts",
   "packages/host/src/server/route-request.test.ts",
   "packages/host/src/usage/route-stats.test.ts",
-  "packages/opencode/src/package.test.ts",
-  "packages/pi/src/package.test.ts",
   "scripts/bump-files.test.ts",
-  "scripts/documented-scripts.test.ts",
-  "scripts/harness-names.test.ts",
 ];
