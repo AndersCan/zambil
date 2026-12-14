@@ -1,4 +1,5 @@
 import type { Command, CommandRunOptions, ExitCode } from "../command.ts";
+import type * as NoteSearchModule from "@zambil/embed/open-note-search";
 import { join as joinPath, resolve as resolvePath } from "node:path";
 import { parseCommandArgs, repoOptionHelp, sharedOptions } from "../parse-command-args.ts";
 import { type RunningHost, startHost } from "@zambil/host/start-host";
@@ -31,6 +32,8 @@ export const defaultPort = 4567;
 export interface HostFiles {
   /** The browser editor bundle, or undefined when it cannot be read: the Edit page is then a plain textarea. */
   readEditorScript: () => Promise<string | undefined>;
+  /** Opens the search model; a test can count the opens. Defaults to the real `openNoteSearch`. */
+  openNoteSearch?: typeof NoteSearchModule.openNoteSearch;
 }
 
 /** Where the editor bundle is, given the file and folder of the module that asks. */
@@ -49,6 +52,13 @@ const editorPath = editorBundlePath({
   filename: import.meta.filename,
   dirname: import.meta.dirname,
 });
+
+/** Opens the real search model, loading its module only when asked. */
+function unsafeOpenNoteSearch(
+  ...args: Parameters<typeof NoteSearchModule.openNoteSearch>
+): ReturnType<typeof NoteSearchModule.openNoteSearch> {
+  return import("@zambil/embed/open-note-search").then((search) => search.openNoteSearch(...args));
+}
 
 /** Reads the editor bundle from disk; undefined when it is missing. */
 function unsafeReadEditorScript(): Promise<string | undefined> {
@@ -102,13 +112,12 @@ export async function runHost(
     load: () => openRepo({ flag: values.repo, config: options.config, files: options.files }),
     repoFlag: values.repo,
   });
+  const openNoteSearch = files.openNoteSearch ?? unsafeOpenNoteSearch;
   const openSearch = noteSearchOnce(() =>
-    import("@zambil/embed/open-note-search").then((search) =>
-      search.openNoteSearch(options.config.environment, {
-        report: () => undefined,
-        download: "never",
-      }),
-    ),
+    openNoteSearch(options.config.environment, {
+      report: () => undefined,
+      download: "never",
+    }),
   );
   /** One model for the life of the host: opening it blocks the server for most of a second. */
   function loadEmbedder(): Promise<{ openNoteSearch: typeof openSearch }> {
