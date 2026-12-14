@@ -4,12 +4,25 @@ import { loadRepo } from "../repo/load-repo.ts";
 import type { Note } from "../note/note.ts";
 import { parseNote } from "../note/parse-note.ts";
 import { planRename } from "./plan-rename.ts";
-import { writeTestRepo } from "../repo/write-test-repo.ts";
+import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
-async function loadNamed(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const loaded = loadRepo(await writeTestRepo(files));
+const root = "/repo";
+
+/** Loads the files in memory. Returns the repo and a reader of the same files by repo-relative path. */
+function loadNamed(files: Record<string, string>): {
+  repo: ConfigurationRepo;
+  readFile: (path: string) => string | undefined;
+} {
+  const memory = memoryRepoFiles(root, files);
+  const loaded = loadRepo(root, { files: memory });
   if (!loaded.ok) throw new Error(loaded.error.message);
-  return loaded.value;
+  return {
+    repo: loaded.value,
+    readFile(path) {
+      const text = memory.io.readText(`${root}/${path}`);
+      return text.ok ? text.value : undefined;
+    },
+  };
 }
 
 interface NoteAtOptions {
@@ -28,20 +41,20 @@ interface PlanAtOptions {
   unreadable?: string[];
 }
 
-async function planAt(files: Record<string, string>, options: PlanAtOptions) {
-  const repo = await loadNamed(files);
+function planAt(files: Record<string, string>, options: PlanAtOptions) {
+  const { repo, readFile } = loadNamed(files);
   const unreadable = options.unreadable ?? [];
   return planRename(noteAt(repo, { path: options.path }), {
     repo,
     newName: options.newName,
-    read: (filePath) => (unreadable.includes(filePath) ? undefined : files[filePath]),
+    read: (filePath) => (unreadable.includes(filePath) ? undefined : readFile(filePath)),
   });
 }
 
 describe("planRename unit", () => {
-  test("a skill is refused with the skill message", async () => {
+  test("a skill is refused with the skill message", () => {
     const files = { "tools/SKILL.md": "---\ndescription: Tool.\n---\nUse it.\n" };
-    const result = await planAt(files, { path: "tools/SKILL.md", newName: "other" });
+    const result = planAt(files, { path: "tools/SKILL.md", newName: "other" });
     expect(result).toStrictEqual({
       ok: false,
       error:
@@ -49,18 +62,18 @@ describe("planRename unit", () => {
     });
   });
 
-  test("the renamed note's own text is read, and an unreadable one is refused by its path", async () => {
-    const result = await planAt(
+  test("the renamed note's own text is read, and an unreadable one is refused by its path", () => {
+    const result = planAt(
       { "old.md": "Old.\n" },
       { path: "old.md", newName: "new", unreadable: ["old.md"] },
     );
     expect(result).toStrictEqual({ ok: false, error: "zambil cannot read old.md." });
   });
 
-  test("a note already invalid before the rename does not block a rewrite of its links", async () => {
+  test("a note already invalid before the rename does not block a rewrite of its links", () => {
     const broken = "---\nname: [\n---\nSee [[old]].\n";
     const files = { "old.md": "Old.\n", "broken.md": broken };
-    const result = await planAt(files, { path: "old.md", newName: "new" });
+    const result = planAt(files, { path: "old.md", newName: "new" });
     expect(result).toStrictEqual({
       ok: true,
       value: {
@@ -74,12 +87,12 @@ describe("planRename unit", () => {
     });
   });
 
-  test("a rename in one folder rewrites a link in another folder by name, keeping the folder", async () => {
+  test("a rename in one folder rewrites a link in another folder by name, keeping the folder", () => {
     const files = {
       "ops/old.md": "Old steps.\n",
       "team/guide.md": "Read [[ops/old|the steps]].\n",
     };
-    const result = await planAt(files, { path: "ops/old.md", newName: "new" });
+    const result = planAt(files, { path: "ops/old.md", newName: "new" });
     expect(result).toStrictEqual({
       ok: true,
       value: {
@@ -97,9 +110,9 @@ describe("planRename unit", () => {
     });
   });
 
-  test("a Markdown link to the renamed note is rewritten in another note", async () => {
+  test("a Markdown link to the renamed note is rewritten in another note", () => {
     const files = { "notes/old.md": "Old.\n", "notes/ref.md": "see [md](old.md)\n" };
-    const result = await planAt(files, { path: "notes/old.md", newName: "new" });
+    const result = planAt(files, { path: "notes/old.md", newName: "new" });
     expect(result).toStrictEqual({
       ok: true,
       value: {
@@ -113,24 +126,24 @@ describe("planRename unit", () => {
     });
   });
 
-  test("a plain when-expired name is refused by its key, so a case change still counts", async () => {
+  test("a plain when-expired name is refused by its key, so a case change still counts", () => {
     const files = {
       "old.md": "Old steps.\n",
       "keep.md": "---\nexpires: 2026-11-28\nwhen-expired: OLD\n---\nKeep.\n",
     };
-    const result = await planAt(files, { path: "old.md", newName: "fresh" });
+    const result = planAt(files, { path: "old.md", newName: "fresh" });
     expect(result).toStrictEqual({
       ok: false,
       error: 'keep.md names "old" in when-expired without [[ ]]. Write it as "[[old]]" first.',
     });
   });
 
-  test("a rewrite that breaks the name of another skill is refused as a skill error", async () => {
+  test("a rewrite that breaks the name of another skill is refused as a skill error", () => {
     const files = {
       "tools/SKILL.md": "---\ndescription: Tool.\nname: '[[old]]'\n---\nUse it.\n",
       "old.md": "Old.\n",
     };
-    const result = await planAt(files, { path: "old.md", newName: "new" });
+    const result = planAt(files, { path: "old.md", newName: "new" });
     expect(result).toStrictEqual({
       ok: false,
       error:
@@ -138,37 +151,32 @@ describe("planRename unit", () => {
     });
   });
 
-  test("a renamed note whose own when-expired is a plain old name is refused under its new path", async () => {
+  test("a renamed note whose own when-expired is a plain old name is refused under its new path", () => {
     const files = {
       "old.md": "---\nexpires: 2026-11-28\nwhen-expired: old\n---\nOld.\n",
     };
-    const result = await planAt(files, { path: "old.md", newName: "fresh" });
+    const result = planAt(files, { path: "old.md", newName: "fresh" });
     expect(result).toStrictEqual({
       ok: false,
       error: 'fresh.md names "old" in when-expired without [[ ]]. Write it as "[[old]]" first.',
     });
   });
 
-  test("an agent error that was already there before the rename does not block it", async () => {
+  test("an agent error that was already there before the rename does not block it", () => {
     const text = "---\nname: other\nagent: true\ndescription: Old.\n---\nDo it.\n";
-    const result = await planAt(
-      { "agents/old.md": text },
-      { path: "agents/old.md", newName: "new" },
-    );
+    const result = planAt({ "agents/old.md": text }, { path: "agents/old.md", newName: "new" });
     expect(result).toStrictEqual({
       ok: true,
       value: { from: "agents/old.md", to: "agents/new.md", text, rewrites: [] },
     });
   });
 
-  test("a rename that leaves an agent's `name` naming the old file is refused, not planned", async () => {
+  test("a rename that leaves an agent's `name` naming the old file is refused, not planned", () => {
     const files: Record<string, string> = {
       "agents/reviewer.md":
         "---\nname: reviewer\nagent: true\ndescription: Reviews a change.\n---\nReview it.\n",
     };
-    const loaded = loadRepo(await writeTestRepo(files));
-    if (!loaded.ok) throw new Error(loaded.error.message);
-    const repo = loaded.value;
+    const { repo } = loadNamed(files);
     const note = repo.notes.find((candidate) => candidate.path === "agents/reviewer.md");
     if (note === undefined) throw new Error("no note");
     // Valid before the rename.
@@ -194,21 +202,19 @@ describe("planRename unit", () => {
 });
 
 describe("planRename keeps an existing error that the rename does not change", () => {
-  test("a note whose invalid expires quotes its own old name is renamed", async () => {
-    const result = await planAt(
+  test("a note whose invalid expires quotes its own old name is renamed", () => {
+    const result = planAt(
       { "old.md": "---\nexpires: old\n---\nBody.\n" },
       { path: "old.md", newName: "new" },
     );
     expect(result.ok).toBe(true);
   });
 
-  test("a rename to a name with replacement patterns keeps an unchanged error", async () => {
-    const results = await Promise.all(
-      ["a$&b", "a$'b"].map((newName) =>
-        planAt(
-          { "old.md": "---\nagent: true\nname: other\ndescription: d\n---\nBody.\n" },
-          { path: "old.md", newName },
-        ),
+  test("a rename to a name with replacement patterns keeps an unchanged error", () => {
+    const results = ["a$&b", "a$'b"].map((newName) =>
+      planAt(
+        { "old.md": "---\nagent: true\nname: other\ndescription: d\n---\nBody.\n" },
+        { path: "old.md", newName },
       ),
     );
     for (const result of results) expect(result.ok).toBe(true);
