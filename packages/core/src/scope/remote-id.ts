@@ -19,7 +19,7 @@ const urlEntry = /^\s*url\s*=\s*(?<value>.*?)\s*$/i;
  * The ID of a repo from the URL of a remote: the last two folders of its path, `owner/name`, without
  * the host, the scheme or `.git`. A local path has no host, so it has no ID.
  */
-export function remoteId(url: string): string | undefined {
+function remoteId(url: string): string | undefined {
   const trimmed = url.trim().replace(/^"(?<inner>.*)"$/, "$<inner>");
   if (trimmed.toLowerCase().startsWith("file:")) return undefined;
   const path = schemeUrl.exec(trimmed)?.groups?.path ?? scpUrl.exec(trimmed)?.groups?.path;

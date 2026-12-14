@@ -80,17 +80,23 @@ export function realPath(path: string): string {
 const gitDirLine = /^gitdir:\s*(?<dir>.+?)\s*$/m;
 
 /**
+ * The git folder that a `.git` file of a worktree or a submodule names, or `undefined` when the file
+ * names none. The git folder of a worktree is `<main>/.git/worktrees/<name>`.
+ */
+function gitFileDir(root: string, files: ProjectPlaceFiles): string | undefined {
+  const dir = gitDirLine.exec(readText(join(root, ".git"), files))?.groups?.dir;
+  return dir === undefined ? undefined : resolve(root, dir);
+}
+
+/**
  * The git folder that holds the config of the repo. A worktree or a submodule has a `.git` file that
  * names its own git folder, and a worktree's git folder names the main one in `commondir`.
  */
 function commonGitDir(root: string, files: ProjectPlaceFiles): string | undefined {
-  const dotGit = join(root, ".git");
-  if (gitEntry(dotGit, files) === "folder") return dotGit;
-  const dir = gitDirLine.exec(readText(dotGit, files))?.groups?.dir;
-  if (dir === undefined) return undefined;
-  const gitDir = resolve(root, dir);
-  const common = readText(join(gitDir, "commondir"), files).trim();
-  return common === "" ? gitDir : resolve(gitDir, common);
+  if (gitEntry(join(root, ".git"), files) === "folder") return join(root, ".git");
+  const gitDir = gitFileDir(root, files);
+  if (gitDir === undefined) return undefined;
+  return resolve(gitDir, readText(join(gitDir, "commondir"), files).trim());
 }
 
 /** The repo's ID from its remote, `owner/name`, so a note names the repo the same in every clone. */
@@ -99,8 +105,6 @@ function repoRemoteId(root: string, files: ProjectPlaceFiles): string | undefine
   if (gitDir === undefined) return undefined;
   return remoteIdOfConfig(readText(join(gitDir, "config"), files));
 }
-
-const worktreeGitDir = /^gitdir:\s*(?<store>.+)\/worktrees\/[^/]+\s*$/m;
 
 /** The repo name of a git folder: `webshop/.git`, `webshop/.bare` or `webshop.git` all name `webshop`. */
 function storeName(store: string): string {
@@ -112,9 +116,10 @@ function storeName(store: string): string {
 /** A worktree has a `.git` file that points into the git folder of the main clone, which names the repo. */
 function repoName(root: string, files: ProjectPlaceFiles): string {
   if (gitEntry(join(root, ".git"), files) !== "file") return basename(root);
-  const text = readText(join(root, ".git"), files);
-  const store = worktreeGitDir.exec(text)?.groups?.store;
-  return store === undefined ? basename(root) : storeName(resolve(root, store));
+  const gitDir = gitFileDir(root, files);
+  const store = gitDir?.replace(/\/worktrees\/[^/]+$/, "");
+  if (store === undefined || store === gitDir) return basename(root);
+  return storeName(store);
 }
 
 function findRepoRoot(folder: string, files: ProjectPlaceFiles): string | undefined {

@@ -154,4 +154,24 @@ describe("findProjectPlace errors", () => {
     const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
     expect(place.projects).toEqual(["webshop"]);
   });
+
+  test("a .git file with no gitdir line gives no remote ID and is named after its folder", () => {
+    const files = fakeFiles({
+      folders: ["/home/ada/webshop", "/home/ada/webshop/src"],
+      texts: { "/home/ada/webshop/.git": "garbage\n" },
+      links: {},
+    });
+    const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
+    expect(place.projects).toEqual(["webshop"]);
+  });
+
+  test("a submodule's .git file names its git folder, which is not a worktree's, so the folder is named after the repo", () => {
+    const files = fakeFiles({
+      folders: ["/home/ada/shop-copy", "/home/ada/shop-copy/src"],
+      texts: { "/home/ada/shop-copy/.git": "gitdir: /home/ada/git/.git/modules/webshop\n" },
+      links: {},
+    });
+    const place = findProjectPlace("/home/ada/shop-copy/src", { home: "/home/ada", files });
+    expect(place.projects).toEqual(["shop-copy"]);
+  });
 });

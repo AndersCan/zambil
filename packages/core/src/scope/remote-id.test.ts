@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
-import { isRemoteId, remoteId, remoteIdOfConfig } from "./remote-id.ts";
+import { isRemoteId, remoteIdOfConfig } from "./remote-id.ts";
+
+/** The ID of a repo whose origin is `url`, through the config text that holds it. */
+function remoteId(url: string): string | undefined {
+  return remoteIdOfConfig(`[remote "origin"]\n\turl = ${url}\n`);
+}
 
 describe("remoteId", () => {
   test("gives owner/name for the https, ssh and short ssh forms of a URL", () => {
