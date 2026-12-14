@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
-import { homedir, tmpdir } from "node:os";
+import { tmpdir } from "node:os";
 import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { checkCommand } from "./check-command.ts";
+import { realHome } from "../config.ts";
 import type { CliConfig } from "../config.ts";
 import { installCommand } from "../install/install-command.ts";
 import { mainPath } from "../install/link-hint.ts";
@@ -73,7 +74,7 @@ describe("checkCommand", () => {
     const home = await mkdtemp(join(tmpdir(), "zambil-check-home-"));
     const cache = join(home, "cache", "zambil");
     await mkdir(cache, { recursive: true });
-    await symlink(join(homedir(), ".cache", "zambil", "models"), join(cache, "models"));
+    await symlink(join(realHome(), ".cache", "zambil", "models"), join(cache, "models"));
     const printed: string[] = [];
     const output = {
       write: (text: string) => printed.push(text),

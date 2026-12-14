@@ -1,7 +1,6 @@
 /**
- * Test setup: each test file runs with a throwaway home. os.homedir(), XDG_* and CLAUDE_CONFIG_DIR
- * point into it, so a unit test that reads the real ~/.config or ~/.claude finds nothing and fails.
- * The downloaded search model stays visible through a symlink, since the e2e search tests need it.
+ * Test setup: each test file runs with a throwaway home, so a test reading the real ~/.config or ~/.claude
+ * fails. The downloaded search model is symlinked in; `ZAMBIL_REAL_HOME` keeps the real home.
  */
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -63,6 +62,7 @@ export function isolateHome(options: IsolateHomeOptions = {}): string {
   const register = options.register ?? ((cleanup: () => void) => afterAll(cleanup));
   const env = options.env ?? testEnv;
   const home = (options.makeHome ?? unsafeMakeHome)();
+  env.ZAMBIL_REAL_HOME = realHome;
   env.HOME = home;
   env.XDG_CONFIG_HOME = join(home, ".config");
   env.XDG_CACHE_HOME = join(home, ".cache");

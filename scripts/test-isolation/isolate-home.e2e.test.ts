@@ -31,7 +31,8 @@ it("runs with a throwaway home", () => {
 
 it("points every config folder into the throwaway home", () => {
   const env: NodeJS.ProcessEnv = { ZAMBIL_REPO: "/real/repo" };
-  const home = isolateFor(fixtureHome(false), env);
+  const real = fixtureHome(false);
+  const home = isolateFor(real, env);
   expect(env.HOME).toBe(home);
   for (const name of ["XDG_CONFIG_HOME", "XDG_CACHE_HOME", "CLAUDE_CONFIG_DIR"]) {
     expect(env[name]?.startsWith(home)).toBe(true);

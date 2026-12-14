@@ -42,3 +42,21 @@ export function readCliConfig(variables: NodeJS.ProcessEnv = process.env): CliCo
   config.variables = setVariables;
   return config;
 }
+
+interface RealHomeOptions {
+  variables?: NodeJS.ProcessEnv;
+  home?: () => string;
+}
+
+function unsafeHomedir(): string {
+  return homedir();
+}
+
+/**
+ * The home folder before the test setup moved `HOME` to a throwaway one. A test that links the downloaded
+ * model reads it from here.
+ */
+export function realHome(options: RealHomeOptions = {}): string {
+  const variables = options.variables ?? process.env;
+  return nonEmpty(variables.ZAMBIL_REAL_HOME) ?? (options.home ?? unsafeHomedir)();
+}
