@@ -84,4 +84,38 @@ describe("memoryRepoFiles", () => {
     );
     expect(checks).toEqual([true, false, false]);
   });
+
+  test("says what a path is: the root and implied folders are folders, a file is other, the rest is missing", () => {
+    const files = memoryRepoFiles(root, { "a.md": "A", "sub/b.md": "B" });
+    const states = [root, `${root}/sub`, `${root}/a.md`, `${root}/missing`].map((path) =>
+      files.folderState(path),
+    );
+    expect(states).toEqual(["folder", "folder", "other", "missing"]);
+  });
+
+  test("create fails with EEXIST and keeps the text when a file is there", () => {
+    const files = memoryRepoFiles(root, { "a.md": "old" });
+    const result = files.writeNote(`${root}/a.md`, { text: "new", mode: "create" });
+    const read = files.io.readText(`${root}/a.md`);
+    expect({
+      ok: result.ok,
+      code:
+        !result.ok && result.error instanceof Error && "code" in result.error && result.error.code,
+      text: read.ok && read.value,
+    }).toEqual({ ok: false, code: "EEXIST", text: "old" });
+  });
+
+  test("create stores a new file, and replace overwrites an existing one, both seen by io.readText", () => {
+    const files = memoryRepoFiles(root, { "a.md": "old" });
+    const created = files.writeNote(`${root}/new.md`, { text: "fresh", mode: "create" });
+    const replaced = files.writeNote(`${root}/a.md`, { text: "replaced", mode: "replace" });
+    const newText = files.io.readText(`${root}/new.md`);
+    const oldText = files.io.readText(`${root}/a.md`);
+    expect({
+      created: created.ok,
+      replaced: replaced.ok,
+      newText: newText.ok && newText.value,
+      oldText: oldText.ok && oldText.value,
+    }).toEqual({ created: true, replaced: true, newText: "fresh", oldText: "replaced" });
+  });
 });

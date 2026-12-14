@@ -43,7 +43,6 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "packages/core/src/rename/plan-rename.contract.test.ts",
   "packages/core/src/rename/plan-rename.test.ts",
   "packages/core/src/rename/repo-files.test.ts",
-  "packages/core/src/write/save-note.test.ts",
   "packages/embed/src/index/index-notes.test.ts",
   "packages/host/src/links/find-backlinks.contract.test.ts",
   "packages/host/src/links/find-backlinks.test.ts",
