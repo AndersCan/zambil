@@ -4,7 +4,7 @@ import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import { noteView } from "./note-view.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const wording: RenderWording = {
   openNote: (target: string) => "open " + target,
@@ -14,9 +14,8 @@ const wording: RenderWording = {
 
 const currentDay = new Date(2026, 11, 7);
 
-async function loadFixture(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function loadFixture(files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error("fixture did not load: " + loaded.error.message);
   return loaded.value;
 }
@@ -32,8 +31,8 @@ function noteAt(repo: ConfigurationRepo, options: NoteAtOptions): Note {
 }
 
 describe("noteView extra branches", () => {
-  test("a link to a name no note has is unresolved and goes nowhere", async () => {
-    const repo = await loadFixture({
+  test("a link to a name no note has is unresolved and goes nowhere", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nSee [[nowhere]].\n",
     });
     const host = noteAt(repo, { notePath: "host.md" });
@@ -47,10 +46,10 @@ describe("noteView extra branches", () => {
     expect(view.html).not.toMatch(/\/path\//);
   });
 
-  test("name, path, hooks and triggers are the note's own", async () => {
+  test("name, path, hooks and triggers are the note's own", () => {
     const content =
       "---\ndescription: Hooked.\nhooks: [session-start]\ntriggers: [ship it]\n---\nHooked content.\n";
-    const repo = await loadFixture({ "hooked.md": content });
+    const repo = loadFixture({ "hooked.md": content });
     const hooked = noteAt(repo, { notePath: "hooked.md" });
     const view = noteView(hooked, { repo, content, now: currentDay, wording });
     expect({
@@ -66,8 +65,8 @@ describe("noteView extra branches", () => {
     });
   });
 
-  test("problems of other notes are left out of a note's view", async () => {
-    const repo = await loadFixture({
+  test("problems of other notes are left out of a note's view", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nHost content.\n",
       "one/shared.md": "---\ndescription: First.\n---\nFirst.\n",
       "two/shared.md": "---\ndescription: Second.\n---\nSecond.\n",

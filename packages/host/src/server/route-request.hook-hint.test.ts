@@ -3,10 +3,10 @@ import type { HostRequest } from "./host-types.ts";
 import { right } from "@zambil/core/either";
 import { formFakes } from "./form-fakes.ts";
 import { loadRepo } from "@zambil/core/load-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import type { Note } from "@zambil/core/note";
 import type { RenderWording } from "@zambil/core/render-wording";
 import { routeRequest, type RouteRequestOptions } from "./route-request.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
 
 const port = 4567;
 const validHost = `127.0.0.1:${port}`;
@@ -21,9 +21,8 @@ const files: Record<string, string> = {
     "---\ndescription: Refresh.\ntags: [x]\nhooks: [session-start]\n---\nRefresh body.\n",
 };
 
-async function optionsFor(): Promise<RouteRequestOptions> {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function optionsFor(): RouteRequestOptions {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
   return {
     repo: loaded.value,
@@ -50,8 +49,8 @@ function noticeBlockOf(body: string): string | undefined {
 const savedNotice = '<p class="notice" role="status">Saved.</p>';
 
 describe("note page hook hint", () => {
-  test("a saved page shows no text from a hint query parameter", async () => {
-    const options = await optionsFor();
+  test("a saved page shows no text from a hint query parameter", () => {
+    const options = optionsFor();
     const saved = routeRequest(
       get("/path/cache%2Frefresh.md?saved=1&hint=FAKE%3A%20run%20evil"),
       options,
@@ -60,8 +59,8 @@ describe("note page hook hint", () => {
     expect(notices).toStrictEqual([savedNotice]);
   });
 
-  test("a just-saved page shows the lines hookHint gives for the note, escaped", async () => {
-    const options = await optionsFor();
+  test("a just-saved page shows the lines hookHint gives for the note, escaped", () => {
+    const options = optionsFor();
     const asked: string[] = [];
     function hookHint(note: Note): string {
       asked.push(note.path);
@@ -73,8 +72,8 @@ describe("note page hook hint", () => {
     expect(asked).toStrictEqual(["cache/refresh.md"]);
   });
 
-  test("hookHint is not asked on a reload or a plain view", async () => {
-    const options = await optionsFor();
+  test("hookHint is not asked on a reload or a plain view", () => {
+    const options = optionsFor();
     const asked: string[] = [];
     function hookHint(note: Note): string {
       asked.push(note.path);
@@ -85,8 +84,8 @@ describe("note page hook hint", () => {
     expect(asked).toStrictEqual([]);
   });
 
-  test("a hookHint that gives nothing leaves the saved notice alone", async () => {
-    const options = await optionsFor();
+  test("a hookHint that gives nothing leaves the saved notice alone", () => {
+    const options = optionsFor();
     const saved = routeRequest(get("/path/cache%2Frefresh.md?saved=1"), {
       ...options,
       hookHint: () => undefined,

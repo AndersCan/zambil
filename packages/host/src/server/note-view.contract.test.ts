@@ -6,7 +6,7 @@ import { loadRepo } from "@zambil/core/load-repo";
 import { noteView } from "./note-view.ts";
 import { renderNote } from "@zambil/core/render-note";
 import type { RenderWording } from "@zambil/core/render-wording";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const wording: RenderWording = {
   openNote: (target: string) => "open " + target,
@@ -20,9 +20,8 @@ interface NoteAtOptions {
   notePath: string;
 }
 
-async function loadFixture(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function loadFixture(files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error("fixture did not load: " + loaded.error.message);
   return loaded.value;
 }
@@ -40,8 +39,8 @@ function expiryText(expiry: Expiry): string {
 }
 
 describe("noteView", () => {
-  test("a link to one note goes to its page at /path/ with the note path", async () => {
-    const repo = await loadFixture({
+  test("a link to one note goes to its page at /path/ with the note path", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nSee [[guest]].\n",
       "guest.md": "---\ndescription: A guest.\n---\nGuest content.\n",
     });
@@ -50,8 +49,8 @@ describe("noteView", () => {
     expect(view.html).toMatch(/\/path\/guest\.md/);
   });
 
-  test("a link path is encoded with encodeURIComponent, so & < and spaces are escaped", async () => {
-    const repo = await loadFixture({
+  test("a link path is encoded with encodeURIComponent, so & < and spaces are escaped", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nSee [[a&b <c>]].\n",
       "a&b <c>.md": "---\ndescription: Odd name.\n---\nOdd content.\n",
     });
@@ -61,8 +60,8 @@ describe("noteView", () => {
     expect(view.html).not.toMatch(/\/path\/a&b/);
   });
 
-  test("a link to a name that two notes share is unresolved and goes nowhere", async () => {
-    const repo = await loadFixture({
+  test("a link to a name that two notes share is unresolved and goes nowhere", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nSee [[shared]].\n",
       "one/shared.md": "---\ndescription: First.\n---\nFirst.\n",
       "two/shared.md": "---\ndescription: Second.\n---\nSecond.\n",
@@ -73,8 +72,8 @@ describe("noteView", () => {
     expect(view.html).not.toMatch(/\/path\//);
   });
 
-  test("agent text and status of a plain note are what renderNote gives", async () => {
-    const repo = await loadFixture({
+  test("agent text and status of a plain note are what renderNote gives", () => {
+    const repo = loadFixture({
       "guest.md": "---\ndescription: A guest.\n---\nGuest content.\n",
     });
     const guest = noteAt(repo, { notePath: "guest.md" });
@@ -92,8 +91,8 @@ describe("noteView", () => {
     });
   });
 
-  test("agent text and status of an expired note are what renderNote gives with expired warn", async () => {
-    const repo = await loadFixture({
+  test("agent text and status of an expired note are what renderNote gives with expired warn", () => {
+    const repo = loadFixture({
       "stale.md": "---\ndescription: Stale.\nexpires: 2026-11-28\n---\nOld content.\n",
     });
     const stale = noteAt(repo, { notePath: "stale.md" });
@@ -112,8 +111,8 @@ describe("noteView", () => {
     expect(expected.status).toBe("expired");
   });
 
-  test("problems are the repo's problems for the note path, then the widget problems of content", async () => {
-    const repo = await loadFixture({
+  test("problems are the repo's problems for the note path, then the widget problems of content", () => {
+    const repo = loadFixture({
       "host.md": "---\ndescription: The host.\n---\nSee [[shared]].\n",
       "one/shared.md": "---\ndescription: First.\n---\nFirst.\n",
       "two/shared.md": "---\ndescription: Second.\n---\nSecond.\n",
@@ -127,8 +126,8 @@ describe("noteView", () => {
     expect(view.problems).toStrictEqual([...repoProblems, ...widgetProblems]);
   });
 
-  test("expiry is never for a note with no expires value", async () => {
-    const repo = await loadFixture({
+  test("expiry is never for a note with no expires value", () => {
+    const repo = loadFixture({
       "guest.md": "---\ndescription: A guest.\n---\nGuest content.\n",
     });
     const guest = noteAt(repo, { notePath: "guest.md" });
@@ -144,8 +143,8 @@ describe("noteView", () => {
     });
   });
 
-  test("expiry is the ISO time of a note with a readable expires date", async () => {
-    const repo = await loadFixture({
+  test("expiry is the ISO time of a note with a readable expires date", () => {
+    const repo = loadFixture({
       "dated.md": "---\ndescription: Dated.\nexpires: 2027-01-15\n---\nDated content.\n",
     });
     const dated = noteAt(repo, { notePath: "dated.md" });
@@ -159,8 +158,8 @@ describe("noteView", () => {
     expect(view.expiry).toBe(expiryText(dated.expiry));
   });
 
-  test("expiry of an unreadable expires value is unreadable with its text, unescaped", async () => {
-    const repo = await loadFixture({
+  test("expiry of an unreadable expires value is unreadable with its text, unescaped", () => {
+    const repo = loadFixture({
       "odd.md": "---\ndescription: Odd.\nexpires: soon & <later>\n---\nOdd content.\n",
     });
     const odd = noteAt(repo, { notePath: "odd.md" });

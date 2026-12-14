@@ -4,7 +4,7 @@ import { loadRepo } from "@zambil/core/load-repo";
 import type { HostUsage } from "../server/host-types.ts";
 import type { UsageEntry } from "@zambil/core/usage-entry";
 import { noteUsageText, statsBody } from "./route-stats.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const files: Record<string, string> = {
   "cache/refresh.md": "---\ndescription: Refresh.\n---\nRefresh body.\n",
@@ -15,9 +15,8 @@ function sizeOf(): ReturnType<HostUsage["sizeOf"]> {
   return { words: 3, tokens: 2 };
 }
 
-async function loadedRepo(): Promise<ConfigurationRepo> {
-  const root = await writeTestRepo(files);
-  const loaded = loadRepo(root);
+function loadedRepo(): ConfigurationRepo {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error(`loadRepo failed: ${loaded.error.message}`);
   return loaded.value;
 }
@@ -37,8 +36,8 @@ function rowsOf(body: string): [string, string][] {
   return [...body.matchAll(rowPattern)].map((match) => [match[1] ?? "", match[2] ?? ""]);
 }
 
-test("statsBody lists the most recently used note first and ignores entries of another repo", async () => {
-  const repo = await loadedRepo();
+test("statsBody lists the most recently used note first and ignores entries of another repo", () => {
+  const repo = loadedRepo();
   const usage: HostUsage = {
     entries: [
       entryOf("deploy", { repo: repo.root, at: "2026-12-10T09:00:00.000Z" }),
@@ -54,8 +53,8 @@ test("statsBody lists the most recently used note first and ignores entries of a
   ]);
 });
 
-test("noteUsageText gives the size when loaded and the usage line of the note", async () => {
-  const repo = await loadedRepo();
+test("noteUsageText gives the size when loaded and the usage line of the note", () => {
+  const repo = loadedRepo();
   const usage: HostUsage = {
     entries: [entryOf("deploy", { repo: repo.root, at: "2026-12-11T11:00:00.000Z" })],
     sizeOf,
@@ -69,8 +68,8 @@ test("noteUsageText gives the size when loaded and the usage line of the note", 
   });
 });
 
-test("noteUsageText says never used or offered for a note without entries", async () => {
-  const repo = await loadedRepo();
+test("noteUsageText says never used or offered for a note without entries", () => {
+  const repo = loadedRepo();
   const usage: HostUsage = { entries: [], sizeOf };
   const refresh = repo.notes.find((note) => note.name === "refresh");
   if (refresh === undefined) throw new Error("refresh note missing");
