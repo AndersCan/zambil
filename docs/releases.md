@@ -16,7 +16,7 @@ The version comes from `apps/cli/package.json`. `zambil --version` prints it.
 A note can list `triggers`: prompts that the note is for.
 ```
 
-- The name is always `zambil`, also for a change in `packages/`. bumpy ignores other names without a message, so `scripts/bump-files.test.ts` fails on them.
+- The name is always `zambil`, also for a change in `packages/`. bumpy ignores other names without a message, so `scripts/bump-files.e2e.test.ts` fails on them.
 - Pick `major` for a change that breaks notes or the setup, `minor` for a new feature, and `patch` for fixes only. The text is the line in the changelog.
 - You can also run `pnpm exec bumpy add`.
 

@@ -44,8 +44,6 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "apps/cli/src/search/expired-match-lines.test.ts",
   "packages/core/src/links/rewrite-links.test.ts",
   "packages/core/src/locate/locate-repo.test.ts",
-  "packages/core/src/note-cache/file-access-imports.test.ts",
-  "packages/core/src/note-cache/parser-key.test.ts",
   "packages/core/src/rename/check-rename-name.contract.test.ts",
   "packages/core/src/rename/check-rename-name.test.ts",
   "packages/core/src/rename/plan-rename.contract.test.ts",
@@ -82,5 +80,4 @@ export const unitTestsWithDiskUse: readonly string[] = [
   "packages/host/src/server/route-request.hook-hint.test.ts",
   "packages/host/src/server/route-request.test.ts",
   "packages/host/src/usage/route-stats.test.ts",
-  "scripts/bump-files.test.ts",
 ];
