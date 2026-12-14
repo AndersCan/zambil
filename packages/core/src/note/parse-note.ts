@@ -4,6 +4,7 @@ import type { NoteProblem, ProblemSeverity } from "./note-problem.ts";
 import { hasUnclosedComment } from "../properties/scan-visible-lines.ts";
 import { findInlineTags } from "../properties/find-inline-tags.ts";
 import { isScopePath } from "../scope/applies-in-place.ts";
+import { isRemoteId } from "../scope/remote-id.ts";
 import type { NoteFile } from "./note-file.ts";
 import { parseExpires } from "../expiry/parse-expires.ts";
 import { parseFrontmatter } from "../properties/parse-frontmatter.ts";
@@ -169,10 +170,11 @@ function propertyFindings(plain: PlainNote, options: KindOptions): void {
     });
   }
   for (const project of known.projects) {
-    if (!project.includes("/")) continue;
+    const pathLike = project.includes("/") && !isRemoteId(project);
+    if (!pathLike) continue;
     findings.push({
       severity: "warning",
-      message: `\`projects\` holds "${project}", but a project is the name of a repo or a folder, so it matches no project. Put a path in \`paths\``,
+      message: `\`projects\` holds "${project}", but a project is the name of a repo or a folder, or a remote as owner/name, so it matches no project. Put a path in \`paths\``,
     });
   }
   for (const name of [plain.name, ...known.aliases]) {

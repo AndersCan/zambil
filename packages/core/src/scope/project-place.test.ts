@@ -95,6 +95,32 @@ describe("findProjectPlace", () => {
   });
 });
 
+describe("findProjectPlace remote ID", () => {
+  test("names a repo by its origin as owner/name in every clone and worktree, whatever the folder", () => {
+    const root = "/fake";
+    const clone = join(root, "git", "shop-copy");
+    const worktree = join(root, "trees", "custom-name");
+    const files = fakeFiles({
+      folders: [clone, join(clone, ".git"), join(clone, "src"), worktree],
+      texts: {
+        [join(clone, ".git", "config")]:
+          '[remote "origin"]\n\turl = git@github.com:acme/webshop.git\n',
+        [join(worktree, ".git")]: `gitdir: ${join(clone, ".git", "worktrees", "custom-name")}\n`,
+        [join(clone, ".git", "worktrees", "custom-name", "commondir")]: "../..\n",
+      },
+      links: {},
+    });
+    const home = "/home/ada";
+    expect([
+      findProjectPlace(join(clone, "src"), { home, files }).projects,
+      findProjectPlace(worktree, { home, files }).projects,
+    ]).toEqual([
+      ["acme/webshop", "shop-copy"],
+      ["acme/webshop", "shop-copy", "custom-name"],
+    ]);
+  });
+});
+
 describe("findProjectPlace errors", () => {
   test("a folder that cannot be resolved is its own path, and a repo that cannot be found is named after the folder", () => {
     const files: ProjectPlaceFiles = {
@@ -127,5 +153,25 @@ describe("findProjectPlace errors", () => {
     };
     const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
     expect(place.projects).toEqual(["webshop"]);
+  });
+
+  test("a .git file with no gitdir line gives no remote ID and is named after its folder", () => {
+    const files = fakeFiles({
+      folders: ["/home/ada/webshop", "/home/ada/webshop/src"],
+      texts: { "/home/ada/webshop/.git": "garbage\n" },
+      links: {},
+    });
+    const place = findProjectPlace("/home/ada/webshop/src", { home: "/home/ada", files });
+    expect(place.projects).toEqual(["webshop"]);
+  });
+
+  test("a submodule's .git file names its git folder, which is not a worktree's, so the folder is named after the repo", () => {
+    const files = fakeFiles({
+      folders: ["/home/ada/shop-copy", "/home/ada/shop-copy/src"],
+      texts: { "/home/ada/shop-copy/.git": "gitdir: /home/ada/git/.git/modules/webshop\n" },
+      links: {},
+    });
+    const place = findProjectPlace("/home/ada/shop-copy/src", { home: "/home/ada", files });
+    expect(place.projects).toEqual(["shop-copy"]);
   });
 });

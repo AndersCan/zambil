@@ -1,6 +1,7 @@
 import { basename, dirname, join, resolve } from "node:path";
 import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import type { Stats } from "node:fs";
+import { remoteIdOfConfig } from "./remote-id.ts";
 
 /**
  * Where an agent works: its folder, the names of the project there (the git repo and the folder), and
@@ -76,7 +77,34 @@ export function realPath(path: string): string {
   }
 }
 
-const worktreeGitDir = /^gitdir:\s*(?<store>.+)\/worktrees\/[^/]+\s*$/m;
+const gitDirLine = /^gitdir:\s*(?<dir>.+?)\s*$/m;
+
+/**
+ * The git folder that a `.git` file of a worktree or a submodule names, or `undefined` when the file
+ * names none. The git folder of a worktree is `<main>/.git/worktrees/<name>`.
+ */
+function gitFileDir(root: string, files: ProjectPlaceFiles): string | undefined {
+  const dir = gitDirLine.exec(readText(join(root, ".git"), files))?.groups?.dir;
+  return dir === undefined ? undefined : resolve(root, dir);
+}
+
+/**
+ * The git folder that holds the config of the repo. A worktree or a submodule has a `.git` file that
+ * names its own git folder, and a worktree's git folder names the main one in `commondir`.
+ */
+function commonGitDir(root: string, files: ProjectPlaceFiles): string | undefined {
+  if (gitEntry(join(root, ".git"), files) === "folder") return join(root, ".git");
+  const gitDir = gitFileDir(root, files);
+  if (gitDir === undefined) return undefined;
+  return resolve(gitDir, readText(join(gitDir, "commondir"), files).trim());
+}
+
+/** The repo's ID from its remote, `owner/name`, so a note names the repo the same in every clone. */
+function repoRemoteId(root: string, files: ProjectPlaceFiles): string | undefined {
+  const gitDir = commonGitDir(root, files);
+  if (gitDir === undefined) return undefined;
+  return remoteIdOfConfig(readText(join(gitDir, "config"), files));
+}
 
 /** The repo name of a git folder: `webshop/.git`, `webshop/.bare` or `webshop.git` all name `webshop`. */
 function storeName(store: string): string {
@@ -88,9 +116,10 @@ function storeName(store: string): string {
 /** A worktree has a `.git` file that points into the git folder of the main clone, which names the repo. */
 function repoName(root: string, files: ProjectPlaceFiles): string {
   if (gitEntry(join(root, ".git"), files) !== "file") return basename(root);
-  const text = readText(join(root, ".git"), files);
-  const store = worktreeGitDir.exec(text)?.groups?.store;
-  return store === undefined ? basename(root) : storeName(resolve(root, store));
+  const gitDir = gitFileDir(root, files);
+  const store = gitDir?.replace(/\/worktrees\/[^/]+$/, "");
+  if (store === undefined || store === gitDir) return basename(root);
+  return storeName(store);
 }
 
 function findRepoRoot(folder: string, files: ProjectPlaceFiles): string | undefined {
@@ -112,15 +141,23 @@ function placeFolder(folder: string, files: ProjectPlaceFiles): string {
   }
 }
 
+/** In a repo: the repo's remote ID, if it has one, then the names of the repo and of its root folder. */
+function repoNames(root: string, files: ProjectPlaceFiles): string[] {
+  const names = [repoName(root, files), basename(root)];
+  const id = repoRemoteId(root, files);
+  return id === undefined ? names : [id, ...names];
+}
+
 /**
  * The place of a folder. It looks up the folders above it for a `.git` entry, a few `lstat` calls, so
- * that a note for a repo applies in each folder of that repo. In a repo, the names are those of the
- * repo and of its root folder, so they are the same at any depth. Outside a repo, the name is that of the folder.
+ * that a note for a repo applies in each folder of that repo. In a repo, the names are its remote ID
+ * (`owner/name`), the repo's name and its root folder's, so they are the same at any depth and in
+ * every clone and worktree. Outside a repo, the name is that of the folder.
  */
 export function findProjectPlace(folder: string, options: FindProjectPlaceOptions): ProjectPlace {
   const files = options.files ?? unsafeDiskProjectPlaceFiles;
   const full = placeFolder(folder, files);
   const root = findRepoRoot(full, files);
-  const names = root === undefined ? [basename(full)] : [repoName(root, files), basename(root)];
+  const names = root === undefined ? [basename(full)] : repoNames(root, files);
   return { folder: full, projects: [...new Set(names)], home: options.home };
 }

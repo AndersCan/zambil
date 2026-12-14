@@ -75,7 +75,7 @@ zambil reads the properties in the table. The `properties` field of the note hol
 | `aliases`      | list of text      | More names for the note.                                                                                                                                                                                                                              |
 | `tags`         | list of text      | Obsidian tags. zambil also reads the `#tags` in the text of the note, outside comments.                                                                                                                                                               |
 | `hooks`        | list of text      | The hooks where the note applies: `session-start`, `prompt` or `subagent-start`. See [Hooks](#hooks).                                                                                                                                                 |
-| `projects`     | list of text      | The projects where the note applies: the name of a git repo or of a folder, for example `webshop`. See [Scope](#scope).                                                                                                                               |
+| `projects`     | list of text      | The projects where the note applies: the remote of a git repo as `owner/name`, or the name of a repo or of a folder, for example `acme/webshop`. See [Scope](#scope).                                                                                 |
 | `paths`        | list of text      | The folders where the note applies, as full paths or paths that start with `~/`, for example `"~/git/webshop"`.                                                                                                                                       |
 | `expires`      | date or date-time | The claims of the note hold until this moment. See [Expiry](#expiry).                                                                                                                                                                                 |
 | `when-expired` | link or name      | The note that tells how to update this note or verify its claims, for example `"[[refresh-today]]"`.                                                                                                                                                  |
@@ -101,7 +101,7 @@ The core does not check the hook names, because it does not depend on one agent 
 
 A note without `projects` and `paths` applies in every project. A note with one of them applies only where the agent works in that project. The agent tool gives zambil the folder where the agent works.
 
-- `projects` matches the name of the git repo that holds the folder. zambil finds the git repo through the nearest `.git` above the folder. The repo has two names: the name of its root folder, and for a git worktree also the name of the main clone. Outside a git repo, the name is that of the folder itself. Names compare in any case.
+- `projects` matches the git repo that holds the folder. zambil finds the git repo through the nearest `.git` above the folder. Name the repo by its remote, `owner/name`: zambil reads the URL of the remote `origin`, or else of the first remote, from the repo's git config and keeps the last two folders of its path, so `git@github.com:acme/webshop.git` and `https://github.com/acme/webshop` are both `acme/webshop`. A worktree reads the config of its main clone. The remote is the same in every clone and worktree, whatever the folder is called, so prefer it. A repo also matches the name of its root folder, and for a git worktree the name of the main clone. Outside a git repo, the name is that of the folder itself. Names compare in any case.
 - `paths` matches the folder and each folder under it. `~` is your home folder. zambil follows symbolic links in both paths before it compares them.
 - If the note has both, either one is enough.
 
@@ -110,7 +110,7 @@ A note for another project is left out of the hook notes and of the similar note
 ```markdown
 ---
 description: How to deploy the webshop.
-projects: [webshop]
+projects: [acme/webshop]
 ---
 ```
 
@@ -292,7 +292,7 @@ zambil reports two kinds of problem. An error makes `zambil check` exit with 1. 
 | A skill or an agent has no `description`.                           | warning |
 | `when-expired` without `expires`, or `run-with` without `script`.   | warning |
 | A path in `paths` is not a full path and does not start with `~/`.  | warning |
-| A name in `projects` holds a `/`.                                   | warning |
+| A name in `projects` holds a `/` and is not `owner/name`.           | warning |
 | Obsidian cannot link to a name or an alias.                         | warning |
 | A folder cannot be read.                                            | warning |
 | `hooks` names a hook that zambil does not have.                     | error   |
