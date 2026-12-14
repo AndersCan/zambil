@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.8.0
+
+<sub>2026-12-14</sub>
+
+- _(minor)_
+  `projects` can name a repo by its git remote as `owner/name`, for example `projects: [acme/webshop]`. zambil reads the remote `origin` (or else the first remote) from the repo's git config, worktrees included, so the note applies in every clone and worktree of that repo whatever its folder is called.
+- _(patch)_
+  A Markdown link reads an escaped `>` in an angle destination and an escaped `%` as literal characters, so `[a](<Sub/x\>y.md>)` names `x>y` and `[a](Sub/a\%20b.md)` names `a%20b`. Renaming a note to a name with `#`, `<`, `>` or `%` writes an angle-bracket link that still resolves to it.
+- _(patch)_
+  `zambil doctor`, when the configured notes folder sits under a file, prints an `mv` that moves that file out of the way, so the printed commands work when run in order.
+- _(patch)_
+  Renaming a note in `zambil host` refuses, before it writes anything, when a note it would rewrite is not valid UTF-8, as `zambil rename` does, instead of replacing its bytes with U+FFFD.
+- _(patch)_ Say the plugin cannot run the hooks when its file is missing
+- _(patch)_
+  A note whose name starts with `~` is quoted in the hints zambil prints, so the shell no longer expands it to a home directory when the hint is pasted.
+- _(patch)_
+  A Markdown link reads an escaped `#` in a destination as part of the path, so `[a](<Sub/x\#y.md>)` names `x#y` instead of being dropped at the `#`.
+- _(patch)_
+  A hook command whose first line is a backslash-newline before `zambil hook` is found by `zambil uninstall` and `zambil check`, as the shell runs it.
+- _(patch)_
+  `zambil uninstall` and `zambil check` no longer treat a line as a zambil hook when `zambil hook` appears only after a closed `$( )` inside double quotes, so such a line is kept.
+- _(patch)_ Load a note whose name contains # or | by its whole name
+- _(patch)_
+  `zambil doctor` no longer picks a backup name that is already taken by a dangling symlink, so the printed `mv` command does not overwrite it.
+- _(patch)_ A named note that does not fit the context budget is now logged as used when its pointer reaches the agent.
+- _(patch)_
+  `zambil host` rename checks UTF-8 only on the notes it would rewrite, so a rename no longer refuses because an unrelated note in the repo is not valid UTF-8.
+- _(patch)_
+  Indented lines under a list item are measured from the item's content column, so a `%%` on a line indented four spaces past a list item heading opens a comment as it does in Obsidian.
+- _(patch)_
+  A rename no longer drops a note error that the rename leaves unchanged, so `zambil rename` reports the error that was already there instead of treating it as new and refusing the rename.
+- _(patch)_
+  Make the printed `zambil init` line fail before zambil runs until the new folder is named, instead of creating a folder with the placeholder's name
+- _(patch)_
+  `zambil doctor` now single-quotes the `<new folder>` placeholder in the `zambil init` fix line, so the printed fix list can be pasted and run in order.
+- _(patch)_
+  The saved note page shows the hook hint for the note's own hooks that are not connected, computed from the note and the install state, and no longer reads a hint from the query string.
+- _(patch)_
+  A top-level blockquote after a list item no longer keeps the list's content indent, so indented code after it is read as code and a `%%` there does not open a comment.
+- _(patch)_ A `%%` comment in indented code after a blockquote and a blank line no longer hides the rest of the note.
+- _(patch)_
+  A rename no longer refuses when the new name contains `$&` or `$'`, and an error the rename leaves unchanged is kept as before.
+- _(patch)_
+  Make saves and playground runs in `zambil host` faster: the host loads the search model once instead of on every save and replay
+- _(patch)_
+  Stop `zambil host` pages from hanging once three tabs are open: all tabs share one live-update connection, and a hidden tab reloads when it is shown
+
 ## 0.7.0
 
 <sub>2026-12-11</sub>
