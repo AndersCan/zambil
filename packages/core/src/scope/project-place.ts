@@ -23,7 +23,7 @@ export interface ProjectPlaceFiles {
 export interface FindProjectPlaceOptions {
   home: string;
   /** The disk actions. Defaults to the real file system, so a test can pass an in-memory fake. */
-  files?: ProjectPlaceFiles;
+  files?: ProjectPlaceFiles | undefined;
 }
 
 type GitEntry = "folder" | "file" | "none";

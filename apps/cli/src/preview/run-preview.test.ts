@@ -1,24 +1,30 @@
 import { describe, expect, test } from "vite-plus/test";
 import type { FindSimilar, RunPreviewOptions } from "./run-preview.ts";
 import { left, right } from "@zambil/core/either";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
-import { join } from "node:path";
 import { loadRepo } from "@zambil/core/load-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { ProjectPlaceFiles } from "@zambil/core/project-place";
 import { runPreview } from "./run-preview.ts";
-import { tmpdir } from "node:os";
 
 const now = new Date(2026, 10, 27, 9, 0);
+const folder = "/work/app";
+const home = "/home/me";
 
-async function repoWith(files: Record<string, string>): Promise<ConfigurationRepo> {
-  const base = await mkdtemp(join(tmpdir(), "zp-unit-"));
-  const root = join(base, "repo");
-  await mkdir(root);
-  await Promise.all(Object.entries(files).map(([name, text]) => writeFile(join(root, name), text)));
-  const loaded = loadRepo(root);
+function repoWith(files: Record<string, string>): ConfigurationRepo {
+  const loaded = loadRepo("/repo", { files: memoryRepoFiles("/repo", files) });
   if (!loaded.ok) throw new Error("repo did not load");
   return loaded.value;
 }
+
+/** An in-memory project folder with no `.git` entry and no files, so the place is the folder's own name. */
+const placeFiles: ProjectPlaceFiles = {
+  lstat: () => undefined,
+  readText: () => {
+    throw new Error("no file");
+  },
+  realpath: (path) => path,
+};
 
 function clockOf(readings: number[]): () => number {
   let next = 0;
@@ -28,13 +34,14 @@ function clockOf(readings: number[]): () => number {
 function optionsWith(findSimilar: FindSimilar, extra: Partial<RunPreviewOptions> = {}) {
   const options: RunPreviewOptions = {
     prompt: "deploy notes",
-    folder: join(tmpdir(), "zp-unit-folder"),
+    folder,
     now,
-    environment: { home: join(tmpdir(), "zp-unit-home"), workingFolder: tmpdir() },
+    environment: { home, workingFolder: folder },
     indexCommand: "zambil index",
     clock: clockOf([100, 110, 115, 145, 150]),
     startMs: 90,
     findSimilar,
+    placeFiles,
     ...extra,
   };
   return options;
@@ -45,7 +52,7 @@ const rebaseOnly = "---\ndescription: Rebase.\n---\nBody.\n";
 
 describe("runPreview", () => {
   test("adds a prompt note and reports the timing", async () => {
-    const repo = await repoWith({ "rebase.md": "---\nhooks: prompt\n---\nRebase line.\n" });
+    const repo = repoWith({ "rebase.md": "---\nhooks: prompt\n---\nRebase line.\n" });
     const result = await runPreview(repo, optionsWith(noMatches));
     expect(result.preview.context).toMatch(/Rebase line\./);
     expect(result).toEqual({
@@ -55,7 +62,7 @@ describe("runPreview", () => {
   });
 
   test("gives an empty context and no problem when no note applies", async () => {
-    const repo = await repoWith({ "rebase.md": rebaseOnly });
+    const repo = repoWith({ "rebase.md": rebaseOnly });
     const result = await runPreview(repo, optionsWith(noMatches));
     expect(result).toEqual({
       preview: { context: "", timing: { totalMs: 50, similarMs: 30 } },
@@ -64,7 +71,7 @@ describe("runPreview", () => {
   });
 
   test("passes the similar notes to the prompt answer in match order", async () => {
-    const repo = await repoWith({
+    const repo = repoWith({
       "alpha.md": "---\ndescription: Alpha.\n---\nAlpha body.\n",
       "beta.md": "---\ndescription: Beta.\n---\nBeta body.\n",
     });
@@ -93,7 +100,7 @@ describe("runPreview", () => {
   });
 
   test("reports the no-model error with the given index command", async () => {
-    const repo = await repoWith({ "rebase.md": rebaseOnly });
+    const repo = repoWith({ "rebase.md": rebaseOnly });
     const findSimilar: FindSimilar = () =>
       Promise.resolve(left({ kind: "no-model", message: "model file is missing" }));
     const result = await runPreview(
@@ -107,7 +114,7 @@ describe("runPreview", () => {
   });
 
   test("reports a failed error without an index command", async () => {
-    const repo = await repoWith({ "rebase.md": rebaseOnly });
+    const repo = repoWith({ "rebase.md": rebaseOnly });
     const findSimilar: FindSimilar = () =>
       Promise.resolve(left({ kind: "failed", message: "crashed" }));
     const result = await runPreview(repo, optionsWith(findSimilar));
@@ -118,7 +125,7 @@ describe("runPreview", () => {
   });
 
   test("reports one skipped search text with is, and several with are", async () => {
-    const repo = await repoWith({ "rebase.md": rebaseOnly });
+    const repo = repoWith({ "rebase.md": rebaseOnly });
     const one = await runPreview(
       repo,
       optionsWith(() => Promise.resolve(right({ matches: [], skipped: 1 }))),
@@ -138,7 +145,7 @@ describe("runPreview", () => {
   });
 
   test("times from the given start and skips the session-start readings", async () => {
-    const repo = await repoWith({ "rebase.md": rebaseOnly });
+    const repo = repoWith({ "rebase.md": rebaseOnly });
     const result = await runPreview(
       repo,
       optionsWith(noMatches, { clock: clockOf([1000, 1400, 1500, 1550, 1900]), startMs: 1000 }),
