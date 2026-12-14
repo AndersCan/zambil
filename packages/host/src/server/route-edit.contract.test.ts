@@ -17,18 +17,19 @@ import type { Either } from "@zambil/core/either";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import { notePath } from "./route-notes.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const token = "test-token";
 const noteFile = "notes/a b.md";
 const otherFile = "notes/plain.md";
 
-async function loadNotes(): Promise<readonly Note[]> {
-  const root = await writeTestRepo({
-    "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
-    "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+function loadNotes(): readonly Note[] {
+  const loaded = loadRepo("/repo", {
+    files: memoryRepoFiles("/repo", {
+      "notes/a b.md": "---\ndescription: Spaced.\n---\nBody.\n",
+      "notes/plain.md": "---\ndescription: Plain.\n---\nBody.\n",
+    }),
   });
-  const loaded = loadRepo(root);
   if (!loaded.ok) throw new Error(loaded.error.message);
   return loaded.value.notes;
 }
@@ -43,8 +44,8 @@ function noteAt(notes: readonly Note[], options: NoteAtOptions): Note {
   return found;
 }
 
-async function fixture(): Promise<{ notes: readonly Note[]; note: Note; plain: Note }> {
-  const notes = await loadNotes();
+function fixture(): { notes: readonly Note[]; note: Note; plain: Note } {
+  const notes = loadNotes();
   return {
     notes,
     note: noteAt(notes, { path: noteFile }),
@@ -130,8 +131,8 @@ function pageBody(result: SaveResult): string {
 }
 
 describe("routeEdit contract", () => {
-  test("gives the note and an editor for its file text when the path is its encoded path", async () => {
-    const { notes, note } = await fixture();
+  test("gives the note and an editor for its file text when the path is its encoded path", () => {
+    const { notes, note } = fixture();
     const text = "Line one\nLine two\n";
     const files = memoryFiles({ [noteFile]: text });
     const result = routeEdit(editPath(note), editOptionsFor(notes, { files }));
@@ -144,16 +145,16 @@ describe("routeEdit contract", () => {
     expect(body).not.toMatch('class="conflict"');
   });
 
-  test("the editor posts to the note's save path and cancels to its page", async () => {
-    const { notes, note } = await fixture();
+  test("the editor posts to the note's save path and cancels to its page", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     const body = bodyOf(routeEdit(editPath(note), editOptionsFor(notes, { files })));
     expect(body).toMatch(`<form class="editor" method="post" action="${savePath(note)}">`);
     expect(body).toMatch(`<a href="${notePath(note)}">Cancel</a>`);
   });
 
-  test("gives an editor with an empty textarea for a file that is empty but readable", async () => {
-    const { notes, note } = await fixture();
+  test("gives an editor with an empty textarea for a file that is empty but readable", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: "" });
     const result = routeEdit(editPath(note), editOptionsFor(notes, { files }));
     expect(result).toStrictEqual({ ok: true, value: { note, body: expect.any(String) } });
@@ -162,8 +163,8 @@ describe("routeEdit contract", () => {
     expect(body).toMatch(">\n</textarea>");
   });
 
-  test("gives undefined for any request path that is not under /edit/", async () => {
-    const { notes, note } = await fixture();
+  test("gives undefined for any request path that is not under /edit/", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     const options = editOptionsFor(notes, { files });
     const otherPaths = [
@@ -176,8 +177,8 @@ describe("routeEdit contract", () => {
     expect(results).toStrictEqual(otherPaths.map(() => ({ ok: true, value: undefined })));
   });
 
-  test("gives undefined for an unknown note", async () => {
-    const { notes } = await fixture();
+  test("gives undefined for an unknown note", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     const path = `/edit/${encodeURIComponent("notes/missing.md")}`;
     expect(routeEdit(path, editOptionsFor(notes, { files }))).toStrictEqual({
@@ -186,8 +187,8 @@ describe("routeEdit contract", () => {
     });
   });
 
-  test("gives undefined for a note whose file cannot be read", async () => {
-    const { notes, note } = await fixture();
+  test("gives undefined for a note whose file cannot be read", () => {
+    const { notes, note } = fixture();
     const files = memoryFiles({ [otherFile]: "Other\n" });
     expect(routeEdit(editPath(note), editOptionsFor(notes, { files }))).toStrictEqual({
       ok: true,
@@ -195,8 +196,8 @@ describe("routeEdit contract", () => {
     });
   });
 
-  test("matches the note path exactly, so a different case gives undefined", async () => {
-    const { notes } = await fixture();
+  test("matches the note path exactly, so a different case gives undefined", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     const path = `/edit/${encodeURIComponent("notes/A b.md")}`;
     expect(routeEdit(path, editOptionsFor(notes, { files }))).toStrictEqual({
@@ -205,8 +206,8 @@ describe("routeEdit contract", () => {
     });
   });
 
-  test("gives an error for an escape that does not decode", async () => {
-    const { notes } = await fixture();
+  test("gives an error for an escape that does not decode", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     expect(routeEdit("/edit/%E0%A4%A", editOptionsFor(notes, { files }))).toStrictEqual({
       ok: false,
@@ -214,8 +215,8 @@ describe("routeEdit contract", () => {
     });
   });
 
-  test("gives undefined, not an error, for a bad escape under another path", async () => {
-    const { notes } = await fixture();
+  test("gives undefined, not an error, for a bad escape under another path", () => {
+    const { notes } = fixture();
     const files = memoryFiles({ [noteFile]: "Text\n" });
     expect(routeEdit("/save/%E0%A4%A", editOptionsFor(notes, { files }))).toStrictEqual({
       ok: true,
@@ -226,7 +227,7 @@ describe("routeEdit contract", () => {
 
 describe("routeSave contract", () => {
   test("step 6 saves once with the note, the posted text and the posted hash, then redirects to the note page", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Line one\nLine two\n";
     const posted = "Line one\nLine three\n";
     const calls: SaveCall[] = [];
@@ -243,7 +244,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 1: a body that parseSaveForm refuses gives 400 and save is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -265,7 +266,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 2: an empty options.token gives 403, even when the posted token is also empty", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -282,7 +283,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 2: a posted token other than options.token gives 403, and the comparison is exact", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -301,7 +302,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 3: a path that does not decode gives 400, and a path not under /save/ gives 400", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -322,7 +323,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 3: an unknown note gives 404", async () => {
-    const { notes } = await fixture();
+    const { notes } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -340,7 +341,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 4: a file that cannot be read gives 404, even with a hash that would not match", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [otherFile]: "Other\n" });
     const options = saveOptionsFor(notes, {
@@ -356,7 +357,7 @@ describe("routeSave contract", () => {
   });
 
   test("earlier checks win: a refused body with a wrong token gives 400, not 403", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: "Text\n" });
     const options = saveOptionsFor(notes, {
@@ -372,7 +373,7 @@ describe("routeSave contract", () => {
   });
 
   test("earlier checks win: a wrong token gives 403 before a bad path, an unknown note or an unreadable file", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -405,7 +406,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 5: a hash other than the file's hash gives 409 with the editor, the diff and the file's hash, and save is not called", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Line one\nLine two\n";
     const posted = "Line one\nLine two changed\n";
     const calls: SaveCall[] = [];
@@ -433,7 +434,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 5: a hash that differs from the file's hash only by case gives 409", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -450,7 +451,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 5: an empty file and an empty posted text give a 409 diff of No changes.", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: "" });
     const options = saveOptionsFor(notes, {
@@ -467,7 +468,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 6: a stale result from save gives 409 with staleMessage and the file's hash", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Text\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -484,7 +485,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 6: save gets the text with each LF made CRLF when the file has a CRLF", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Line one\r\nLine two\r\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -500,7 +501,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 6: save gets LF text when the file has no CRLF, even if the posted text had CRLF", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const current = "Line one\nLine two\n";
     const calls: SaveCall[] = [];
     const files = memoryFiles({ [noteFile]: current });
@@ -516,7 +517,7 @@ describe("routeSave contract", () => {
   });
 
   test("step 6: a refusal gives 422 with the message, the posted text and the hash of the file after the refusal, and no diff", async () => {
-    const { notes, note } = await fixture();
+    const { notes, note } = fixture();
     const files = memoryFiles({ [noteFile]: "Line one\n" });
     const calls: SaveCall[] = [];
     const refused: Either<SaveRefused, void> = {
