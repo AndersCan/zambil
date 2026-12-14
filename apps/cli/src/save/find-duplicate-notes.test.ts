@@ -1,18 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import {
-  findDuplicateNotes,
-  openDuplicateSearch,
-  realDuplicateSearchPorts,
-} from "./find-duplicate-notes.ts";
-import { homedir, tmpdir } from "node:os";
+import { findDuplicateNotes, openDuplicateSearch } from "./find-duplicate-notes.ts";
 import { left, right } from "@zambil/core/either";
-import { mkdir, mkdtemp, symlink } from "node:fs/promises";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import type { NoteSearch, NoteSearchOptions } from "@zambil/embed/open-note-search";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { DuplicateSearchPorts } from "./find-duplicate-notes.ts";
-import { join } from "node:path";
 import type { Note } from "@zambil/core/note";
 
 interface PortOptions {
@@ -161,32 +154,71 @@ describe("openDuplicateSearch", () => {
   });
 });
 
-describe("findDuplicateNotes", () => {
-  test("finds nothing when the model is not in the cache", async () => {
-    const noModel: CliConfig = { environment: { home: "/home/ada-no-model", workingFolder: "/" } };
-    expect(await findDuplicateNotes("Deploy.", { repo, config: noModel, now })).toEqual([]);
+/** The options that `index` is called with. */
+interface IndexCallOptions {
+  removedTexts: string;
+}
+
+describe("openDuplicateSearch arguments", () => {
+  test("indexes the repo keeping the removed texts", async () => {
+    const indexOptions: IndexCallOptions[] = [];
+    function index(_repo: ConfigurationRepo, options: IndexCallOptions) {
+      indexOptions.push(options);
+      return Promise.resolve(right({ path: "/repo", texts: 3, embedded: 3 }));
+    }
+    await openDuplicateSearch({ repo, config, now }, fakePorts({ unindexed: 3, index }));
+    expect(indexOptions).toEqual([{ removedTexts: "keep" }]);
+  });
+
+  test("collapses the whitespace of a description before it is searched", async () => {
+    const searchCalls: NoteSearchOptions[] = [];
+    const search = await openDuplicateSearch({ repo, config, now }, fakePorts({ searchCalls }));
+    if (search === undefined) throw new Error("expected a search");
+    await search("Deploy\n  the\tapp.", { repo });
+    expect(searchCalls.map((call) => call.text)).toEqual(["Deploy the app."]);
+  });
+
+  test("searches the notes without their triggers, and leaves the repo unchanged", async () => {
+    const searched: ConfigurationRepo[] = [];
+    const ports = fakePorts({});
+    const recording: DuplicateSearchPorts = {
+      ...ports,
+      loadSearch: () =>
+        Promise.resolve(
+          right({
+            index: () => Promise.resolve(right({ path: "/repo", texts: 0, embedded: 0 })),
+            search: (target: ConfigurationRepo) => {
+              searched.push(target);
+              return Promise.resolve(right({ matches: [], unindexed: 0, skipped: 0 }));
+            },
+          }),
+        ),
+    };
+    const search = await openDuplicateSearch({ repo, config, now }, recording);
+    if (search === undefined) throw new Error("expected a search");
+    const withTriggers: ConfigurationRepo = {
+      ...repo,
+      notes: [{ ...note("ship"), triggers: ["deploy the app"] }],
+    };
+    await search("Deploy.", { repo: withTriggers });
+    expect(searched.map((target) => target.notes.map((targetNote) => targetNote.triggers))).toEqual(
+      [[[]]],
+    );
+    expect(withTriggers.notes.map((saved) => saved.triggers)).toEqual([["deploy the app"]]);
   });
 });
 
-describe("realDuplicateSearchPorts.loadSearch", () => {
-  test("opens the search when the model is in the cache", async () => {
-    const home = await mkdtemp(join(tmpdir(), "zambil-load-home-"));
-    const cache = join(home, "cache", "zambil");
-    await mkdir(cache, { recursive: true });
-    await symlink(join(homedir(), ".cache", "zambil", "models"), join(cache, "models"));
-    const opened = await realDuplicateSearchPorts.loadSearch({
-      home,
-      workingFolder: home,
-      cacheHome: join(home, "cache"),
-    });
-    expect(opened.ok).toBe(true);
+describe("findDuplicateNotes", () => {
+  test("scores with the ports it is given", async () => {
+    const matched = { kind: "description" as const, text: "" };
+    const ports = fakePorts({ matches: [{ note: note("ship"), score: 0.9, matched }] });
+    const found = await findDuplicateNotes("Deploy.", { repo, config, now, ports });
+    expect(found.map((match) => match.note.name)).toEqual(["ship"]);
   });
 
-  test("does not open the search when the model is not in the cache", async () => {
-    const opened = await realDuplicateSearchPorts.loadSearch({
-      home: "/home/ada-no-model",
-      workingFolder: "/",
-    });
-    expect(opened.ok).toBe(false);
+  test("finds nothing when the model is not in the cache", async () => {
+    const noModel: CliConfig = { environment: { home: "/home/ada-no-model", workingFolder: "/" } };
+    const ports = fakePorts({ model: "missing" });
+    expect(await findDuplicateNotes("Deploy.", { repo, config: noModel, now, ports })).toEqual([]);
   });
 });
