@@ -1,8 +1,6 @@
 /** The unit tests that still touch the disk; the list only shrinks. */
 export const unitTestsWithDiskUse: readonly string[] = [
-  "apps/cli/src/check/check-command-widgets.test.ts",
   "apps/cli/src/check/check-command.test.ts",
-  "apps/cli/src/check/check-note-widgets.test.ts",
   "apps/cli/src/doctor/doctor-command.test.ts",
   "apps/cli/src/doctor/old-hook.test.ts",
   "apps/cli/src/hook/hook-opencode.test.ts",

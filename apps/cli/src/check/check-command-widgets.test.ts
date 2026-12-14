@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vite-plus/test";
 import { checkCommand } from "./check-command.ts";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 describe("checkCommand widget problems", () => {
   test("prints a zambil-questions problem with its path and exits with 1", async () => {
-    const root = await writeTestRepo({
+    const files = memoryRepoFiles("/repo", {
       "plan.md":
         "---\ndescription: Plan.\n---\n# Plan\n\n```zambil-questions\n- id: storage\n  ask: Where?\n",
     });
@@ -14,11 +14,12 @@ describe("checkCommand widget problems", () => {
       error: (text: string) => printed.push(text),
     };
     const code = await checkCommand.run({
-      args: ["--repo", root],
+      args: ["--repo", "/repo"],
       config: { environment: { home: "/home/ada", workingFolder: "/" } },
       input: { readAll: () => Promise.resolve("") },
       output,
       now: new Date(),
+      files,
     });
     expect({ code, printed: printed.join("") }).toEqual({
       code: 1,
