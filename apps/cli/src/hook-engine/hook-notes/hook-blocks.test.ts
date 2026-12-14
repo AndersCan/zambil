@@ -4,7 +4,7 @@ import { harness } from "../../harness.ts";
 import type { HookInput } from "@zambil/core/harness";
 import { hookPayload } from "../hook-payloads.ts";
 import { loadRepo } from "@zambil/core/load-repo";
-import { writeTestRepo } from "@zambil/core/write-test-repo";
+import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const now = new Date(2026, 10, 27, 9, 0);
 
@@ -16,12 +16,14 @@ function inputOf(payload: string): HookInput {
 }
 
 describe("hookBlocks usage", () => {
-  test("a hook note whose name another note shares shows only a warning, so it is not a use", async () => {
-    const root = await writeTestRepo({
-      "a/guide.md": "---\ndescription: Guide.\nhooks: session-start\n---\nGUIDE-BODY\n",
-      "b/guide.md": "Other guide.\n",
+  test("a hook note whose name another note shares shows only a warning, so it is not a use", () => {
+    const root = "/repo";
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, {
+        "a/guide.md": "---\ndescription: Guide.\nhooks: session-start\n---\nGUIDE-BODY\n",
+        "b/guide.md": "Other guide.\n",
+      }),
     });
-    const repo = loadRepo(root);
     if (!repo.ok) throw new Error("no repo");
     const input = inputOf(hookPayload("SessionStart", { source: "startup" }));
     const answered = answerHook(repo.value, { input, now });
