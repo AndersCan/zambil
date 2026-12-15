@@ -299,6 +299,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/pi
 
+  apps/site:
+    dependencies:
+      '@zambil/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   packages/claude-code:
     dependencies:
       '@zambil/core':

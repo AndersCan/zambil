@@ -1,0 +1,9 @@
+{
+  "name": "@zambil/site",
+  "private": true,
+  "description": "The zambil landing page. `node apps/site/src/record-demo.ts` records its demo, `node apps/site/src/build.ts` writes apps/site/dist.",
+  "type": "module",
+  "dependencies": {
+    "@zambil/core": "workspace:*"
+  }
+}

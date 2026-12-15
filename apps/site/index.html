@@ -1,0 +1,688 @@
+<!doctype html>
+<!-- The landing page template. src/build.ts fills each demo marker with the run that src/record-demo.ts recorded. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>zambil: the right note for your coding agent, at the right time</title>
+    <meta
+      name="description"
+      content="Keep your instructions for coding agents as Markdown notes in a folder you own. zambil hands the agent only the notes that apply, in Claude Code, OpenCode and Pi."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317181b'/%3E%3Cpath d='M9 13h14l-2 12H11z' fill='%23a48bff'/%3E%3Cpath d='M12 13c0-4 8-4 8 0' stroke='%23fde68a' stroke-width='2.5' fill='none'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #17181b;
+        --panel: #1e2024;
+        --code: #111214;
+        --line: #30333a;
+        --text: #e6e6e6;
+        --muted: #9aa0a6;
+        --accent: #a48bff;
+        --mark: #fde68a;
+        --hook: #7dd3fc;
+        --named: #fde68a;
+        --match: #86efac;
+        --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          17px/1.55 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      code,
+      pre {
+        font-family: var(--mono);
+      }
+      code {
+        font-size: 0.88em;
+        background: #25282e;
+        padding: 0.1em 0.35em;
+        border-radius: 4px;
+      }
+      a {
+        color: inherit;
+      }
+
+      .hero {
+        min-height: 92vh;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        text-align: center;
+        padding: 4rem 1.5rem 2rem;
+        background: radial-gradient(60rem 30rem at 50% 0%, #a48bff22, transparent 70%);
+      }
+      .bag {
+        width: 76px;
+        height: 76px;
+      }
+      .hero h1 {
+        font-size: clamp(2.4rem, 7vw, 4.6rem);
+        line-height: 1.05;
+        margin: 1.2rem 0 1rem;
+        letter-spacing: -0.03em;
+      }
+      .hero h1 span {
+        color: var(--accent);
+      }
+      .lede {
+        max-width: 40rem;
+        font-size: 1.2rem;
+        margin: 0 auto;
+      }
+      .fine {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .actions {
+        display: flex;
+        gap: 0.75rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 1.2rem;
+      }
+      .button {
+        text-decoration: none;
+        padding: 0.6rem 1.2rem;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        font-weight: 600;
+      }
+      .button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #111;
+      }
+      .cue {
+        margin-top: 3.5rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+
+      .story {
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 2fr);
+        gap: 2.5rem;
+        max-width: 78rem;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+      }
+      .step {
+        padding: 2.5rem 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .step .num {
+        font: 700 0.85rem var(--mono);
+        color: var(--accent);
+        margin: 0;
+      }
+      .step h2 {
+        font-size: 1.6rem;
+        line-height: 1.2;
+        margin: 0.3rem 0 0.6rem;
+      }
+
+      .stage {
+        position: sticky;
+        top: 1rem;
+        align-self: start;
+        display: grid;
+        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+        gap: 1rem;
+        padding: 2rem 0;
+      }
+      .panel-title {
+        font: 600 0.75rem var(--mono);
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        margin: 0 0 0.5rem;
+      }
+      .notes {
+        display: grid;
+        gap: 0.6rem;
+        align-content: start;
+      }
+      .note {
+        --route: var(--muted);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--route);
+        border-radius: 10px;
+        background: var(--panel);
+        padding: 0.55rem 0.7rem;
+        font-size: 0.8rem;
+      }
+      .note.route-session-start {
+        --route: var(--hook);
+      }
+      .note.route-z {
+        --route: var(--named);
+      }
+      .note.route-match {
+        --route: var(--match);
+      }
+      .note header {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        font: 600 0.78rem var(--mono);
+      }
+      .note .why {
+        color: var(--route);
+        font-weight: 500;
+      }
+      .note p {
+        margin: 0.25rem 0 0;
+      }
+      .note .desc {
+        color: var(--text);
+      }
+      .note .props code {
+        font-size: 0.72rem;
+      }
+      .note .body {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 0.72rem;
+        white-space: pre-wrap;
+      }
+
+      .agent {
+        background: var(--code);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 0 30px 60px #0008;
+      }
+      .agent .bar {
+        display: flex;
+        gap: 0.4rem;
+        align-items: center;
+        padding: 0.5rem 0.8rem;
+        border-bottom: 1px solid var(--line);
+        color: var(--muted);
+        font: 0.75rem var(--mono);
+      }
+      .agent .bar i {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--line);
+      }
+      .agent .bar span {
+        margin-left: 0.5rem;
+      }
+      .context {
+        padding: 0.8rem 0.9rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.6rem;
+      }
+      .event {
+        font: 600 0.72rem var(--mono);
+        color: var(--muted);
+        margin: 0.2rem 0 0;
+      }
+      .block,
+      .prompt,
+      .install {
+        margin: 0;
+        font-size: 0.74rem;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .block {
+        border-left: 3px solid var(--route, var(--line));
+        padding: 0.2rem 0 0.2rem 0.7rem;
+      }
+      .block.route-session-start {
+        --route: var(--hook);
+      }
+      .block.route-z {
+        --route: var(--named);
+      }
+      .block.route-match {
+        --route: var(--match);
+      }
+      .block .tag {
+        color: #7d8590;
+      }
+      .prompt {
+        background: #25282e;
+        border-radius: 8px;
+        padding: 0.5rem 0.7rem;
+        font-family: system-ui, sans-serif;
+        font-size: 0.85rem;
+      }
+      .prompt::before {
+        content: "you › ";
+        color: var(--accent);
+        font-weight: 700;
+      }
+      mark {
+        background: none;
+        color: var(--named);
+        font-family: var(--mono);
+      }
+      .load-command {
+        color: var(--text);
+      }
+      .dollar {
+        color: var(--accent);
+      }
+      .key {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem 1rem;
+        font: 0.72rem var(--mono);
+        color: var(--muted);
+        margin-top: 0.4rem;
+      }
+      .key span::before {
+        content: "";
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        margin-right: 0.35rem;
+        background: var(--swatch);
+      }
+
+      .try {
+        max-width: 48rem;
+        margin: 6rem auto 5rem;
+        padding: 0 1.5rem;
+        text-align: center;
+      }
+      .try h2 {
+        font-size: 2.2rem;
+        margin-bottom: 0.3rem;
+      }
+      .install {
+        text-align: left;
+        background: var(--code);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 0.8rem 1rem;
+        font-size: 0.85rem;
+      }
+      .try ul {
+        text-align: left;
+        display: grid;
+        gap: 0.5rem;
+        padding-left: 1.2rem;
+      }
+
+      @media (max-width: 56rem) {
+        .story {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0;
+        }
+        .stage {
+          grid-row: 1;
+          position: relative;
+          top: 0;
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      /* With scroll-driven animations and motion allowed, the stage sticks and fills as the steps scroll by. */
+      @media (prefers-reduced-motion: no-preference) {
+        @supports (animation-timeline: view()) {
+          .story {
+            timeline-scope: --s1, --s2, --s3, --s4, --s5;
+          }
+          #s1 {
+            view-timeline-name: --s1;
+          }
+          #s2 {
+            view-timeline-name: --s2;
+          }
+          #s3 {
+            view-timeline-name: --s3;
+          }
+          #s4 {
+            view-timeline-name: --s4;
+          }
+          #s5 {
+            view-timeline-name: --s5;
+          }
+          .step {
+            min-height: 75vh;
+            padding: 0;
+            animation: focus linear both;
+            animation-timeline: view();
+          }
+          .stage {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            align-content: center;
+          }
+          .agent {
+            height: min(36rem, 86vh);
+          }
+          .context {
+            flex: 1;
+            justify-content: flex-end;
+            overflow: hidden;
+          }
+
+          .note {
+            animation: appear linear both;
+            animation-timeline: --s1;
+            animation-range: entry 50% cover 50%;
+          }
+          .note.route-session-start .why {
+            animation: appear linear both;
+            animation-timeline: --s2;
+            animation-range: cover 35% cover 50%;
+          }
+          .note.route-z .why,
+          .note.route-match .why,
+          .note.route-none .why {
+            animation: appear linear both;
+            animation-timeline: --s4;
+            animation-range: cover 35% cover 50%;
+          }
+          .note.route-session-start {
+            animation:
+              appear linear both,
+              light linear both;
+            animation-timeline: --s1, --s2;
+            animation-range:
+              entry 50% cover 50%,
+              cover 30% cover 45%;
+          }
+          .note.route-z,
+          .note.route-match {
+            animation:
+              appear linear both,
+              light linear both;
+            animation-timeline: --s1, --s4;
+            animation-range:
+              entry 50% cover 50%,
+              cover 30% cover 45%;
+          }
+          .note.route-none {
+            animation:
+              appear linear both,
+              dim linear both;
+            animation-timeline: --s1, --s4;
+            animation-range:
+              entry 50% cover 50%,
+              cover 40% cover 55%;
+          }
+
+          .reveal-s2,
+          .reveal-s3,
+          .reveal-s4,
+          .reveal-s5 {
+            animation: grow linear both;
+          }
+          .reveal-s2 {
+            animation-timeline: --s2;
+            animation-range: cover 30% cover 50%;
+          }
+          .reveal-s3 {
+            animation-timeline: --s3;
+            animation-range: cover 30% cover 50%;
+          }
+          .reveal-s4 {
+            animation-timeline: --s4;
+            animation-range: cover 35% cover 55%;
+          }
+          .reveal-s5 {
+            animation-timeline: --s5;
+            animation-range: cover 30% cover 50%;
+          }
+
+          @media (max-width: 56rem) {
+            .stage {
+              height: 66vh;
+              z-index: 1;
+              background: linear-gradient(var(--bg) 88%, transparent);
+              padding: 0.5rem 0;
+              grid-template-rows: auto minmax(0, 1fr);
+            }
+            .notes {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+              gap: 0.4rem;
+            }
+            .notes .panel-title,
+            .note .desc,
+            .note .props,
+            .note .body,
+            .key {
+              display: none;
+            }
+            .agent {
+              height: auto;
+              min-height: 0;
+            }
+            .step {
+              min-height: 70vh;
+              justify-content: flex-start;
+            }
+          }
+        }
+      }
+
+      @keyframes focus {
+        0% {
+          opacity: 0.55;
+        }
+        35%,
+        65% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0.55;
+        }
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      @keyframes light {
+        from {
+          box-shadow: 0 0 0 0 transparent;
+        }
+        to {
+          box-shadow:
+            0 0 0 2px var(--route),
+            0 0 24px -4px var(--route);
+        }
+      }
+      @keyframes dim {
+        from {
+          filter: none;
+        }
+        to {
+          filter: grayscale(1) brightness(0.75);
+        }
+      }
+      @keyframes grow {
+        from {
+          opacity: 0;
+          max-height: 0;
+          transform: translateY(12px);
+        }
+        to {
+          opacity: 1;
+          max-height: 30em;
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <svg class="bag" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M9 13h14l-2 12H11z" fill="#a48bff" />
+        <path
+          d="M12 13c0-4 8-4 8 0"
+          stroke="#fde68a"
+          stroke-width="2.5"
+          fill="none"
+          stroke-linecap="round"
+        />
+      </svg>
+      <h1>The right note.<br /><span>At the right moment.</span></h1>
+      <p class="lede">
+        Keep what your coding agent should know as Markdown notes in a folder you own. zambil hands
+        the agent only the notes that apply: when a session starts, when you name one, or when your
+        prompt is about one.
+      </p>
+      <p class="fine">
+        Claude Code, OpenCode and Pi read the same notes. The folder opens in Obsidian.
+      </p>
+      <nav class="actions">
+        <a class="button primary" href="https://github.com/AndersCan/zambil#quick-start"
+          >Get started</a
+        >
+        <a class="button" href="https://github.com/AndersCan/zambil">GitHub</a>
+      </nav>
+      <p class="cue" aria-hidden="true">Scroll to watch a real session ↓</p>
+    </header>
+
+    <main class="story">
+      <div class="steps">
+        <section class="step" id="s1">
+          <p class="num">1</p>
+          <h2>
+            Your notes:
+            <!--demo:note-count-->
+            Markdown files
+          </h2>
+          <p>
+            Each note says what it is for. A few lines of properties say when it applies. You ask
+            the agent to write them, and edit them yourself in any editor.
+          </p>
+        </section>
+        <section class="step" id="s2">
+          <p class="num">2</p>
+          <h2>A session starts</h2>
+          <p>
+            <code>use-pnpm</code> names the <code>session-start</code> hook, so it is in the agent's
+            context before you type a word.
+          </p>
+        </section>
+        <section class="step" id="s3">
+          <p class="num">3</p>
+          <h2>You type a prompt</h2>
+          <p>
+            A normal request. It names one note with <code>z:shell-style</code>, and it is about
+            deploying the shop.
+          </p>
+        </section>
+        <section class="step" id="s4">
+          <p class="num">4</p>
+          <h2>zambil adds what applies</h2>
+          <p>
+            The note you named comes in full. <code>deploy-shop</code> matches the prompt, so the
+            agent gets a one-line offer, not the whole note. <code>code-review</code> has nothing to
+            do with this, so it stays out.
+          </p>
+        </section>
+        <section class="step" id="s5">
+          <p class="num">5</p>
+          <h2>The agent takes what fits</h2>
+          <p>
+            It reads the offer, decides the deploy steps matter, and loads them. Nothing else
+            entered the context.
+          </p>
+        </section>
+      </div>
+
+      <div class="stage" role="region" aria-label="A recorded zambil session">
+        <div class="notes">
+          <p class="panel-title">~/zambil-notes</p>
+          <!--demo:notes-->
+          <p class="key">
+            <span style="--swatch: var(--hook)">hook</span
+            ><span style="--swatch: var(--named)">z:name</span
+            ><span style="--swatch: var(--match)">match</span>
+          </p>
+        </div>
+        <div class="agent">
+          <div class="bar"><i></i><i></i><i></i><span>agent context</span></div>
+          <div class="context">
+            <div class="reveal-s2">
+              <p class="event">session starts</p>
+              <!--demo:session-start-->
+            </div>
+            <div class="reveal-s3">
+              <p class="prompt"><!--demo:prompt--></p>
+            </div>
+            <div class="reveal-s4">
+              <!--demo:prompt-context-->
+            </div>
+            <div class="reveal-s5">
+              <pre
+                class="block"
+              ><span class="dollar">$</span> <span class="load-command"><!--demo:load-command--></span>
+<!--demo:load-output--></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <section class="try">
+      <h2>Try it</h2>
+      <p>Node 24 or later, on Linux or macOS.</p>
+      <pre class="install"><span class="dollar">$</span> npm install -g zambil
+<span class="dollar">$</span> zambil init</pre>
+      <ul>
+        <li>
+          <code>zambil init</code> makes <code>~/zambil-notes</code> with one starter note and
+          connects your harness.
+        </li>
+        <li>In a new session, ask: <em>"Write a zambil note that we use pnpm, never npm."</em></li>
+        <li>
+          <code>zambil preview "your prompt"</code> shows what the agent would get, before you start
+          a session.
+        </li>
+      </ul>
+      <nav class="actions">
+        <a class="button primary" href="https://github.com/AndersCan/zambil#quick-start"
+          >Quick start</a
+        >
+        <a class="button" href="https://github.com/AndersCan/zambil/blob/main/docs/notes.md"
+          >Note format</a
+        >
+        <a class="button" href="https://github.com/AndersCan/zambil">GitHub</a>
+      </nav>
+      <p class="fine">
+        The session above is real zambil output: <code>apps/site/src/record-demo.ts</code> records
+        it from <code>apps/site/demo-notes/</code>.
+      </p>
+    </section>
+  </body>
+</html>
