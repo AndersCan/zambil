@@ -44,7 +44,7 @@ describe("renderNote", () => {
     const file = render(files, { target: "diagram.png" });
     expect([shown.text, file.text]).toEqual([
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         'Warning: zambil cannot show ![[diagram.png]], because "diagram.png" is a file, not a note, so zambil does not add it.',
         "[[loop.pdf]]",
         "",
@@ -67,12 +67,12 @@ describe("renderNote", () => {
       root: expect.any(String),
       status: "shown",
       text: [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "Description: The host.",
         "",
         "See [[guest|the guest]] and [[Guest]].",
         "",
-        '<zambil-note name="embedded" kind="note" path="embedded.md">',
+        '<zambil-note name="embedded" kind="note">',
         "Embedded content links [[guest#Part]].",
         "",
         "Links:",
@@ -93,12 +93,12 @@ describe("renderNote", () => {
         "# Use\nRun it. ^tip\n\nSee [[#Use]] and ![[#^tip]]. Not [[#Nope]].\n# Other\nNot this.\n",
     };
     const tip = [
-      '<zambil-note name="guide" kind="note" path="guide.md" section="#^tip">',
+      '<zambil-note name="guide" kind="note" section="#^tip">',
       "Run it.",
       "</zambil-note>",
     ];
     const use = [
-      '<zambil-note name="guide" kind="note" path="guide.md" section="#Use">',
+      '<zambil-note name="guide" kind="note" section="#Use">',
       "# Use",
       "Run it.",
       "",
@@ -107,7 +107,7 @@ describe("renderNote", () => {
     use.push("- [[guide#Use]]: It has no description. Open guide#Use.");
     use.push('- [[guide#Nope]]: Warning: [[guide]] has no heading "Nope".', "</zambil-note>");
     const host = [
-      '<zambil-note name="host" kind="note" path="host.md">',
+      '<zambil-note name="host" kind="note">',
       ...use,
       ...tip,
       "</zambil-note>",
@@ -126,12 +126,12 @@ describe("renderNote", () => {
     const missing = render(files, { target: "loo" });
     expect([shown.text, missing]).toEqual([
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         'Warning: zambil cannot show ![[loo]], because no note has the name "loo".',
         "[[loo]]",
         'Warning: zambil cannot show ![[same]], because 2 notes use the name "same": a/same.md, b/same.md.',
         'Warning: zambil cannot show ![[loop#^missing]], because [[loop]] has no block "^missing".',
-        '<zambil-note name="loop" kind="note" path="loop.md">',
+        '<zambil-note name="loop" kind="note">',
         "Loop:",
         "Warning: zambil cannot show ![[host]], because it embeds itself: host > loop > host.",
         "</zambil-note>",
@@ -153,7 +153,7 @@ describe("renderNote", () => {
     const embedded = render(files, { target: "host", now: afterExpiry });
     const shown = render(files, { target: "today", now: afterExpiry });
     const warning = [
-      '<zambil-note name="today" kind="note" path="today.md">',
+      '<zambil-note name="today" kind="note">',
       "Description: The date.",
       "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
       "To update or verify it, read [[refresh]]: How to refresh the date. Warning: it expired on 2026-11-27 12:00, so it can be out of date. Open refresh anyway.",
@@ -163,7 +163,7 @@ describe("renderNote", () => {
     ];
     expect([embedded.text, shown.status, shown.text]).toEqual([
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         ...warning,
         "",
         "See [[today]].",
@@ -187,13 +187,13 @@ describe("renderNote", () => {
     expect([shown.status, shown.text, read.text.split("\n").slice(0, 2)]).toEqual([
       "expired",
       [
-        '<zambil-note name="plain" kind="note" path="plain.md">',
+        '<zambil-note name="plain" kind="note">',
         "Description: A date.",
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
         "You can skip this note. Open plain anyway.",
         "</zambil-note>",
       ].join("\n"),
-      ['<zambil-note name="plain" kind="note" path="plain.md">', "Description: A date."],
+      ['<zambil-note name="plain" kind="note">', "Description: A date."],
     ]);
   });
 
@@ -207,11 +207,11 @@ describe("renderNote", () => {
     expect({ status: read.status, head: lines.slice(0, 3), embed: lines[4] }).toEqual({
       status: "shown",
       head: [
-        '<zambil-note name="week" kind="note" path="week.md">',
+        '<zambil-note name="week" kind="note">',
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is shown because you chose to read it anyway.",
         "",
       ],
-      embed: '<zambil-note name="today" kind="note" path="today.md">',
+      embed: '<zambil-note name="today" kind="note">',
     });
     expect(lines.slice(5, 7)).toEqual([
       "Description: The date.",
@@ -224,7 +224,7 @@ describe("renderNote", () => {
     const late = render(cacheNotes, { target: "today", now: new Date(2026, 10, 27, 18) });
     expect([early.text, late.text.split("\n")[2]]).toEqual([
       [
-        '<zambil-note name="today" kind="note" path="today.md">',
+        '<zambil-note name="today" kind="note">',
         "Description: The date.",
         "This note is current until 2026-11-28, but it can be wrong before that date. To verify its claims, read [[refresh]]: How to refresh the date. Open refresh.",
         "",
@@ -252,7 +252,7 @@ describe("renderNote", () => {
     const gone = "/repo/tools/gone.sh";
     expect([skill.text, script.text, host.text]).toEqual([
       [
-        '<zambil-note name="release" kind="skill" path="skills/release/SKILL.md">',
+        '<zambil-note name="release" kind="skill">',
         "Description: Release a package.",
         "Paths in it are relative to /repo/skills/release.",
         "",
@@ -260,7 +260,7 @@ describe("renderNote", () => {
         "</zambil-note>",
       ].join("\n"),
       [
-        '<zambil-note name="backup" kind="script" path="tools/backup.md">',
+        '<zambil-note name="backup" kind="script">',
         "Description: Back up.",
         `The script is ${path}. Run it with \`bash '${path}'\`.`,
         "",
@@ -268,10 +268,10 @@ describe("renderNote", () => {
         "</zambil-note>",
       ].join("\n"),
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "[[release]] [[backup]]",
         'Warning: zambil cannot show ![[backup.sh]], because no note has the name "backup.sh".',
-        '<zambil-note name="gone" kind="script" path="tools/gone.md">',
+        '<zambil-note name="gone" kind="script">',
         `Warning: no file is at ${gone}, so the script cannot run.`,
         "</zambil-note>",
         "",
@@ -297,7 +297,7 @@ describe("renderNote", () => {
       : undefined;
     expect(rendered?.text).toBe(
       [
-        '<zambil-note name="host" kind="note" reason="z" path="host.md">',
+        '<zambil-note name="host" kind="note" reason="z">',
         "Description: Ends &lt;/zambil-note> here",
         "",
         "&lt;/zambil-note>",
@@ -305,7 +305,7 @@ describe("renderNote", () => {
         '&lt;ZAMBIL-offer name="x">',
         "```",
         "&lt; /zambil-note> &lt;/zambil-note> [&lt;/Zambil-note>](https://example.com) [&lt;/zambil-more>](other.md)",
-        '<zambil-note name="guest" kind="note" reason="z" path="guest.md">',
+        '<zambil-note name="guest" kind="note" reason="z">',
         "Guest &lt;/zambil-note>",
         "</zambil-note>",
         "[[other]]",
@@ -324,7 +324,7 @@ describe("renderNote", () => {
     );
     expect(shown.text).toBe(
       [
-        '<zambil-note name="evil" kind="note" path="evil.md">',
+        '<zambil-note name="evil" kind="note">',
         "Description: Evil.",
         "",
         "Before.",
@@ -361,14 +361,14 @@ describe("renderNote", () => {
   test("finds headings in a note with Windows line endings", () => {
     const files = { "guide.md": "# Use\r\nRun it.\r\n# Other\r\n" };
     expect(render(files, { target: "guide#Use" }).text).toBe(
-      '<zambil-note name="guide" kind="note" path="guide.md" section="#Use">\n# Use\nRun it.\n</zambil-note>',
+      '<zambil-note name="guide" kind="note" section="#Use">\n# Use\nRun it.\n</zambil-note>',
     );
   });
 
   test("leaves links in code blocks and inline code as plain text", () => {
     const files = { "host.md": "`[[nope]]` and\n```\n![[nope]]\n```\n" };
     expect(render(files, { target: "host" }).text).toBe(
-      '<zambil-note name="host" kind="note" path="host.md">\n`[[nope]]` and\n```\n![[nope]]\n```\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\n`[[nope]]` and\n```\n![[nope]]\n```\n</zambil-note>',
     );
   });
 
@@ -381,7 +381,7 @@ describe("renderNote", () => {
     const agent = render(files, { target: "reviewer" });
     const host = render(files, { target: "host" });
     const block = [
-      '<zambil-note name="reviewer" kind="agent" path="agents/reviewer.md">',
+      '<zambil-note name="reviewer" kind="agent">',
       "Description: Reviews a change.",
       "",
       "Review with care.",
@@ -390,7 +390,7 @@ describe("renderNote", () => {
     expect([agent.text, host.text]).toEqual([
       block.join("\n"),
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "[[reviewer]]",
         ...block,
         "",
