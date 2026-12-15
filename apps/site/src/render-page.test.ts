@@ -52,3 +52,40 @@ describe("tidyOutput", () => {
     );
   });
 });
+
+describe("a small demo", () => {
+  const small: Demo = {
+    notes: [
+      { name: "a", text: "---\ndescription: Note A.\nhooks: [session-start]\n\n---\nBody A." },
+      { name: "b", text: "---\ndescription: Note B.\n---\nBody B." },
+    ],
+    sessionStart: '<zambil-note name="a" reason="session-start">A</zambil-note>',
+    prompt: "z:a",
+    promptContext:
+      '<zambil-note name="a" reason="z">A</zambil-note>\n\n<zambil-offer name="b" reason="match">B</zambil-offer>',
+    load: { command: "zambil load b", output: "B" },
+  };
+
+  test("a note keeps the route it first came by", () => {
+    expect(Object.fromEntries(routes(small))).toEqual({ a: "session-start", b: "match" });
+  });
+
+  test("a card shows each property but the description, skips blank lines, and leaves out the props line when there are none", () => {
+    expect(renderPage("<!--demo:notes-->", small)).toBe(
+      [
+        '<article class="note route-session-start" data-note="a"><header><span class="file">a.md</span><span class="why">hook: session-start</span></header><p class="desc">Note A.</p><p class="props"><code class="prop">hooks: [session-start]</code></p><p class="body">Body A.</p></article>',
+        '<article class="note route-match" data-note="b"><header><span class="file">b.md</span><span class="why">matched your prompt</span></header><p class="desc">Note B.</p><p class="body">Body B.</p></article>',
+      ].join("\n"),
+    );
+  });
+
+  test("each step's marker gets only that step's blocks", () => {
+    expect(renderPage("<!--demo:session-start-->|<!--demo:prompt-context-->", small)).toBe(
+      [
+        '<pre class="block s2 route-session-start"><span class="tag">&lt;zambil-note name=&quot;a&quot; reason=&quot;session-start&quot;&gt;</span>A<span class="tag">&lt;/zambil-note&gt;</span></pre>',
+        '|<pre class="block s4 route-z"><span class="tag">&lt;zambil-note name=&quot;a&quot; reason=&quot;z&quot;&gt;</span>A<span class="tag">&lt;/zambil-note&gt;</span></pre>\n',
+        '<pre class="block s4 route-match"><span class="tag">&lt;zambil-offer name=&quot;b&quot; reason=&quot;match&quot;&gt;</span>B<span class="tag">&lt;/zambil-offer&gt;</span></pre>',
+      ].join(""),
+    );
+  });
+});

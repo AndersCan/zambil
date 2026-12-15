@@ -6,7 +6,15 @@
  */
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Either, left, right } from "@zambil/core/either";
@@ -69,10 +77,15 @@ function record(repo: string): Either<string, Demo> {
 
 function main(): void {
   const site = join(import.meta.dirname, "..");
-  const repo = mkdtempSync(join(tmpdir(), "zambil-landing-"));
+  // The real path, so that output naming /private/var on macOS is tidied like /var.
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), "zambil-landing-")));
   cpSync(join(site, "demo-notes"), repo, { recursive: true });
-  const demo = record(repo);
-  rmSync(repo, { recursive: true, force: true });
+  let demo: Either<string, Demo> = left("the recording stopped");
+  try {
+    demo = record(repo);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
   if (!demo.ok) {
     process.exitCode = 1;
     console.error(`record-demo: ${demo.error}`);

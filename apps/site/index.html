@@ -236,6 +236,13 @@
         flex-direction: column;
         gap: 0.6rem;
       }
+      .empty {
+        display: none;
+        color: var(--muted);
+        font-size: 0.85rem;
+        margin: auto 0;
+        text-align: center;
+      }
       .event {
         font: 600 0.72rem var(--mono);
         color: var(--muted);
@@ -264,7 +271,7 @@
         --route: var(--match);
       }
       .block .tag {
-        color: #7d8590;
+        color: #8b949e;
       }
       .prompt {
         background: #25282e;
@@ -379,7 +386,13 @@
             align-content: center;
           }
           .agent {
-            height: min(36rem, 86vh);
+            max-height: min(36rem, 86vh);
+          }
+          .empty {
+            display: block;
+            animation: collapse linear both;
+            animation-timeline: --s2;
+            animation-range: cover 20% cover 32%;
           }
           .context {
             flex: 1;
@@ -480,8 +493,9 @@
               min-height: 0;
             }
             .step {
-              min-height: 70vh;
-              justify-content: flex-start;
+              min-height: 100vh;
+              justify-content: flex-end;
+              padding-bottom: 8vh;
             }
           }
         }
@@ -524,7 +538,18 @@
           filter: none;
         }
         to {
-          filter: grayscale(1) brightness(0.75);
+          filter: grayscale(1);
+        }
+      }
+      @keyframes collapse {
+        from {
+          opacity: 1;
+          max-height: 4em;
+        }
+        to {
+          opacity: 0;
+          max-height: 0;
+          margin: 0;
         }
       }
       @keyframes grow {
@@ -553,7 +578,7 @@
           stroke-linecap="round"
         />
       </svg>
-      <h1>The right note.<br /><span>At the right moment.</span></h1>
+      <h1>Your notes reach the agent<br /><span>only when they apply.</span></h1>
       <p class="lede">
         Keep what your coding agent should know as Markdown notes in a folder you own. zambil hands
         the agent only the notes that apply: when a session starts, when you name one, or when your
@@ -614,7 +639,7 @@
           <p class="num">5</p>
           <h2>The agent takes what fits</h2>
           <p>
-            It reads the offer, decides the deploy steps matter, and loads them. Nothing else
+            It reads the offer, decides the deploy steps matter, and loads them. No other note
             entered the context.
           </p>
         </section>
@@ -625,14 +650,15 @@
           <p class="panel-title">~/zambil-notes</p>
           <!--demo:notes-->
           <p class="key">
-            <span style="--swatch: var(--hook)">hook</span
-            ><span style="--swatch: var(--named)">z:name</span
-            ><span style="--swatch: var(--match)">match</span>
+            <span style="--swatch: var(--hook)">hook: at a moment the note names</span
+            ><span style="--swatch: var(--named)">z:name: you named it</span
+            ><span style="--swatch: var(--match)">match: offered, the agent decides</span>
           </p>
         </div>
         <div class="agent">
           <div class="bar"><i></i><i></i><i></i><span>agent context</span></div>
           <div class="context">
+            <p class="empty">Empty. zambil adds nothing until a note has a reason to come in.</p>
             <div class="reveal-s2">
               <p class="event">session starts</p>
               <!--demo:session-start-->
@@ -664,7 +690,10 @@
           <code>zambil init</code> makes <code>~/zambil-notes</code> with one starter note and
           connects your harness.
         </li>
-        <li>In a new session, ask: <em>"Write a zambil note that we use pnpm, never npm."</em></li>
+        <li>
+          In a new session, ask: <em>"Write a zambil note that we use pnpm, never npm."</em> Allow
+          the <code>zambil</code> command when the harness asks.
+        </li>
         <li>
           <code>zambil preview "your prompt"</code> shows what the agent would get, before you start
           a session.
