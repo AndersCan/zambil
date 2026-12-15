@@ -27,10 +27,23 @@ export function isUnitTestPath(path: string): boolean {
   return !path.split("/").includes("e2e");
 }
 
-/** Blanks each line that starts with a quote or backtick, so an import line inside a string is not code. */
+/**
+ * Blanks the string literal that opens a line (with a `;` after it), so an import line inside a string
+ * is not code while code after the literal on the same line is still scanned. A line that opens a
+ * string it does not close is blanked whole.
+ */
 function codeOnly(text: string): string {
   const lines = text.split("\n");
-  const kept = lines.map((line) => (/^\s*["'`]/.test(line) ? "" : line));
+  const kept = lines.map((line) => {
+    if (!/^\s*["'`]/.test(line)) {
+      return line;
+    }
+    const literal = /^\s*(["'`])(?:\\.|(?!\1)[^\\])*\1;?/.exec(line);
+    if (!literal) {
+      return " ".repeat(line.length);
+    }
+    return " ".repeat(literal[0].length) + line.slice(literal[0].length);
+  });
   return kept.join("\n");
 }
 
