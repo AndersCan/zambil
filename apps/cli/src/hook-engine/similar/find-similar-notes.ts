@@ -24,6 +24,8 @@ export interface FindSimilarNotesOptions {
   environment: UserEnvironment;
   inContext?: ShownNotes;
   place?: ProjectPlace;
+  /** A command with no `--repo` reads the repo, so the offers that the context holds leave its path out. */
+  bareReadsRepo?: boolean;
   /** Loads the note-search module. The real embedder, loaded on first use, when not given. */
   loadEmbedder?: () => Promise<Pick<typeof NoteSearchModule, "openNoteSearch">>;
 }
@@ -65,11 +67,15 @@ export function readPrompt(prompt: string): PromptKind {
   return letter.test(trimmed) ? "text" : "no-text";
 }
 
-/** The notes and offers that the context already holds, the clock, and where the agent works. */
+/**
+ * The notes and offers that the context already holds, the clock, where the agent works, and whether
+ * the printed commands leave the path of the repo out.
+ */
 export interface SearchableNotesOptions {
   inContext: ShownNotes;
   now: Date;
   place: ProjectPlace | undefined;
+  bareReadsRepo?: boolean;
 }
 
 type SearchRepo = Pick<ConfigurationRepo, "root" | "notes" | "names">;
@@ -98,7 +104,7 @@ function isOffered(note: Note, options: OfferedOptions): boolean {
   const offered = options.inContext[offerKey(nameKey(note.name))];
   if (offered === undefined) return false;
   const { repo, now } = options;
-  const wording = agentWording({ root: repo.root });
+  const wording = agentWording({ root: repo.root, bareReadsRepo: options.bareReadsRepo === true });
   return offered === targetVersion(repo, { target: note.name, now, wording });
 }
 
@@ -159,6 +165,7 @@ export async function findSimilarNotes(
     inContext: options.inContext ?? {},
     now: options.now,
     place: options.place,
+    bareReadsRepo: options.bareReadsRepo === true,
   });
   const searchOptions = { text: prompt, now, unindexedLimit };
   const searched = await wrap(noteSearch.value.search({ ...repo, notes }, searchOptions));
