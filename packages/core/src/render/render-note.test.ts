@@ -97,21 +97,11 @@ describe("renderNote", () => {
       "Run it.",
       "</zambil-note>",
     ];
-    const use = [
-      '<zambil-note name="guide" kind="note" section="#Use">',
-      "# Use",
-      "Run it.",
-      "",
-    ];
+    const use = ['<zambil-note name="guide" kind="note" section="#Use">', "# Use", "Run it.", ""];
     use.push("See [[#Use]] and", ...tip, ". Not [[#Nope]].", "", "Links:");
     use.push("- [[guide#Use]]: It has no description. Open guide#Use.");
     use.push('- [[guide#Nope]]: Warning: [[guide]] has no heading "Nope".', "</zambil-note>");
-    const host = [
-      '<zambil-note name="host" kind="note">',
-      ...use,
-      ...tip,
-      "</zambil-note>",
-    ];
+    const host = ['<zambil-note name="host" kind="note">', ...use, ...tip, "</zambil-note>"];
     expect(render(files, { target: "host" }).text).toBe(host.join("\n"));
   });
 
