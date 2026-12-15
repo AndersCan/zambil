@@ -35,9 +35,15 @@ export function memoryIndexDisks(): MemoryIndexDisks {
     },
   };
   const lockDisk: LockDisk = {
-    createExclusive: () => Promise.resolve(),
+    createExclusive: (path) => {
+      files.set(path, new Uint8Array());
+      return Promise.resolve();
+    },
     mtimeMs: () => Promise.resolve(Date.now()),
-    remove: () => Promise.resolve(),
+    remove: (path) => {
+      files.delete(path);
+      return Promise.resolve();
+    },
     makeFolder: () => Promise.resolve(),
   };
   return { files, indexDisk, lockDisk };
