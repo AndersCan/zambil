@@ -36,7 +36,8 @@ export interface FindTargetOptions {
   suggest: SuggestMode;
 }
 
-function missingSection(note: Note, target: WikilinkTarget): string {
+/** Why a target's heading or block is not in its note, as `findTarget` words it. */
+export function missingSection(note: Note, target: WikilinkTarget): string {
   const { subpath } = target;
   switch (subpath.kind) {
     case "heading": {

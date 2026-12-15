@@ -83,6 +83,7 @@ zambil reads the properties in the table. The `properties` field of the note hol
 | `run-with`     | text              | The program that runs the script, for example `bash`, `node` or `uv run`. Without it, the agent runs the script file itself.                                                                                                                          |
 | `name`         | text              | Only in a `SKILL.md` or an agent. Claude Code reads it. It must be the name of the skill folder, or the filename.                                                                                                                                     |
 | `agent`        | `true` or `false` | `true` makes the note an agent note. See [Agents](#agents).                                                                                                                                                                                           |
+| `values`       | `true` or `false` | `true` makes a plain note a values note. See [Values](#values).                                                                                                                                                                                       |
 
 The model for similarity search knows English only. If you write prompts in another language, write the `triggers` in that language. `packages/embed/README.md` has the numbers.
 
@@ -276,30 +277,36 @@ A name that zambil does not have is an error in `zambil check`. A harness name, 
 
 zambil reports two kinds of problem. An error makes `zambil check` exit with 1. A warning does not change the exit code.
 
-| Problem                                                             | Kind    |
-| ------------------------------------------------------------------- | ------- |
-| Two notes share a name or an alias.                                 | error   |
-| The frontmatter is not valid YAML, or not a list of properties.     | error   |
-| A property has the wrong shape.                                     | error   |
-| `expires` is not a date.                                            | error   |
-| `when-expired` names a note that does not exist.                    | error   |
-| `script` points outside the repo, or to a missing file.             | error   |
-| A skill has a `name` that is not its folder name, or a `script`.    | error   |
-| A `SKILL.md` is in the root of the repo.                            | error   |
-| An agent has a `name` that is not its filename, or a `script`.      | error   |
-| A skill has `agent: true`, or a note has another bad `agent`.       | error   |
-| A note cannot be read.                                              | error   |
-| A skill or an agent has no `description`.                           | warning |
-| `when-expired` without `expires`, or `run-with` without `script`.   | warning |
-| A path in `paths` is not a full path and does not start with `~/`.  | warning |
-| A name in `projects` holds a `/` and is not `owner/name`.           | warning |
-| Obsidian cannot link to a name or an alias.                         | warning |
-| A folder cannot be read.                                            | warning |
-| `hooks` names a hook that zambil does not have.                     | error   |
-| A note has `tools`, which zambil no longer reads.                   | warning |
-| A `zambil-questions` block does not parse, or has no closing fence. | error   |
-| A fenced block names a `zambil-` widget that zambil does not have.  | warning |
-| Two notes have near-identical descriptions (`--duplicates`).        | warning |
+| Problem                                                                   | Kind    |
+| ------------------------------------------------------------------------- | ------- |
+| Two notes share a name or an alias.                                       | error   |
+| The frontmatter is not valid YAML, or not a list of properties.           | error   |
+| A property has the wrong shape.                                           | error   |
+| `expires` is not a date.                                                  | error   |
+| `when-expired` names a note that does not exist.                          | error   |
+| `script` points outside the repo, or to a missing file.                   | error   |
+| A skill has a `name` that is not its folder name, or a `script`.          | error   |
+| A `SKILL.md` is in the root of the repo.                                  | error   |
+| An agent has a `name` that is not its filename, or a `script`.            | error   |
+| A skill has `agent: true`, or a note has another bad `agent`.             | error   |
+| A note cannot be read.                                                    | error   |
+| A skill or an agent has no `description`.                                 | warning |
+| `when-expired` without `expires`, or `run-with` without `script`.         | warning |
+| A path in `paths` is not a full path and does not start with `~/`.        | warning |
+| A name in `projects` holds a `/` and is not `owner/name`.                 | warning |
+| Obsidian cannot link to a name or an alias.                               | warning |
+| A folder cannot be read.                                                  | warning |
+| `hooks` names a hook that zambil does not have.                           | error   |
+| A note has `tools`, which zambil no longer reads.                         | warning |
+| A `zambil-questions` block does not parse, or has no closing fence.       | error   |
+| A fenced block names a `zambil-` widget that zambil does not have.        | warning |
+| Two notes have near-identical descriptions (`--duplicates`).              | warning |
+| `values` is not `true` or `false`.                                        | error   |
+| `values: true` is in a skill, an agent or a script, which zambil ignores. | error   |
+| A key has no value, several lines of text, or code.                       | error   |
+| A key has no name that a link can use.                                    | error   |
+| A key cannot be reached, because an earlier heading has its name.         | error   |
+| A link points to no value, such as a missing key.                         | warning |
 
 ## Widgets
 
@@ -369,6 +376,58 @@ Each kind adds this to its block:
 The core names no agent tool. The caller passes a `RenderWording` with how to open a note, how to read an expired note anyway, and the command that loads a note. `zambil load` passes wording that runs `zambil load`. An adapter for an agent tool passes its own wording.
 
 `zambil load` exits with 1 when the name, the heading or the block does not resolve. For an expired note it exits with 0, because the warning is the answer.
+
+### Values
+
+A values note is a plain note with `values: true`. Each key holds one value. A key is a heading with no sub-heading under it. For example, `models.md`:
+
+```markdown
+---
+description: Models.
+values: true
+---
+
+# Models
+
+## workhorse
+
+haiku
+```
+
+A link points to a value in one of three ways:
+
+- `[[models#workhorse]]` from another note.
+- `[[#workhorse]]` from inside the values note.
+- `[text](models.md#workhorse)`, a Markdown link.
+
+The text of the link is ignored, so `[[models#workhorse|the fast one]]` also gives `haiku`.
+
+The agent gets the value in place of the link, between tags that name the link:
+
+```text
+Spawn a <zambil-value from="models#workhorse">haiku</zambil-value> team.
+```
+
+A value link is not listed in `Links:`.
+
+The rules:
+
+- A key is a heading with no sub-heading under it.
+- A heading with sub-headings groups keys. A link to it stays a normal link.
+- A value is one line of text. A block id (`^id`) and blank lines are ignored. Code, or a second line, is an error.
+- Links inside a value are not resolved.
+
+The `from` attribute names the note and the key, as `[[models#workhorse]]` would: a Markdown link and a link with display text give `models#workhorse` too.
+
+These links stay as written and are listed in `Links:`:
+
+- A link to the whole note, to a block, or to a heading that groups keys.
+- A link to an expired values note. `Links:` gives the expiry warning.
+- A link to a missing key, or to a key with a bad value. `Links:` gives the reason. `zambil check` warns about a link to a missing key in the note that holds the link, and reports a bad value as an error in the values note.
+
+An embed (`![[models#workhorse]]`) stays an embed: it adds the heading and its value as a block.
+
+Keys are headings, so the usual Obsidian tools for heading links work on them, such as link autocomplete and following a link to its heading.
 
 ## Claude Code
 

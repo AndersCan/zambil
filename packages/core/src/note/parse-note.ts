@@ -154,6 +154,22 @@ function withKind(plain: PlainNote, options: KindOptions): Note {
   return { ...plain, kind: "script", script };
 }
 
+/** A plain note with `values: true` holds a value under each heading; any other kind keeps its kind and gets an error. */
+function withValues(note: Note, options: KindOptions): Note {
+  const { known, findings } = options;
+  if (known.values === undefined || known.values === "false") return note;
+  if (known.values !== "true") {
+    findings.push({ severity: "error", message: "`values` must be true or false" });
+    return note;
+  }
+  if (note.kind !== "note") {
+    const message = `\`values: true\` works only in a plain note, so zambil ignores it in this ${note.kind}`;
+    findings.push({ severity: "error", message });
+    return note;
+  }
+  return { ...note, values: true };
+}
+
 function propertyFindings(plain: PlainNote, options: KindOptions): void {
   const { known, findings } = options;
   if (known.whenExpired !== undefined && plain.expiry.kind === "never") {
@@ -251,7 +267,7 @@ export function parseNote(text: string, options: ParseNoteOptions): ParsedNote {
       "A `%%` opens an Obsidian comment that is never closed, so it hides the rest of the note";
     findings.push({ severity: "warning", message });
   }
-  const note = withKind(plain, kindOptions);
+  const note = withValues(withKind(plain, kindOptions), kindOptions);
   const problems = findings.map((finding) => ({ ...finding, path: file.path }));
   return { note, problems };
 }

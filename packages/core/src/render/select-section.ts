@@ -12,7 +12,7 @@ const blockMarker = /(?:^|\s)\^(?<id>[\w-]+)\s*$/;
 const listItem = /^(?<indent>\s*)(?:[-*+]|\d+[.)])\s/;
 
 /** Obsidian drops these characters from a heading in a link and compares without regard to case. */
-function headingKey(title: string): string {
+export function headingKey(title: string): string {
   return title
     .replaceAll(/[#|^:%[\]\\]/g, " ")
     .replaceAll(/\s+/g, " ")

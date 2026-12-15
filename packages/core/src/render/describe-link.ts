@@ -1,6 +1,8 @@
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { expiredPhrase } from "./describe-expiry.ts";
 import { findTarget } from "./find-target.ts";
+import { findValue } from "../values/find-value.ts";
+import type { ValueLines } from "../values/find-value.ts";
 import { isNever } from "../is-never.ts";
 import type { Note } from "../note/note.ts";
 import { parseWikilinkTarget } from "./parse-wikilink-target.ts";
@@ -21,6 +23,8 @@ export type WhenExpiredDepth = "follow" | "stop";
 export interface DescribeLinkOptions {
   context: RenderContext;
   depth?: WhenExpiredDepth;
+  /** The lines of the values notes that the rendering read already. */
+  values?: ValueLines;
 }
 
 export function oneLineDescription(note: Note): string {
@@ -49,8 +53,10 @@ function kindLabel(note: Note): string {
  */
 export function describeLink(target: WikilinkTarget, options: DescribeLinkOptions): string {
   const { repo, now, wording } = options.context;
-  const lookup = findTarget(target, { repo, now, expired: "warn", suggest: "none" });
   const link = `[[${target.text}]]`;
+  const lookedUp = findValue(target, { repo, now, cache: options.values ?? new Map() });
+  if (lookedUp.kind === "invalid") return `${link}: Warning: ${lookedUp.reason}.`;
+  const lookup = findTarget(target, { repo, now, expired: "warn", suggest: "none" });
   switch (lookup.kind) {
     case "unresolved":
       return `${link}: Warning: ${lookup.reason}.`;
