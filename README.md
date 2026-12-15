@@ -1,6 +1,6 @@
 # zambil
 
-zambil gives an AI agent the right notes at the right time. You keep the notes in a folder of Markdown files that you own. zambil adds the notes that apply to each session of the harness that you use. The same folder opens in Obsidian, so you can read and edit the notes there.
+zambil gives an AI agent the right notes at the right time. [Watch a session](https://anderscan.github.io/zambil/) to see it work. You keep the notes in a folder of Markdown files that you own. zambil adds the notes that apply to each session of the harness that you use. The same folder opens in Obsidian, so you can read and edit the notes there.
 
 ## Quick start
 
