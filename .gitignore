@@ -18,8 +18,3 @@ coverage
 # Playwright output
 test-results
 playwright-report
-
-# Stryker mutation runs
-.stryker/
-.stryker-tmp/
-reports/mutation/
