@@ -28,9 +28,10 @@ interface NoteFields {
   properties: Record<string, unknown>;
 }
 
-/** A plain note: text that zambil adds to the context. */
+/** A plain note: text that zambil adds to the context. `values` marks a note whose headings hold values. */
 export interface PlainNote extends NoteFields {
   kind: "note";
+  values?: true;
 }
 
 /** A `SKILL.md` file. Its name is the name of its folder. */

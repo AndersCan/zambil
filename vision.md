@@ -179,8 +179,6 @@ Ranked for trade-offs, highest first. For a design review, use these.
 
 ## How notes connect
 
-- `[[name]]` brings in only the linked note's name and description. The agent
-  can then open the note.
 - `![[name]]` includes the full content of the note, with the same expiry rules.
 - A note that points to an expired note gets the expiry warning, not the old
   content.

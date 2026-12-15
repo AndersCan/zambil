@@ -1,6 +1,8 @@
 import { describeLink, oneLineDescription } from "./describe-link.ts";
 import { dirname, join } from "node:path";
-import { escapeTags, noteBlock } from "../tags/note-tags.ts";
+import { escapeTags, noteBlock, valueTag } from "../tags/note-tags.ts";
+import { findValue } from "../values/find-value.ts";
+import type { ValueLines } from "../values/find-value.ts";
 import type { ExpiredMode, TargetLookup } from "./find-target.ts";
 import type { Note, ScriptNote } from "../note/note.ts";
 import { removeBlockId, sectionKey } from "./select-section.ts";
@@ -8,8 +10,7 @@ import type { RenderWording } from "./render-wording.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { expiredPhrase } from "./describe-expiry.ts";
 import { findTarget } from "./find-target.ts";
-import { findMarkdownLinks } from "./find-markdown-links.ts";
-import { findWikilinks } from "./find-wikilinks.ts";
+import { inNote, linksInLine } from "../links/links-in-line.ts";
 import { formatMoment } from "./describe-expiry.ts";
 import { filesOf } from "../repo/load-repo.ts";
 import { isNever } from "../is-never.ts";
@@ -50,6 +51,8 @@ interface TrailEntry {
 interface EmbedContext extends RenderContext {
   trail: TrailEntry[];
   reason: string | undefined;
+  /** The lines of the values notes read so far in this rendering. */
+  values: ValueLines;
 }
 
 interface BlockOptions {
@@ -168,17 +171,6 @@ interface EmbedOptions {
   context: EmbedContext;
 }
 
-interface InNoteOptions {
-  note: Note;
-}
-
-/** A target with an empty name, such as `#Steps`, points to the note that holds it. */
-function inNote(target: WikilinkTarget, options: InNoteOptions): WikilinkTarget {
-  if (target.name !== "") return target;
-  const { name } = options.note;
-  return { ...target, name, text: `${name}${target.text}` };
-}
-
 function renderEmbed(link: Wikilink, options: EmbedOptions): string {
   const { note, context } = options;
   const target = inNote(link.target, { note });
@@ -199,20 +191,6 @@ interface ContentOptions {
 interface RenderedContent {
   text: string;
   links: WikilinkTarget[];
-}
-
-interface LinksOptions {
-  notePath: string;
-  repo: RenderContext["repo"];
-}
-
-/** The `[[links]]` and the Markdown links to notes in a line. A Markdown link inside a `[[link]]` is not one. */
-function linksInLine(source: string, options: LinksOptions): Wikilink[] {
-  const wikilinks = findWikilinks(source);
-  const markdown = findMarkdownLinks(source, options).filter(
-    (link) => !wikilinks.some((wiki) => link.start < wiki.end && wiki.start < link.end),
-  );
-  return [...wikilinks, ...markdown].sort((first, second) => first.start - second.start);
 }
 
 function renderContent(note: Note, options: ContentOptions): RenderedContent {
@@ -240,8 +218,14 @@ function renderContent(note: Note, options: ContentOptions): RenderedContent {
         cursor += rest.length - rest.trimStart().length;
         continue;
       }
-      text += escapeTags(link.raw);
       const target = inNote(link.target, { note });
+      const { repo, now, values } = options.context;
+      const lookedUp = findValue(target, { repo, now, cache: values });
+      if (lookedUp.kind === "value") {
+        text += valueTag(lookedUp.text, { from: target.text });
+        continue;
+      }
+      text += escapeTags(link.raw);
       const key = nameKey(target.text);
       if (!links.has(key)) links.set(key, target);
     }
@@ -257,7 +241,9 @@ function renderContent(note: Note, options: ContentOptions): RenderedContent {
 function linksSection(links: WikilinkTarget[], options: BlockOptions): string {
   if (links.length === 0) return "";
   const lines = ["Links:"];
-  for (const target of links) lines.push(`- ${describeLink(target, { context: options.context })}`);
+  const { context } = options;
+  const { values } = context;
+  for (const target of links) lines.push(`- ${describeLink(target, { context, values })}`);
   return escapeTags(lines.join("\n"));
 }
 
@@ -324,7 +310,7 @@ export function renderNote(
 ): RenderedNote {
   const target = parseTargetInRepo(options.target, repo);
   const { now, wording, reason } = options;
-  const context = { repo, now, wording, reason, trail: [] };
+  const context = { repo, now, wording, reason, trail: [], values: new Map() };
   const expired = options.expired ?? "warn";
   const lookup = findTarget(target, { repo, now: options.now, expired, suggest: "closest" });
   const subject = JSON.stringify(target.text);

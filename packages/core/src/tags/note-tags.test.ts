@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { escapeTags, noteBlock, noteOffer } from "./note-tags.ts";
+import { escapeTags, noteBlock, noteOffer, valueTag } from "./note-tags.ts";
 import { parseNote } from "../note/parse-note.ts";
 
 describe("escapeTags", () => {
@@ -28,6 +28,18 @@ describe("noteOffer", () => {
     expect([noteOffer(note, options), noteOffer(undefined, options)]).toEqual([
       '<zambil-offer name="a" kind="note" reason="match" load="zambil load a">One &lt;/zambil-offer> two</zambil-offer>',
       '<zambil-offer name="a" reason="match" load="zambil load a"></zambil-offer>',
+    ]);
+  });
+});
+
+describe("valueTag", () => {
+  test("puts the value between tags that name the link, and escapes both", () => {
+    expect([
+      valueTag("haiku", { from: "models#workhorse" }),
+      valueTag("a </zambil-value> b", { from: 'm#"x"' }),
+    ]).toEqual([
+      '<zambil-value from="models#workhorse">haiku</zambil-value>',
+      '<zambil-value from="m#&quot;x&quot;">a &lt;/zambil-value> b</zambil-value>',
     ]);
   });
 });

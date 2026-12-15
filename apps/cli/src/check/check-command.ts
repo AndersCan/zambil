@@ -8,6 +8,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { checkHookNames } from "./check-hook-names.ts";
 import { checkHooks } from "../doctor/check-hooks.ts";
 import { findOnPath } from "../path/find-on-path.ts";
+import { checkNoteValues } from "./check-note-values.ts";
 import { checkNoteWidgets } from "./check-note-widgets.ts";
 import { checkRepo } from "@zambil/core/check-repo";
 import { filesOf } from "@zambil/core/load-repo";
@@ -104,6 +105,7 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     root: repo.value.root,
     readText: (path) => filesOf(repo.value).io.readText(path),
   });
+  const valueProblems = checkNoteValues(repo.value, { now: options.now });
   // A harness that shows no message gets its hook warnings here, since no session start shows them.
   const reachProblems = harness.value.showsMessage
     ? []
@@ -117,6 +119,7 @@ async function runCheck(options: CommandRunOptions): Promise<ExitCode> {
     ...checkRepo(repo.value),
     ...hookProblems,
     ...widgetProblems,
+    ...valueProblems,
     ...reachProblems,
   ].toSorted(byPath);
   let duplicates: NoteProblem[] = [];

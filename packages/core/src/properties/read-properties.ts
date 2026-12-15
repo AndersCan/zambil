@@ -17,6 +17,8 @@ export interface KnownProperties {
   runWith: string | undefined;
   /** The text of `agent`, or `invalid` for a list or a map. `parseNote` judges it. */
   agent: string | undefined;
+  /** The text of `values`, or `invalid` for a list or a map. `parseNote` judges it. */
+  values: string | undefined;
 }
 
 /** The properties that zambil reads, and a message for each property that has the wrong shape. */
@@ -107,6 +109,7 @@ export function readProperties(properties: Record<string, unknown>): PropertyRea
 
   const whenExpired = text("when-expired");
   const hasListAgent = readScalar(properties.agent).kind === "invalid";
+  const hasListValues = readScalar(properties.values).kind === "invalid";
   const known: KnownProperties = {
     name: text("name"),
     description: text("description"),
@@ -121,6 +124,7 @@ export function readProperties(properties: Record<string, unknown>): PropertyRea
     script: text("script"),
     runWith: text("run-with"),
     agent: hasListAgent ? "invalid" : text("agent"),
+    values: hasListValues ? "invalid" : text("values"),
   };
   return { known, problems };
 }

@@ -235,3 +235,58 @@ describe("parseNote", () => {
     },
   );
 });
+
+describe("parseNote, values", () => {
+  function messages(text: string, file: NoteFile = noteFile): string[] {
+    return parseNote(text, { file }).problems.map(
+      (problem) => `${problem.severity}: ${problem.message}`,
+    );
+  }
+
+  test("marks a plain note with `values: true`", () => {
+    const parsed = parseNote("---\nvalues: true\n---\n## workhorse\nhaiku\n", { file: noteFile });
+    expect({
+      kind: parsed.note.kind,
+      values: parsed.note.kind === "note" && parsed.note.values,
+      problems: parsed.problems,
+    }).toEqual({
+      kind: "note",
+      values: true,
+      problems: [],
+    });
+  });
+
+  test.each(["false", "", "null"])("leaves a note unmarked at `values: %s`", (written) => {
+    const parsed = parseNote(`---\nvalues: ${written}\n---\n`, { file: noteFile });
+    expect({ values: "values" in parsed.note, problems: parsed.problems }).toEqual({
+      values: false,
+      problems: [],
+    });
+  });
+
+  test.each(["yes", "[true]", "{a: 1}"])(
+    "reports `values: %s` and leaves the note unmarked",
+    (written) => {
+      const text = `---\nvalues: ${written}\n---\n`;
+      expect({
+        values: "values" in parseNote(text, { file: noteFile }).note,
+        messages: messages(text),
+      }).toEqual({
+        values: false,
+        messages: ["error: `values` must be true or false"],
+      });
+    },
+  );
+
+  test("reports `values: true` in an agent, a script and a skill, and keeps their kind", () => {
+    expect([
+      messages("---\nagent: true\ndescription: D.\nvalues: true\n---\n"),
+      messages("---\nscript: run.sh\nvalues: true\n---\n"),
+      messages("---\ndescription: D.\nvalues: true\n---\n", skillFile),
+    ]).toEqual([
+      ["error: `values: true` works only in a plain note, so zambil ignores it in this agent"],
+      ["error: `values: true` works only in a plain note, so zambil ignores it in this script"],
+      ["error: `values: true` works only in a plain note, so zambil ignores it in this skill"],
+    ]);
+  });
+});

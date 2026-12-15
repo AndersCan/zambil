@@ -54,3 +54,13 @@ export function noteOffer(note: Note | undefined, options: NoteOfferOptions): st
   const description = note === undefined ? "" : escapeTags(oneLineDescription(note));
   return `${open}${description}</zambil-offer>`;
 }
+
+/** Where a value comes from: the resolved link target, `<note name or alias as written>#<subpath>`, such as `models#workhorse`. */
+export interface ValueTagOptions {
+  from: string;
+}
+
+/** A value that a link brings in, inline, between tags that name the link it came from. */
+export function valueTag(value: string, options: ValueTagOptions): string {
+  return `${openTag("zambil-value", { from: options.from })}${escapeTags(value)}</zambil-value>`;
+}
