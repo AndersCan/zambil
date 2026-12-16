@@ -17,7 +17,7 @@ describe("the recorded demo", () => {
 
   test("the agent's context fills at session start, then at the prompt", () => {
     const steps = contextBlocks(demo).map((block) => `${block.step}:${block.route}`);
-    expect(steps).toEqual(["s2:session-start", "s4:z", "s4:match"]);
+    expect(steps).toEqual(["s2:session-start", "s4:z", "s5:match"]);
   });
 });
 
@@ -28,6 +28,26 @@ describe("renderPage", () => {
     expect(renderPage("<p><!--demo:prompt--></p><i><!--demo:unknown--></i>", demo)).toBe(
       "<p>deploy the shop tonight, and write the script the way <mark>z:shell-style</mark> says</p><i><!--demo:unknown--></i>",
     );
+  });
+
+  test("the named-context marker gets only the named note, the offer-context marker only the offer", () => {
+    const page = renderPage(
+      "<a><!--demo:named-context--></a><b><!--demo:offer-context--></b>",
+      demo,
+    );
+    const named = /<a>([^]*?)<\/a>/.exec(page)?.[1] ?? "";
+    const offer = /<b>([^]*?)<\/b>/.exec(page)?.[1] ?? "";
+    expect({
+      namedHasShell: named.includes("name=&quot;shell-style&quot;"),
+      namedHasDeploy: named.includes("name=&quot;deploy-shop&quot;"),
+      offerHasDeploy: offer.includes("name=&quot;deploy-shop&quot;"),
+      offerHasShell: offer.includes("name=&quot;shell-style&quot;"),
+    }).toEqual({
+      namedHasShell: true,
+      namedHasDeploy: false,
+      offerHasDeploy: true,
+      offerHasShell: false,
+    });
   });
 
   test("lists the notes in the order they reach the agent, the unused one last", () => {
@@ -80,11 +100,16 @@ describe("a small demo", () => {
   });
 
   test("each step's marker gets only that step's blocks", () => {
-    expect(renderPage("<!--demo:session-start-->|<!--demo:prompt-context-->", small)).toBe(
+    expect(
+      renderPage(
+        "<!--demo:session-start-->|<!--demo:named-context-->|<!--demo:offer-context-->",
+        small,
+      ),
+    ).toBe(
       [
         '<pre class="block s2 route-session-start"><span class="tag">&lt;zambil-note name=&quot;a&quot; reason=&quot;session-start&quot;&gt;</span>A<span class="tag">&lt;/zambil-note&gt;</span></pre>',
-        '|<pre class="block s4 route-z"><span class="tag">&lt;zambil-note name=&quot;a&quot; reason=&quot;z&quot;&gt;</span>A<span class="tag">&lt;/zambil-note&gt;</span></pre>\n',
-        '<pre class="block s4 route-match"><span class="tag">&lt;zambil-offer name=&quot;b&quot; reason=&quot;match&quot;&gt;</span>B<span class="tag">&lt;/zambil-offer&gt;</span></pre>',
+        '|<pre class="block s4 route-z"><span class="tag">&lt;zambil-note name=&quot;a&quot; reason=&quot;z&quot;&gt;</span>A<span class="tag">&lt;/zambil-note&gt;</span></pre>',
+        '|<pre class="block s5 route-match"><span class="tag">&lt;zambil-offer name=&quot;b&quot; reason=&quot;match&quot;&gt;</span>B<span class="tag">&lt;/zambil-offer&gt;</span></pre>',
       ].join(""),
     );
   });
