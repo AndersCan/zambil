@@ -30,35 +30,26 @@ export function isUnitTestPath(path: string): boolean {
 /**
  * Blanks the string literal that opens a line (with a `;` after it), so an import line inside a string
  * is not code while code after the literal on the same line is still scanned. A line that opens a
- * string it does not close is blanked whole. A template literal left open across lines blanks the
- * lines inside it, and a line led by a backtick closes it, keeping the rest of that line as code.
+ * string it does not close is blanked whole, except that a line led by a backtick with no closing backtick
+ * on it blanks only that backtick and an optional `;`, keeping the rest of the line as code.
  */
 function codeOnly(text: string): string {
   const lines = text.split("\n");
-  let inTemplate = false;
   const kept = lines.map((line) => {
-    if (inTemplate) {
-      const close = /(?<!\\)`;?/.exec(line);
-      if (!close) {
-        return " ".repeat(line.length);
-      }
-      const cut = close.index + close[0].length;
-      inTemplate = opensTemplate(line.slice(cut));
-      return " ".repeat(cut) + line.slice(cut);
+    if (!/^\s*["'`]/.test(line)) {
+      return line;
     }
     const literal = /^\s*(["'`])(?:\\.|(?!\1)[^\\])*\1;?/.exec(line);
-    inTemplate = opensTemplate(literal ? line.slice(literal[0].length) : line);
     if (literal) {
       return " ".repeat(literal[0].length) + line.slice(literal[0].length);
     }
-    return /^\s*["'`]/.test(line) ? " ".repeat(line.length) : line;
+    const tick = /^\s*`;?/.exec(line);
+    if (tick) {
+      return " ".repeat(tick[0].length) + line.slice(tick[0].length);
+    }
+    return " ".repeat(line.length);
   });
   return kept.join("\n");
-}
-
-/** True when a line leaves a template literal open: an odd count of unescaped backticks. */
-function opensTemplate(line: string): boolean {
-  return (line.replace(/\\./g, "").split("`").length - 1) % 2 === 1;
 }
 
 function isDiskModule(specifier: string): boolean {

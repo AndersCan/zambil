@@ -28,3 +28,48 @@ test("finds a bare fs import after a template literal closes mid-line", () => {
   ].join("\n");
   expect(diskUse(text)).toEqual(["fs"]);
 });
+
+test("finds an import after an escaped backtick inside a double-quoted string", () => {
+  const text = [
+    // a string holding an escaped backtick
+    'const x = "\\`";',
+    'import fs from "fs";',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a line that starts with a backtick escape in a comment", () => {
+  const text = [
+    // a comment holding a backtick
+    "// use \\`a",
+    'import fs from "fs";',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a line holding a backtick in a regex literal", () => {
+  const text = [
+    // a regex literal holding a backtick
+    "/\\`/",
+    'import fs from "fs";',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a single-quoted string holding an escaped backtick", () => {
+  const text = [
+    // a single-quoted string holding an escaped backtick
+    "'\\`'",
+    'import fs from "fs";',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds a dynamic import after an escaped backtick inside a double-quoted string", () => {
+  const text = [
+    // a string holding an escaped backtick
+    'const s = "\\`";',
+    'const m = await import("child_process");',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["child_process"]);
+});
