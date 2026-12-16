@@ -73,3 +73,38 @@ test("finds a dynamic import after an escaped backtick inside a double-quoted st
   ].join("\n");
   expect(diskUse(text)).toEqual(["child_process"]);
 });
+
+test("does not scan text inside a template literal that opens on a line holding an import", () => {
+  const text = ["const src = [", '`import fs from "fs";', "more`,", "];"].join("\n");
+  expect(diskUse(text)).toEqual([]);
+});
+
+test("finds an import after a template literal whose text holds an apostrophe", () => {
+  const text = ["const s = `it's`;", 'import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a template literal that opens and closes on a line led by a backtick", () => {
+  const text = ['`x`; import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a template literal holding an escaped backtick", () => {
+  const text = ["const s = `a\\`b`;", 'import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a line led by an unclosed double quote", () => {
+  const text = ['"abc', 'import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a line comment holding a backtick", () => {
+  const text = ["// `", 'import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import after a regex literal holding a backtick", () => {
+  const text = ["/`/", 'import fs from "fs";'].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});

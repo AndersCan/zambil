@@ -30,26 +30,134 @@ export function isUnitTestPath(path: string): boolean {
 /**
  * Blanks the string literal that opens a line (with a `;` after it), so an import line inside a string
  * is not code while code after the literal on the same line is still scanned. A line that opens a
- * string it does not close is blanked whole, except that a line led by a backtick with no closing backtick
- * on it blanks only that backtick and an optional `;`, keeping the rest of the line as code.
+ * string it does not close is blanked whole. A template literal left open on a line blanks the lines after
+ * it until the line with its closing backtick; code after that backtick (and an optional `;`) is kept.
  */
 function codeOnly(text: string): string {
-  const lines = text.split("\n");
-  const kept = lines.map((line) => {
+  let inTemplate = false;
+  const kept = text.split("\n").map((line) => {
+    if (inTemplate) {
+      // Inside a template literal opened on an earlier line: text up to the closing backtick is not code.
+      const close = firstBacktick(line);
+      if (close < 0) {
+        return " ".repeat(line.length);
+      }
+      const restStart = close + 1 + (line[close + 1] === ";" ? 1 : 0);
+      const tail = line.slice(restStart);
+      inTemplate = endsInTemplate(tail);
+      return " ".repeat(restStart) + tail;
+    }
     if (!/^\s*["'`]/.test(line)) {
+      inTemplate = endsInTemplate(line);
       return line;
     }
     const literal = /^\s*(["'`])(?:\\.|(?!\1)[^\\])*\1;?/.exec(line);
     if (literal) {
+      inTemplate = endsInTemplate(line.slice(literal[0].length));
       return " ".repeat(literal[0].length) + line.slice(literal[0].length);
     }
-    const tick = /^\s*`;?/.exec(line);
-    if (tick) {
-      return " ".repeat(tick[0].length) + line.slice(tick[0].length);
-    }
+    /**
+     * A line led by a quote with no closing quote is blanked whole and opens nothing. A line led by a
+     * backtick with no closing backtick opens a template literal: none of it is code.
+     */
+    inTemplate = line.trimStart().startsWith("`");
     return " ".repeat(line.length);
   });
   return kept.join("\n");
+}
+
+/** Index of the first backtick not escaped by a backslash, or -1. */
+function firstBacktick(line: string): number {
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === "\\") {
+      i++;
+    } else if (line[i] === "`") {
+      return i;
+    }
+  }
+  return -1;
+}
+
+/**
+ * True when a line that starts outside a template literal ends inside one. Inside a template, quotes are
+ * plain text and only an unescaped backtick closes it; outside, a backtick opens one and quotes hide backticks.
+ */
+function endsInTemplate(line: string): boolean {
+  let inTemplate = false;
+  let quote = "";
+  // The last code character outside strings and templates, used to tell a regex literal from a division.
+  let previous = "";
+  for (let i = 0; i < line.length; i++) {
+    const c = line.charAt(i);
+    const isComment = !inTemplate && !quote && isCommentStart(line, { index: i });
+    if (isComment) {
+      // A line comment or block comment: the rest of the line is not code.
+      break;
+    }
+    if (inTemplate) {
+      if (c === "\\") {
+        i++;
+      } else if (c === "`") {
+        inTemplate = false;
+        previous = "`";
+      }
+    } else if (quote) {
+      if (c === "\\") {
+        i++;
+      } else if (c === quote) {
+        quote = "";
+        previous = '"';
+      }
+    } else if (c === "\\") {
+      i++;
+      previous = "a";
+    } else if (c === "/" && regexMayStart(previous)) {
+      i = regexEnd(line, { from: i + 1 });
+      previous = ")";
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      previous = '"';
+    } else if (c === "`") {
+      inTemplate = true;
+    } else if (c.trim() !== "") {
+      previous = c;
+    }
+  }
+  return inTemplate;
+}
+
+interface IsCommentStartOptions {
+  index: number;
+}
+
+/** True when a slash at `options.index` starts a `//` or `/*` comment. */
+function isCommentStart(line: string, options: IsCommentStartOptions): boolean {
+  const next = line.charAt(options.index + 1);
+  return line.charAt(options.index) === "/" && (next === "/" || next === "*");
+}
+
+/** True when a slash after this code character starts a regex literal, not a division. */
+function regexMayStart(previous: string): boolean {
+  return previous === "" || "(,=:[!&|?{};+-*%<>~^".includes(previous);
+}
+
+interface RegexEndOptions {
+  from: number;
+}
+
+/**
+ * Index of the slash that closes a regex literal whose body starts at `options.from`. Returns the line
+ * length when the literal is not closed on the line, which ends the scan.
+ */
+function regexEnd(line: string, options: RegexEndOptions): number {
+  for (let i = options.from; i < line.length; i++) {
+    if (line.charAt(i) === "\\") {
+      i++;
+    } else if (line.charAt(i) === "/") {
+      return i;
+    }
+  }
+  return line.length;
 }
 
 function isDiskModule(specifier: string): boolean {
