@@ -51,13 +51,23 @@ function kindLabel(note: Note): string {
  * What a `[[link]]` brings in: the name and description of the note and how to open it, never its
  * content. An expired note gets a warning, the name of its when-expired note and how to read it anyway.
  */
-export function describeLink(target: WikilinkTarget, options: DescribeLinkOptions): string {
-  const { repo, now, wording } = options.context;
-  const escaped = Array.from(target.text, (char) => {
+/** Escapes the control characters, C1 controls and line or paragraph separators as `\uXXXX`, so the line stays one line. */
+function escapeControls(text: string): string {
+  return Array.from(text, (char) => {
     const code = char.charCodeAt(0);
-    return code < 0x20 || code === 0x7f ? JSON.stringify(char).slice(1, -1) : char;
+    const control =
+      code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+    return control ? `\\u${code.toString(16).padStart(4, "0")}` : char;
   }).join("");
-  const link = `[[${escaped}]]`;
+}
+
+export function describeLink(target: WikilinkTarget, options: DescribeLinkOptions): string {
+  return escapeControls(describeLinkText(target, options));
+}
+
+function describeLinkText(target: WikilinkTarget, options: DescribeLinkOptions): string {
+  const { repo, now, wording } = options.context;
+  const link = `[[${target.text}]]`;
   const lookedUp = findValue(target, { repo, now, cache: options.values ?? new Map() });
   if (lookedUp.kind === "invalid") return `${link}: Warning: ${lookedUp.reason}.`;
   const lookup = findTarget(target, { repo, now, expired: "warn", suggest: "none" });

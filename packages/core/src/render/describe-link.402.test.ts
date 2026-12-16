@@ -16,6 +16,7 @@ const now = new Date(2026, 10, 27);
 const files = {
   "host.md": "---\ndescription: The host.\n---\nSee [[m#zz\x1b\x07q]].\n",
   "m.md": "---\nvalues: true\n---\n## a\nopus\n",
+  "n.md": "---\ndescription: The n note.\n---\n## a\nbody\n",
 };
 
 interface DescribeOptions {
@@ -32,10 +33,32 @@ function describe402(options: DescribeOptions): string {
   });
 }
 
+/** True when the text has a control character, a C1 control, or a line or paragraph separator. */
+function hasControl(text: string): boolean {
+  return Array.from(text).some((char) => {
+    const code = char.charCodeAt(0);
+    return code < 0x20 || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029;
+  });
+}
+
 describe("describeLink control characters", () => {
   test("a link target with ESC and BEL is escaped in the output", () => {
-    const output = describe402({ text: "m#zz\x1b\x07q" });
-    // eslint-disable-next-line no-control-regex -- the test asserts that no control character is present
-    expect(output).not.toMatch(/[\x00-\x08\x0b-\x1f\x7f]/);
+    expect(hasControl(describe402({ text: "m#zz\x1b\x07q" }))).toBe(false);
+  });
+
+  test("a missing block with a raw ESC in its name is escaped in the reason", () => {
+    expect(hasControl(describe402({ text: "n#^blk\x1b" }))).toBe(false);
+  });
+
+  test("a tab in a section name is escaped in the Open line", () => {
+    expect(hasControl(describe402({ text: "n# \t#" }))).toBe(false);
+  });
+
+  test("C1 controls and line separators are escaped", () => {
+    expect(hasControl(describe402({ text: "m#a\u009b b " }))).toBe(false);
+  });
+
+  test("a normal target is unchanged", () => {
+    expect(describe402({ text: "m#zz" })).toBe('[[m#zz]]: Warning: [[m]] has no heading "zz".');
   });
 });
