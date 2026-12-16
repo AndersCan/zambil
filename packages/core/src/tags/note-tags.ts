@@ -45,14 +45,17 @@ export interface NoteOfferOptions {
   name: string;
   reason: string;
   load: string;
+  /** A sentence to tell the agent before the description, such as to load the note now. */
+  request?: string;
 }
 
 /** The offer of a note: its description and how to load it, never its content. */
 export function noteOffer(note: Note | undefined, options: NoteOfferOptions): string {
-  const { name, reason, load } = options;
+  const { name, reason, load, request } = options;
   const open = openTag("zambil-offer", { name, kind: note?.kind, reason, load });
+  const lead = request === undefined ? "" : `${escapeTags(request)} `;
   const description = note === undefined ? "" : escapeTags(oneLineDescription(note));
-  return `${open}${description}</zambil-offer>`;
+  return `${open}${lead}${description}</zambil-offer>`;
 }
 
 /** Where a value comes from: the resolved link target, `<note name or alias as written>#<subpath>`, such as `models#workhorse`. */

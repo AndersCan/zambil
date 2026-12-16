@@ -19,6 +19,9 @@ export interface RecallBlocksOptions {
 
 const reason = "z";
 
+const namedTooLong =
+  "You named this note, but it is too long for this context. Run the load command now and follow it before you answer.";
+
 type RecallRepo = Pick<ConfigurationRepo, "root" | "names" | "notes">;
 
 interface HintOptions {
@@ -62,7 +65,8 @@ function recallBlock(recall: Recall, options: RecallBlockOptions): ContextBlock 
   const hint = unresolvedHint({ note, wording, root: repo.root });
   const text = renderBlock(repo, { ...target, reason, unresolvedHint: hint });
   const load = wording.loadCommand(recall.target);
-  const pointer = noteOffer(note, { name: recall.target, reason, load });
+  const named = note === undefined ? {} : { request: namedTooLong };
+  const pointer = noteOffer(note, { name: recall.target, reason, load, ...named });
   const version = targetVersion(repo, target);
   const block: ContextBlock = {
     key: recallKey(recall, { note }),

@@ -78,7 +78,7 @@ An expired note is left out of the offers and of the hooks. For an expired note 
 
 ## How much text one hook adds
 
-Claude Code saves a hook text over 10,000 characters to a file and gives the agent only a preview. So zambil keeps each text under 9,500 characters. Blocks use up to 8,000 characters, in order: first the notes that the prompt names, then the notes of the hook, then the offers. Each block that does not fit becomes an offer at the end, with its `load` command. If not all of those fit, a `<zambil-more>` tag counts the rest. When no note applies, or the context already holds each note that applies, the hook prints nothing and adds nothing.
+Claude Code saves a hook text over 10,000 characters to a file and gives the agent only a preview. So zambil keeps each text under 9,500 characters. Blocks use up to 8,000 characters, in order: first the notes that the prompt names, then the notes of the hook, then the offers. Each block that does not fit becomes an offer at the end, with its `load` command. A note the prompt names with `z:<name>` that does not fit becomes an offer that tells the agent to run its load command now. If not all of those fit, a `<zambil-more>` tag counts the rest. When no note applies, or the context already holds each note that applies, the hook prints nothing and adds nothing.
 
 ## A note comes once in a context
 
