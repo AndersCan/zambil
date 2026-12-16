@@ -119,6 +119,7 @@ describe("runPreview contract", () => {
         now,
         environment: fixture.environment,
         inContext: {},
+        bareReadsRepo: false,
         place: findProjectPlace(fixture.folder, { home: fixture.home, files: placeFiles }),
       },
     ]);
@@ -129,7 +130,13 @@ describe("runPreview contract", () => {
     const fake = fakeSimilar(noMatches);
     await runPreview(fixture.repo, optionsOf(fixture, { find: fake.find }));
     expect(fake.calls).toStrictEqual([
-      { prompt: "deploy notes", now, environment: fixture.environment, inContext: {} },
+      {
+        prompt: "deploy notes",
+        now,
+        environment: fixture.environment,
+        inContext: {},
+        bareReadsRepo: false,
+      },
     ]);
   });
 
@@ -141,7 +148,13 @@ describe("runPreview contract", () => {
     await runPreview(fixture.repo, optionsOf(fixture, { find: fake.find }));
     const { shown } = answerHook(fixture.repo, { input: sessionInput, now });
     expect(fake.calls).toStrictEqual([
-      { prompt: "deploy notes", now, environment: fixture.environment, inContext: shown },
+      {
+        prompt: "deploy notes",
+        now,
+        environment: fixture.environment,
+        inContext: shown,
+        bareReadsRepo: false,
+      },
     ]);
   });
 
@@ -154,7 +167,14 @@ describe("runPreview contract", () => {
     await runPreview(fixture.repo, optionsOf(fixture, { find: fake.find }));
     const { shown } = answerHook(fixture.repo, { input: sessionInput, now, place });
     expect(fake.calls).toStrictEqual([
-      { prompt: "deploy notes", now, environment: fixture.environment, inContext: shown, place },
+      {
+        prompt: "deploy notes",
+        now,
+        environment: fixture.environment,
+        inContext: shown,
+        place,
+        bareReadsRepo: false,
+      },
     ]);
   });
 
@@ -334,7 +354,13 @@ describe("runPreview contract", () => {
       optionsOf(fixture, { find: fake.find, extra: { prompt: "  42 ?? " } }),
     );
     expect(fake.calls).toStrictEqual([
-      { prompt: "  42 ?? ", now, environment: fixture.environment, inContext: {} },
+      {
+        prompt: "  42 ?? ",
+        now,
+        environment: fixture.environment,
+        inContext: {},
+        bareReadsRepo: false,
+      },
     ]);
   });
 });

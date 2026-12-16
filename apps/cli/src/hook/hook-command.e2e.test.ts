@@ -10,6 +10,8 @@ interface HookRunOptions {
   stdin: string;
   repo: string;
   cacheHome: string;
+  /** The repo that `ZAMBIL_REPO` names, when it is not the repo the hook reads. */
+  environmentRepo?: string;
 }
 
 async function runHook(args: string[], options: HookRunOptions) {
@@ -27,7 +29,7 @@ async function runHook(args: string[], options: HookRunOptions) {
     workingFolder: "/",
     configHome: "/nowhere",
     cacheHome: options.cacheHome,
-    repo: options.repo,
+    repo: options.environmentRepo ?? options.repo,
   };
   const code = await hookCommand.run({
     args,
@@ -53,6 +55,46 @@ function noteNames(stdout: string): string[] {
 const userPrompt = prompt("Hi");
 
 const sessionStart = JSON.stringify({ ...ids, hook_event_name: "SessionStart", source: "startup" });
+
+/** The text that the hook adds to the context, as the harness reads it. */
+function additionalContext(stdout: string): string {
+  const parsed: unknown = JSON.parse(stdout);
+  const isHookOutput =
+    typeof parsed === "object" && parsed !== null && "hookSpecificOutput" in parsed;
+  if (!isHookOutput) return "";
+  const output = parsed.hookSpecificOutput;
+  const hasContext = typeof output === "object" && output !== null && "additionalContext" in output;
+  if (!hasContext) return "";
+  return typeof output.additionalContext === "string" ? output.additionalContext : "";
+}
+
+describe("zambil hook, printed commands", () => {
+  const linking = "---\nhooks: session-start\n---\nSee [[b]].\n";
+
+  test("leaves --repo out of the load command when the environment repo is the --repo root", async () => {
+    const repo = await writeTestRepo({ "a.md": linking, "b.md": "B.\n" });
+    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const result = await runHook(["--repo", repo], { stdin: sessionStart, repo, cacheHome });
+    expect(additionalContext(result.stdout)).toBe(
+      '<zambil-note name="a" kind="note" reason="session-start" path="a.md">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run `zambil load b`.\n</zambil-note>',
+    );
+  });
+
+  test("keeps --repo in the load command when the environment repo is another folder", async () => {
+    const repo = await writeTestRepo({ "a.md": linking, "b.md": "B.\n" });
+    const other = await writeTestRepo({ "c.md": "C.\n" });
+    const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
+    const result = await runHook(["--repo", repo], {
+      stdin: sessionStart,
+      repo,
+      cacheHome,
+      environmentRepo: other,
+    });
+    expect(additionalContext(result.stdout)).toBe(
+      `<zambil-note name="a" kind="note" reason="session-start" path="a.md">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run \`zambil load b --repo ${repo}\`.\n</zambil-note>`,
+    );
+  });
+});
 
 describe("zambil hook, usage log", () => {
   const at = new Date(2026, 10, 27).toISOString();
