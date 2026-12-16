@@ -310,14 +310,14 @@ describe("answerHook", () => {
     expect(namesIn(write(answerHook(repo, { input, now, shown }), input))).toEqual(["welcome"]);
   });
 
-  test("puts an offer in place of a note that does not fit, and does not keep it", () => {
+  test("puts an offer to load it now in place of a named note that does not fit, and does not keep it", () => {
     const long = "word ".repeat(2000);
     const files = { "long.md": `---\ndescription: Long.\n---\n${long}\n` };
     const { repo } = loadFiles(files);
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
     const { result, shown } = answerHook(repo, { input, now });
     const output = harness.writeOutput({ result: result, input: input });
-    const offer = `<zambil-offer name="long" kind="note" reason="z" load="zambil load long --repo ${root}">Long.</zambil-offer>`;
+    const offer = `<zambil-offer name="long" kind="note" reason="z" load="zambil load long --repo ${root}">You named this note, but it is too long for this context. Run the load command now and follow it before you answer. Long.</zambil-offer>`;
     expect([JSON.parse(output).hookSpecificOutput.additionalContext, shown]).toEqual([offer, {}]);
   });
 
