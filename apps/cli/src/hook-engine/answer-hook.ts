@@ -24,6 +24,8 @@ export interface AnswerHookOptions {
   systemMessage?: string;
   shown?: ShownNotes;
   place?: ProjectPlace;
+  /** A command with no `--repo` reads the repo, so the printed commands leave its path out. */
+  bareReadsRepo?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export interface HookAnswer {
 
 interface BlocksOptions extends AnswerHookOptions {
   wording: RenderWording;
+  findMore: string;
 }
 
 /**
@@ -92,9 +95,10 @@ function contextBlocks(repo: HookRepo, options: BlocksOptions): ContextBlock[] {
  * is in the context already, so only a `z:<name>` adds it again.
  */
 export function answerHook(repo: HookRepo, options: AnswerHookOptions): HookAnswer {
-  const wording = agentWording({ root: repo.root });
-  const blocks = contextBlocks(repo, { ...options, wording });
-  const findMore = listNotes({ root: repo.root });
+  const repoWording = { root: repo.root, bareReadsRepo: options.bareReadsRepo === true };
+  const wording = agentWording(repoWording);
+  const findMore = listNotes(repoWording);
+  const blocks = contextBlocks(repo, { ...options, wording, findMore });
   const fitted = fitContext(blocks, { budget: defaultBudget, findMore });
   const shown: ShownNotes = {};
   const used: BlockUse[] = [];

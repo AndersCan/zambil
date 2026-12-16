@@ -27,7 +27,7 @@ describe("renderNote with Obsidian comments", () => {
   test("removes an inline comment, with the links in it", () => {
     const files = { ...guest, "host.md": "Shown %%hidden [[guest]]%% text.\n" };
     expect(render(files, { target: "host" })).toBe(
-      '<zambil-note name="host" kind="note" path="host.md">\nShown  text.\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\nShown  text.\n</zambil-note>',
     );
   });
 
@@ -38,7 +38,7 @@ describe("renderNote with Obsidian comments", () => {
       render(files, { target: "host#Hidden" }),
       render(files, { target: "host#^tip" }),
     ]).toEqual([
-      '<zambil-note name="host" kind="note" path="host.md">\nBefore.\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\nBefore.\n</zambil-note>',
       'Warning: zambil cannot show "host#Hidden", because [[host]] has no heading "Hidden".',
       'Warning: zambil cannot show "host#^tip", because [[host]] has no block "^tip".',
     ]);
@@ -47,7 +47,7 @@ describe("renderNote with Obsidian comments", () => {
   test("hides everything after a comment that is not closed", () => {
     const files = { ...guest, "host.md": "Start.\n%% open\n# Hidden\n![[guest]]\n" };
     expect([render(files, { target: "host" }), render(files, { target: "host#Hidden" })]).toEqual([
-      '<zambil-note name="host" kind="note" path="host.md">\nStart.\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\nStart.\n</zambil-note>',
       'Warning: zambil cannot show "host#Hidden", because [[host]] has no heading "Hidden".',
     ]);
   });
@@ -55,14 +55,14 @@ describe("renderNote with Obsidian comments", () => {
   test("keeps a comment mark in inline code and in a code block", () => {
     const files = { "host.md": "Use `%%` here.\n```\n%% kept\n```\nVisible %%x%% end\n" };
     expect(render(files, { target: "host" })).toBe(
-      '<zambil-note name="host" kind="note" path="host.md">\nUse `%%` here.\n```\n%% kept\n```\nVisible  end\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\nUse `%%` here.\n```\n%% kept\n```\nVisible  end\n</zambil-note>',
     );
   });
 
   test("does not open a code block for a fence inside a comment", () => {
     const files = { ...guest, "host.md": "%%\n```\n%%\n[[guest]]\n" };
     expect(render(files, { target: "host" })).toBe(
-      '<zambil-note name="host" kind="note" path="host.md">\n[[guest]]\n\nLinks:\n- [[guest]]: A guest. Open guest.\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\n[[guest]]\n\nLinks:\n- [[guest]]: A guest. Open guest.\n</zambil-note>',
     );
   });
 
@@ -70,7 +70,7 @@ describe("renderNote with Obsidian comments", () => {
     const files = { "host.md": "- item\n\n        %% code\n\n    %% more %%\n\nAfter.\n" };
     const text = render(files, { target: "host" });
     expect(text).toBe(
-      '<zambil-note name="host" kind="note" path="host.md">\n- item\n\n        %% code\n\n    \n\nAfter.\n</zambil-note>',
+      '<zambil-note name="host" kind="note">\n- item\n\n        %% code\n\n    \n\nAfter.\n</zambil-note>',
     );
   });
 

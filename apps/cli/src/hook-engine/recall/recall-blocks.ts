@@ -3,35 +3,37 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { ContextBlock } from "../context/fit-context.ts";
 import { findNote } from "@zambil/core/find-note";
 import { findRecalls } from "./find-recalls.ts";
-import { listNotes } from "../context/agent-wording.ts";
 import { nameKey } from "@zambil/core/index-names";
 import type { Note } from "@zambil/core/note";
 import { noteOffer } from "@zambil/core/note-tags";
 import { parseLinkTarget } from "@zambil/core/parse-link-target";
 import type { Recall } from "./find-recalls.ts";
 import type { RenderWording } from "@zambil/core/render-wording";
-/** The prompt as typed, the clock, and the wording for the harness. */
+/** The prompt as typed, the clock, the wording for the harness, and the sentence that tells how to find a note by name. */
 export interface RecallBlocksOptions {
   prompt: string;
   now: Date;
   wording: RenderWording;
+  findMore: string;
 }
 
 const reason = "z";
+
+const namedTooLong =
+  "You named this note, but it is too long for this context. Run the load command now and follow it before you answer.";
 
 type RecallRepo = Pick<ConfigurationRepo, "root" | "names" | "notes">;
 
 interface HintOptions {
   note: Note | undefined;
   wording: RenderWording;
-  root: string;
+  findMore: string;
 }
 
 /** A note that resolves but has no such heading or block points to the note, not to the list of names. */
 function unresolvedHint(options: HintOptions): string {
   const { note } = options;
-  const hint =
-    note === undefined ? listNotes({ root: options.root }) : options.wording.openNote(note.name);
+  const hint = note === undefined ? options.findMore : options.wording.openNote(note.name);
   return ` ${hint}`;
 }
 
@@ -55,14 +57,15 @@ interface RecallBlockOptions extends RecallBlocksOptions {
 }
 
 function recallBlock(recall: Recall, options: RecallBlockOptions): ContextBlock {
-  const { repo, now, wording } = options;
+  const { repo, now, wording, findMore } = options;
   const lookup = findNote(repo, { name: parseLinkTarget(`[[${recall.target}]]`) });
   const note = lookup.kind === "found" ? lookup.note : undefined;
   const target = { target: recall.target, now, wording };
-  const hint = unresolvedHint({ note, wording, root: repo.root });
+  const hint = unresolvedHint({ note, wording, findMore });
   const text = renderBlock(repo, { ...target, reason, unresolvedHint: hint });
   const load = wording.loadCommand(recall.target);
-  const pointer = noteOffer(note, { name: recall.target, reason, load });
+  const named = note === undefined ? {} : { request: namedTooLong };
+  const pointer = noteOffer(note, { name: recall.target, reason, load, ...named });
   const version = targetVersion(repo, target);
   const block: ContextBlock = {
     key: recallKey(recall, { note }),

@@ -118,6 +118,7 @@ projects: [acme/webshop]
 ## Note kinds
 
 zambil knows four kinds of note. The place of the file and the `script` and `agent` properties set the kind. The table gives what `zambil load`, `z:<name>` and a hook add. A match adds only the offer, for every kind.
+A note that you name with `z:<name>` and that is too long becomes an offer that tells the agent to load it now.
 
 | Kind     | How you make one                 | What the agent gets                                      |
 | -------- | -------------------------------- | -------------------------------------------------------- |
@@ -336,7 +337,7 @@ The core's `setAnswer` writes an answer into the block and keeps every other byt
 
 `renderNote` turns a note into the text that an agent gets. `zambil load <name>` prints that text. The name can also point to a part of a note, the same way as in a link: `deploy#Steps` is the section under the heading `Steps`, and `deploy#^intro` is the block with the id `intro`.
 
-Each note is a block between two tags, with its name, its kind and its path, for example `<zambil-note name="deploy" kind="note" path="ops/deploy.md">` and `</zambil-note>`. The block starts with the description of the note. When an adapter adds the block to a context, the tag also gives the `reason`: `z` for `z:<name>`, or the hook, such as `prompt`, `session-start` or `subagent-start`. A section also has `section`.
+Each note is a block between two tags, with its name and its kind, for example `<zambil-note name="deploy" kind="note">` and `</zambil-note>`. The tag leaves out the path of the file, so that the agent opens a note with `zambil load` and not as a file. The block starts with the description of the note. When an adapter adds the block to a context, the tag also gives the `reason`: `z` for `z:<name>`, or the hook, such as `prompt`, `session-start` or `subagent-start`. A section also has `section`.
 
 A match does not add a block. It adds an offer, with the description of the note and the command that loads it:
 

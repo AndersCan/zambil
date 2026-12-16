@@ -45,7 +45,7 @@ describe("renderNote with a note name that contains #", () => {
     const rendered = renderNote(repo, { target: "C# notes", now, wording, reason: "load" });
     expect(rendered).toEqual({
       status: "shown",
-      text: '<zambil-note name="C# notes" kind="note" reason="load" path="C# notes.md">\nBody text.\n</zambil-note>',
+      text: '<zambil-note name="C# notes" kind="note" reason="load">\nBody text.\n</zambil-note>',
     });
   });
 });

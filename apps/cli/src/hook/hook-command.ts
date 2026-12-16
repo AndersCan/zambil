@@ -6,6 +6,7 @@ import { keepSessionNotes, readSessionNotes } from "../hook-engine/session/sessi
 import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import { appendUsage, usageLogPath } from "../usage/usage-log.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
+import { bareReadsRepo } from "./bare-reads-repo.ts";
 import type { AnswerHookOptions } from "../hook-engine/answer-hook.ts";
 import type { CliConfig } from "../config.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
@@ -28,6 +29,7 @@ interface SimilarToOptions extends CommandRunOptions {
   repoFlag: string | undefined;
   inContext: ShownNotes;
   place: ProjectPlace | undefined;
+  bareReadsRepo: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ async function similarTo(repo: ConfigurationRepo, options: SimilarToOptions): Pr
     now: options.now,
     environment: options.config.environment,
     inContext: options.inContext,
+    bareReadsRepo: options.bareReadsRepo,
   };
   if (options.place !== undefined) findOptions.place = options.place;
   const similar = await findSimilarNotes(repo, findOptions);
@@ -161,6 +164,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   const { home } = options.config.environment;
   const hasScope = repo.value.notes.some((note) => isScoped(note));
   const place = folder === undefined || !hasScope ? undefined : findProjectPlace(folder, { home });
+  const isBare = bareReadsRepo(repo.value.root, options.config.environment);
   const similarNotes =
     input.kind === "prompt"
       ? await similarTo(repo.value, {
@@ -169,6 +173,7 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
           repoFlag,
           inContext: before,
           place,
+          bareReadsRepo: isBare,
         })
       : [];
   // A harness that shows no message gets no warning, so only a harness that shows one reads its settings here.
@@ -176,7 +181,13 @@ async function runHook(options: CommandRunOptions): Promise<ExitCode> {
   const systemMessage = warns
     ? await setupWarning(repo.value, { config: options.config, hook: input.hook, harness: adapter })
     : undefined;
-  const answerOptions: AnswerHookOptions = { input, now: options.now, similarNotes, shown: before };
+  const answerOptions: AnswerHookOptions = {
+    input,
+    now: options.now,
+    similarNotes,
+    shown: before,
+    bareReadsRepo: isBare,
+  };
   if (systemMessage !== undefined) answerOptions.systemMessage = systemMessage;
   if (place !== undefined) answerOptions.place = place;
   const answer = answerHook(repo.value, answerOptions);

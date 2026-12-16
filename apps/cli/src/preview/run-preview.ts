@@ -5,6 +5,7 @@ import type {
 } from "../hook-engine/similar/find-similar-notes.ts";
 import { similarProblem, skippedProblem } from "../hook-engine/similar/similar-problems.ts";
 import { answerHook } from "../hook-engine/answer-hook.ts";
+import { bareReadsRepo } from "../hook/bare-reads-repo.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { findProjectPlace } from "@zambil/core/project-place";
@@ -60,9 +61,10 @@ export async function runPreview(
     ? findProjectPlace(options.folder, { home: environment.home, files: options.placeFiles })
     : undefined;
   const placed = place === undefined ? {} : { place };
+  const bare = { bareReadsRepo: bareReadsRepo(repo.root, environment) };
 
   const beforeStart = clock();
-  const session = answerHook(repo, { input: sessionStart, now, shown: {}, ...placed });
+  const session = answerHook(repo, { input: sessionStart, now, shown: {}, ...placed, ...bare });
   const afterStart = clock();
 
   const beforeSimilar = clock();
@@ -72,6 +74,7 @@ export async function runPreview(
     environment,
     inContext: session.shown,
     ...placed,
+    ...bare,
   });
   const afterSimilar = clock();
 
@@ -92,6 +95,7 @@ export async function runPreview(
     similarNotes,
     shown: session.shown,
     ...placed,
+    ...bare,
   });
   const afterAnswer = clock();
 

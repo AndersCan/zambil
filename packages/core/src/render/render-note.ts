@@ -85,7 +85,7 @@ function wrap(note: Note, options: WrapOptions): string {
   const { subpath } = options.target;
   const section = subpath.kind === "whole" ? undefined : subpath.text;
   const { reason } = options.context;
-  const attributes = { name: note.name, kind: note.kind, reason, path: note.path, section };
+  const attributes = { name: note.name, kind: note.kind, reason, section };
   return noteBlock(body.join("\n\n"), { attributes });
 }
 

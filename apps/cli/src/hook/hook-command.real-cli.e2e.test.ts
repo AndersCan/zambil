@@ -130,7 +130,7 @@ describe("hookCommand", () => {
       hookSpecificOutput: {
         hookEventName: "SessionStart",
         additionalContext: [
-          '<zambil-note name="a" kind="note" reason="session-start" path="a.md">',
+          '<zambil-note name="a" kind="note" reason="session-start">',
           "A.",
           "</zambil-note>",
         ].join("\n"),

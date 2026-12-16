@@ -12,7 +12,7 @@ const BODY = "Deploy with the blue script.";
 const MODEL_MISSING_STDERR =
   "zambil preview: no similar notes, because <reason>. Run `zambil index --repo <root>/notes`.\n";
 const WORK_ONLY_STDOUT =
-  '<zambil-note name="work-only" kind="note" reason="prompt" path="work-only.md">\nDescription: Work only.\n\nWork rule.\n</zambil-note>\n\nTook <ms> ms, <ms> of it to find similar notes.\n';
+  '<zambil-note name="work-only" kind="note" reason="prompt">\nDescription: Work only.\n\nWork rule.\n</zambil-note>\n\nTook <ms> ms, <ms> of it to find similar notes.\n';
 const folders: string[] = [];
 afterEach(async () => {
   await Promise.all(
@@ -81,9 +81,9 @@ describe("preview repro", () => {
     const result = await run(["--repo", "$REPO", "fix", "z:deploy", "now"]);
     expect(result).toEqual({
       stdout:
-        '<zambil-note name="deploy" kind="note" reason="z" path="deploy.md">\nDescription: How to deploy.\n\n' +
+        '<zambil-note name="deploy" kind="note" reason="z">\nDescription: How to deploy.\n\n' +
         `${BODY}\n</zambil-note>\n\n` +
-        '<zambil-note name="work-only" kind="note" reason="prompt" path="work-only.md">\nDescription: Work only.\n\nWork rule.\n</zambil-note>\n\n' +
+        '<zambil-note name="work-only" kind="note" reason="prompt">\nDescription: Work only.\n\nWork rule.\n</zambil-note>\n\n' +
         "Took <ms> ms, <ms> of it to find similar notes.\n",
       stderr: MODEL_MISSING_STDERR,
     });

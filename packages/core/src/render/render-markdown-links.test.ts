@@ -38,7 +38,7 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect(render(files, { target: "host" }).text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "Description: The host.",
         "",
         "See [the guest](guest.md) and [a part](folder/My%20note.md#Use).",
@@ -59,11 +59,11 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect(render(files, { target: "host" }).text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
-        '<zambil-note name="embedded" kind="note" path="embedded.md">',
+        '<zambil-note name="host" kind="note">',
+        '<zambil-note name="embedded" kind="note">',
         "Embedded.",
         "</zambil-note>",
-        '<zambil-note name="My note" kind="note" path="folder/My note.md" section="#Use">',
+        '<zambil-note name="My note" kind="note" section="#Use">',
         "# Use",
         "Run it.",
         "</zambil-note>",
@@ -79,11 +79,11 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect(render(files, { target: "a" }).text).toBe(
       [
-        '<zambil-note name="a" kind="note" path="a.md">',
+        '<zambil-note name="a" kind="note">',
         "Description: A.",
         "",
         "Loop:",
-        '<zambil-note name="b" kind="note" path="b.md">',
+        '<zambil-note name="b" kind="note">',
         "Back:",
         "Warning: zambil cannot show ![a](a.md), because it embeds itself: a > b > a.",
         "</zambil-note>",
@@ -100,8 +100,8 @@ describe("renderNote with Markdown links to notes", () => {
     const now = new Date(2026, 10, 29);
     expect(render(files, { target: "host", now }).text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
-        '<zambil-note name="today" kind="note" path="today.md">',
+        '<zambil-note name="host" kind="note">',
+        '<zambil-note name="today" kind="note">',
         "Description: The date.",
         "Warning: this note expired on 2026-11-28, so its content can be out of date. It is not shown here.",
         "You can skip this note. Open today anyway.",
@@ -128,7 +128,7 @@ describe("renderNote with Markdown links to notes", () => {
     const host = render(files, { target: "host" });
     expect(host.text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "[old](.trash/old.md) [site](https://example.com/x.md) [pic](pic.png) `[x](guest.md)`",
         "[ref](skills/release/reference.md) [skill](skills/release/SKILL.md) [s2](release/SKILL.md) [gone](missing.md)",
         "",
@@ -147,7 +147,7 @@ describe("renderNote with Markdown links to notes", () => {
     };
     expect(render(files, { target: "host" }).text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "[deploy](deploy.md)",
         "",
         "Links:",
@@ -165,7 +165,7 @@ describe("renderNote with Markdown links to notes", () => {
     const text = render(files, { target: "host", now: new Date(2026, 10, 29) }).text;
     expect(text).toBe(
       [
-        '<zambil-note name="host" kind="note" path="host.md">',
+        '<zambil-note name="host" kind="note">',
         "See [case](OLD.MD).",
         "",
         "Links:",

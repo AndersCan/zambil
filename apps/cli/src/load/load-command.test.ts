@@ -79,10 +79,10 @@ describe("loadCommand", () => {
       ),
     );
     expect(printed).toEqual([
-      '<zambil-note name="plain" kind="note" path="plain.md">\nPlain text.\n</zambil-note>\n',
-      `<zambil-note name="release" kind="skill" path="skills/release/SKILL.md">\nDescription: Release.\nPaths in it are relative to ${root}/skills/release.\n\nStep one.\n</zambil-note>\n`,
-      '<zambil-note name="reviewer" kind="agent" path="reviewer.md">\nDescription: Reviews.\n\nReview with care.\n</zambil-note>\n',
-      `<zambil-note name="backup" kind="script" path="backup.md">\nThe script is ${root}/backup.sh. Run it with \`${root}/backup.sh\`.\n\nPass a folder.\n</zambil-note>\n`,
+      '<zambil-note name="plain" kind="note">\nPlain text.\n</zambil-note>\n',
+      `<zambil-note name="release" kind="skill">\nDescription: Release.\nPaths in it are relative to ${root}/skills/release.\n\nStep one.\n</zambil-note>\n`,
+      '<zambil-note name="reviewer" kind="agent">\nDescription: Reviews.\n\nReview with care.\n</zambil-note>\n',
+      `<zambil-note name="backup" kind="script">\nThe script is ${root}/backup.sh. Run it with \`${root}/backup.sh\`.\n\nPass a folder.\n</zambil-note>\n`,
     ]);
   });
 

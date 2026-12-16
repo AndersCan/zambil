@@ -50,7 +50,7 @@ describe("values notes", () => {
     expect(result).toEqual({
       code: 0,
       printed: [
-        '<zambil-note name="team" kind="note" path="team.md">',
+        '<zambil-note name="team" kind="note">',
         "Description: Team.",
         "",
         'Spawn a <zambil-value from="models#workhorse">haiku</zambil-value> team; [[models#top-tier]] judges; ask [[models#nope]].',
