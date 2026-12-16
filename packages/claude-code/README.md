@@ -52,7 +52,7 @@ An offer gives the name, the kind, the description and the command that loads th
 <zambil-offer name="counter" kind="note" reason="match" load="zambil load counter --repo /home/ada/notes">What "counter" means.</zambil-offer>
 ```
 
-The agent runs the command if the note fits the task. Claude Code asks you to allow it.
+When the repo is your default one, the command leaves out `--repo`. The agent runs the command if the note fits the task. Claude Code asks you to allow it.
 
 Run `zambil install` or `zambil index` once before you use the hook. Each downloads the model, about 23 MB, and embeds the descriptions ahead of time. `zambil save` adds the description of each note that it writes to the index. Run `zambil index` again after you change descriptions in your editor.
 
