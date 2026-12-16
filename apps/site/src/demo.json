@@ -17,11 +17,11 @@
       "text": "---\ndescription: This machine uses pnpm for every JavaScript project, never npm or yarn.\nhooks: [session-start]\n---\n\nUse `pnpm` for installs and scripts. Never run `npm install`: it writes a second lockfile."
     }
   ],
-  "sessionStart": "<zambil-note name=\"use-pnpm\" kind=\"note\" reason=\"session-start\">\nDescription: This machine uses pnpm for every JavaScript project, never npm or yarn.\n\nUse `pnpm` for installs and scripts. Never run `npm install`: it writes a second lockfile.\n</zambil-note>",
+  "sessionStart": "<zambil-note name=\"use-pnpm\" kind=\"note\" reason=\"session-start\" path=\"use-pnpm.md\">\nDescription: This machine uses pnpm for every JavaScript project, never npm or yarn.\n\nUse `pnpm` for installs and scripts. Never run `npm install`: it writes a second lockfile.\n</zambil-note>",
   "prompt": "deploy the shop tonight, and write the script the way z:shell-style says",
-  "promptContext": "<zambil-note name=\"shell-style\" kind=\"note\" reason=\"z\">\nDescription: How to write shell scripts in my projects.\n\nQuote every path. Start each script with `set -euo pipefail`.\n</zambil-note>\n\n<zambil-offer name=\"deploy-shop\" kind=\"note\" reason=\"match\" load=\"zambil load deploy-shop --repo ~/zambil-notes\">How to deploy the shop to production, and how to roll it back.</zambil-offer>",
+  "promptContext": "<zambil-note name=\"shell-style\" kind=\"note\" reason=\"z\" path=\"shell-style.md\">\nDescription: How to write shell scripts in my projects.\n\nQuote every path. Start each script with `set -euo pipefail`.\n</zambil-note>\n\n<zambil-offer name=\"deploy-shop\" kind=\"note\" reason=\"match\" load=\"zambil load deploy-shop --repo ~/zambil-notes\">How to deploy the shop to production, and how to roll it back.</zambil-offer>",
   "load": {
-    "command": "zambil load deploy-shop",
-    "output": "<zambil-note name=\"deploy-shop\" kind=\"note\">\nDescription: How to deploy the shop to production, and how to roll it back.\n\n1. `pnpm test` must pass.\n2. `fly deploy --app shop-prod`\n3. If checkout errors rise, `fly releases rollback --app shop-prod`.\n</zambil-note>"
+    "command": "zambil load deploy-shop --repo ~/zambil-notes",
+    "output": "<zambil-note name=\"deploy-shop\" kind=\"note\" path=\"deploy-shop.md\">\nDescription: How to deploy the shop to production, and how to roll it back.\n\n1. `pnpm test` must pass.\n2. `fly deploy --app shop-prod`\n3. If checkout errors rise, `fly releases rollback --app shop-prod`.\n</zambil-note>"
   }
 }

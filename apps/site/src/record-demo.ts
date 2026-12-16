@@ -18,7 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Either, left, right } from "@zambil/core/either";
-import { type Demo, tidyOutput } from "./demo.ts";
+import { type Demo, SHOWN_REPO, tidyOutput } from "./demo.ts";
 import { parseHookAnswer } from "./parse-hook-answer.ts";
 
 const PROMPT = "deploy the shop tonight, and write the script the way z:shell-style says";
@@ -71,7 +71,10 @@ function record(repo: string): Either<string, Demo> {
     sessionStart: tidyOutput(sessionStart.value, { repo }),
     prompt: PROMPT,
     promptContext,
-    load: { command: `zambil load ${OFFERED}`, output: tidyOutput(loaded, { repo }) },
+    load: {
+      command: `zambil load ${OFFERED} --repo ${SHOWN_REPO}`,
+      output: tidyOutput(loaded, { repo }),
+    },
   });
 }
 
