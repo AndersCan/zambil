@@ -118,6 +118,7 @@ projects: [acme/webshop]
 ## Note kinds
 
 zambil knows four kinds of note. The place of the file and the `script` and `agent` properties set the kind. The table gives what `zambil load`, `z:<name>` and a hook add. A match adds only the offer, for every kind.
+A note that you name with `z:<name>` and that is too long becomes an offer that tells the agent to load it now.
 
 | Kind     | How you make one                 | What the agent gets                                      |
 | -------- | -------------------------------- | -------------------------------------------------------- |
