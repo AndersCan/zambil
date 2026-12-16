@@ -76,7 +76,7 @@ describe("zambil hook, printed commands", () => {
     const cacheHome = await mkdtemp(join(tmpdir(), "zambil-cache-"));
     const result = await runHook(["--repo", repo], { stdin: sessionStart, repo, cacheHome });
     expect(additionalContext(result.stdout)).toBe(
-      '<zambil-note name="a" kind="note" reason="session-start" path="a.md">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run `zambil load b`.\n</zambil-note>',
+      '<zambil-note name="a" kind="note" reason="session-start">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run `zambil load b`.\n</zambil-note>',
     );
   });
 
@@ -91,7 +91,7 @@ describe("zambil hook, printed commands", () => {
       environmentRepo: other,
     });
     expect(additionalContext(result.stdout)).toBe(
-      `<zambil-note name="a" kind="note" reason="session-start" path="a.md">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run \`zambil load b --repo ${repo}\`.\n</zambil-note>`,
+      `<zambil-note name="a" kind="note" reason="session-start">\nSee [[b]].\n\nLinks:\n- [[b]]: It has no description. To read [[b]], run \`zambil load b --repo ${repo}\`.\n</zambil-note>`,
     );
   });
 });
