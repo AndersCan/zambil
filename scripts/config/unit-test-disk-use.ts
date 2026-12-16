@@ -38,22 +38,20 @@ function codeOnly(text: string): string {
   let inTemplate = false;
   const kept = lines.map((line) => {
     if (inTemplate) {
-      if (!/^\s*`/.test(line)) {
+      const close = /(?<!\\)`;?/.exec(line);
+      if (!close) {
         return " ".repeat(line.length);
       }
-      const cut = /^\s*`;?/.exec(line)?.[0].length ?? 0;
+      const cut = close.index + close[0].length;
       inTemplate = opensTemplate(line.slice(cut));
       return " ".repeat(cut) + line.slice(cut);
     }
-    inTemplate = opensTemplate(line);
-    if (!/^\s*["'`]/.test(line)) {
-      return line;
-    }
     const literal = /^\s*(["'`])(?:\\.|(?!\1)[^\\])*\1;?/.exec(line);
-    if (!literal) {
-      return " ".repeat(line.length);
+    inTemplate = opensTemplate(literal ? line.slice(literal[0].length) : line);
+    if (literal) {
+      return " ".repeat(literal[0].length) + line.slice(literal[0].length);
     }
-    return " ".repeat(literal[0].length) + line.slice(literal[0].length);
+    return /^\s*["'`]/.test(line) ? " ".repeat(line.length) : line;
   });
   return kept.join("\n");
 }
