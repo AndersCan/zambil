@@ -122,6 +122,7 @@
       }
       .step {
         padding: 2.5rem 0;
+        min-height: 110vh;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -338,6 +339,59 @@
         gap: 0.5rem;
         padding-left: 1.2rem;
       }
+      .more {
+        max-width: 48rem;
+        margin: 6rem auto 0;
+        padding: 0 1.5rem;
+        text-align: center;
+      }
+      .more h2 {
+        font-size: 2.2rem;
+        margin-bottom: 0.3rem;
+      }
+      .ways-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        margin-top: 1.5rem;
+        text-align: left;
+      }
+      .way {
+        --route: var(--muted);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--route);
+        border-radius: 10px;
+        padding: 0.9rem 1rem;
+      }
+      .way.route-session-start {
+        --route: var(--hook);
+      }
+      .way.route-z {
+        --route: var(--named);
+      }
+      .way.route-match {
+        --route: var(--match);
+      }
+      .way h3 {
+        font: 600 0.95rem var(--mono);
+        color: var(--route);
+        margin: 0 0 0.4rem;
+      }
+      .way p {
+        font-size: 0.92rem;
+        color: var(--muted);
+        margin: 0 0 0.7rem;
+      }
+      .way pre {
+        margin: 0;
+        background: var(--code);
+        border-radius: 6px;
+        padding: 0.5rem 0.6rem;
+        font-size: 0.78rem;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
 
       @media (max-width: 56rem) {
         .story {
@@ -350,13 +404,16 @@
           top: 0;
           grid-template-columns: minmax(0, 1fr);
         }
+        .ways-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
 
       /* With scroll-driven animations and motion allowed, the stage sticks and fills as the steps scroll by. */
       @media (prefers-reduced-motion: no-preference) {
         @supports (animation-timeline: view()) {
           .story {
-            timeline-scope: --s1, --s2, --s3, --s4, --s5;
+            timeline-scope: --s1, --s2, --s3, --s4, --s5, --s6, --s7;
           }
           #s1 {
             view-timeline-name: --s1;
@@ -373,8 +430,14 @@
           #s5 {
             view-timeline-name: --s5;
           }
+          #s6 {
+            view-timeline-name: --s6;
+          }
+          #s7 {
+            view-timeline-name: --s7;
+          }
           .step {
-            min-height: 75vh;
+            min-height: 110vh;
             padding: 0;
             animation: focus linear both;
             animation-timeline: view();
@@ -410,11 +473,15 @@
             animation-timeline: --s2;
             animation-range: cover 35% cover 50%;
           }
-          .note.route-z .why,
+          .note.route-z .why {
+            animation: appear linear both;
+            animation-timeline: --s4;
+            animation-range: cover 35% cover 50%;
+          }
           .note.route-match .why,
           .note.route-none .why {
             animation: appear linear both;
-            animation-timeline: --s4;
+            animation-timeline: --s5;
             animation-range: cover 35% cover 50%;
           }
           .note.route-session-start {
@@ -426,8 +493,7 @@
               entry 50% cover 50%,
               cover 30% cover 45%;
           }
-          .note.route-z,
-          .note.route-match {
+          .note.route-z {
             animation:
               appear linear both,
               light linear both;
@@ -436,11 +502,20 @@
               entry 50% cover 50%,
               cover 30% cover 45%;
           }
+          .note.route-match {
+            animation:
+              appear linear both,
+              light linear both;
+            animation-timeline: --s1, --s5;
+            animation-range:
+              entry 50% cover 50%,
+              cover 30% cover 45%;
+          }
           .note.route-none {
             animation:
               appear linear both,
               dim linear both;
-            animation-timeline: --s1, --s4;
+            animation-timeline: --s1, --s5;
             animation-range:
               entry 50% cover 50%,
               cover 40% cover 55%;
@@ -449,7 +524,8 @@
           .reveal-s2,
           .reveal-s3,
           .reveal-s4,
-          .reveal-s5 {
+          .reveal-s5,
+          .reveal-s6 {
             animation: grow linear both;
           }
           .reveal-s2 {
@@ -466,6 +542,10 @@
           }
           .reveal-s5 {
             animation-timeline: --s5;
+            animation-range: cover 30% cover 50%;
+          }
+          .reveal-s6 {
+            animation-timeline: --s6;
             animation-range: cover 30% cover 50%;
           }
 
@@ -628,19 +708,34 @@
         </section>
         <section class="step" id="s4">
           <p class="num">4</p>
-          <h2>zambil adds what applies</h2>
+          <h2>The note you named comes in full</h2>
           <p>
-            The note you named comes in full. <code>deploy-shop</code> matches the prompt, so the
-            agent gets a one-line offer, not the whole note. <code>code-review</code> has nothing to
-            do with this, so it stays out.
+            Your prompt names <code>z:shell-style</code>, so zambil adds that whole note. Naming a
+            note is the only way it comes in this way.
           </p>
         </section>
         <section class="step" id="s5">
           <p class="num">5</p>
-          <h2>The agent takes what fits</h2>
+          <h2>A note that matches is only offered</h2>
           <p>
-            It reads the offer, decides the deploy steps matter, and loads them. No other note
-            entered the context.
+            <code>deploy-shop</code> is about your prompt, so the agent gets a one-line offer, not
+            the whole note. <code>code-review</code> has nothing to do with this, so it stays out.
+          </p>
+        </section>
+        <section class="step" id="s6">
+          <p class="num">6</p>
+          <h2>The agent loads what it needs</h2>
+          <p>
+            It reads the offer and decides the deploy steps matter. It runs the load command, and
+            the steps come in.
+          </p>
+        </section>
+        <section class="step" id="s7">
+          <p class="num">7</p>
+          <h2>Nothing else came in</h2>
+          <p>
+            Three of the four notes reached the agent, each for a reason. <code>code-review</code>
+            never did.
           </p>
         </section>
       </div>
@@ -667,9 +762,12 @@
               <p class="prompt"><!--demo:prompt--></p>
             </div>
             <div class="reveal-s4">
-              <!--demo:prompt-context-->
+              <!--demo:named-context-->
             </div>
             <div class="reveal-s5">
+              <!--demo:offer-context-->
+            </div>
+            <div class="reveal-s6">
               <pre
                 class="block"
               ><span class="dollar">$</span> <span class="load-command"><!--demo:load-command--></span>
@@ -679,6 +777,35 @@
         </div>
       </div>
     </main>
+
+    <section class="more">
+      <h2>Three ways a note comes in</h2>
+      <div class="ways-grid">
+        <article class="way route-session-start">
+          <h3>hook</h3>
+          <p>At a moment the note names, such as the start of a session.</p>
+          <pre><code>hooks: [session-start]</code></pre>
+        </article>
+        <article class="way route-z">
+          <h3>named</h3>
+          <p>You name it in your prompt, and it comes in full.</p>
+          <pre><code>z:shell-style</code></pre>
+        </article>
+        <article class="way route-match">
+          <h3>match</h3>
+          <p>Your prompt is about it, so the agent gets a one-line offer and decides.</p>
+          <pre><code>triggers: [deploy the shop]</code></pre>
+        </article>
+      </div>
+    </section>
+
+    <section class="more">
+      <h2>Your folder, any harness</h2>
+      <p>
+        Notes are plain Markdown in a folder you own, and you can open that folder in Obsidian.
+        Claude Code, OpenCode and Pi read the same notes.
+      </p>
+    </section>
 
     <section class="try">
       <h2>Try it</h2>

@@ -49,11 +49,10 @@ export function contextBlocks(demo: Demo): ContextBlock[] {
     route: routeOf(REASON.exec(text)?.[1]),
     text,
   }));
-  const atPrompt = blocksOf(demo.promptContext).map((text) => ({
-    step: "s4",
-    route: routeOf(REASON.exec(text)?.[1]),
-    text,
-  }));
+  const atPrompt = blocksOf(demo.promptContext).map((text) => {
+    const route = routeOf(REASON.exec(text)?.[1]);
+    return { step: route === "match" ? "s5" : "s4", route, text };
+  });
   return [...atStart, ...atPrompt];
 }
 
@@ -131,7 +130,8 @@ export function renderPage(template: string, demo: Demo): string {
     notes: cards.join("\n"),
     "session-start": blocksHtml(blocks, { step: "s2" }),
     prompt,
-    "prompt-context": blocksHtml(blocks, { step: "s4" }),
+    "named-context": blocksHtml(blocks, { step: "s4" }),
+    "offer-context": blocksHtml(blocks, { step: "s5" }),
     "load-command": escapeHtml(demo.load.command),
     "load-output": highlight(demo.load.output),
     "note-count": String(demo.notes.length),
