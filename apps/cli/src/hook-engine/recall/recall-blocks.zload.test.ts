@@ -20,6 +20,7 @@ describe("recallBlocks z:<name> pointer", () => {
       prompt: "please z:big",
       now,
       wording: agentWording({ root }),
+      findMore: "Run `zambil list` to see every note.",
     });
     expect(blocks).toHaveLength(1);
     const pointer = blocks[0]?.pointer ?? "";
@@ -42,6 +43,7 @@ describe("recallBlocks z:<name> pointer", () => {
       prompt: "please z:small",
       now,
       wording: agentWording({ root }),
+      findMore: "Run `zambil list` to see every note.",
     });
     expect(blocks).toHaveLength(1);
     expect({ full: blocks[0]?.text.includes("Small full body here.") }).toEqual({ full: true });
