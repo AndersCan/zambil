@@ -53,7 +53,11 @@ function kindLabel(note: Note): string {
  */
 export function describeLink(target: WikilinkTarget, options: DescribeLinkOptions): string {
   const { repo, now, wording } = options.context;
-  const link = `[[${target.text}]]`;
+  const escaped = Array.from(target.text, (char) => {
+    const code = char.charCodeAt(0);
+    return code < 0x20 || code === 0x7f ? JSON.stringify(char).slice(1, -1) : char;
+  }).join("");
+  const link = `[[${escaped}]]`;
   const lookedUp = findValue(target, { repo, now, cache: options.values ?? new Map() });
   if (lookedUp.kind === "invalid") return `${link}: Warning: ${lookedUp.reason}.`;
   const lookup = findTarget(target, { repo, now, expired: "warn", suggest: "none" });
