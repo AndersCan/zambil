@@ -47,10 +47,6 @@ function kindLabel(note: Note): string {
   }
 }
 
-/**
- * What a `[[link]]` brings in: the name and description of the note and how to open it, never its
- * content. An expired note gets a warning, the name of its when-expired note and how to read it anyway.
- */
 /** Escapes the control characters, C1 controls and line or paragraph separators as `\uXXXX`, so the line stays one line. */
 function escapeControls(text: string): string {
   return Array.from(text, (char) => {
@@ -61,6 +57,11 @@ function escapeControls(text: string): string {
   }).join("");
 }
 
+/**
+ * What a `[[link]]` brings in: the name and description of the note and how to open it, never its
+ * content. An expired note gets a warning, the name of its when-expired note and how to read it anyway.
+ * Control characters in it are escaped.
+ */
 export function describeLink(target: WikilinkTarget, options: DescribeLinkOptions): string {
   return escapeControls(describeLinkText(target, options));
 }
