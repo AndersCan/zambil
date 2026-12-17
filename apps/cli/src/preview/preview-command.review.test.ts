@@ -7,8 +7,11 @@ import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const BODY = "Deploy with the blue script.";
 
-/** A memory notes repo at /repo with one note `deploy.md`, and a working folder: this test's own folder, read only. */
-function scenario(workingFolder = import.meta.dirname) {
+/** The folders that exist in this test: only the working folder. Nothing is read from the disk. */
+const folders = new Set(["/work"]);
+
+/** A memory notes repo at /repo with one note `deploy.md`, and a working folder in the fake folder set. */
+function scenario(workingFolder = "/work") {
   return {
     repo: "/repo",
     environment: {
@@ -41,6 +44,7 @@ async function run(args: string[], options: RunOptions = {}) {
     },
     now: new Date("2026-12-09T12:00:00Z"),
     files: setup.files,
+    isFolder: (folder) => folders.has(folder),
   });
   return { stdout, stderr };
 }
