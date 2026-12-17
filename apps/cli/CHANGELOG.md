@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0
+
+<sub>2026-12-17</sub>
+
+- _(minor)_
+  A note with `values: true` holds one value under each heading. A link such as `[[models#workhorse]]` shows that value in place of the link, and `zambil check` reports bad values and links to keys that do not exist.
+- _(patch)_
+  A note named with `z:<name>` that is too long for the hook now tells the agent to load it now, instead of offering it as optional.
+- _(patch)_
+  The `<zambil-note>` tag no longer gives the path of the note file. The agent opens a note with `zambil load` and not as a file.
+- _(patch)_
+  The commands that the hook prints for the agent, such as `zambil load <name>`, leave out `--repo <path>` when `ZAMBIL_REPO` or the user config file already names the same repo. The agent then opens notes with `zambil load` and not as files.
+- _(patch)_ Control characters in a link target are escaped in its Links echo.
+- _(patch)_ `zambil preview` checks the `--cwd` folder through the command's options, so its unit tests no longer read the disk.
+
 ## 0.8.0
 
 <sub>2026-12-14</sub>
