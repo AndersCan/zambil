@@ -1,6 +1,6 @@
 # @zambil/claude-code
 
-The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, and the adapter adds the notes that apply to the context of the agent. `docs/notes.md` in the root of the repo describes the note format.
+The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, and the adapter adds the notes that apply to the context of the agent. The [note format](../../apps/docs/src/content/docs/reference/notes.md) describes the note format.
 
 ## What the hook adds
 
@@ -12,11 +12,11 @@ The Claude Code adapter of zambil. Claude Code runs `zambil hook` at each hook, 
 
 It adds the content of two kinds of note, and offers a third:
 
-1. Each current note whose `hooks` property names the hook that runs. A subagent starts with a context of its own and gets no `session-start` notes, so a note reaches it at `subagent-start` only when it names `subagent-start`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of `docs/notes.md`.
+1. Each current note whose `hooks` property names the hook that runs. A subagent starts with a context of its own and gets no `session-start` notes, so a note reaches it at `subagent-start` only when it names `subagent-start`. A note with `projects` or `paths` applies only when the `cwd` of the hook input is in that project or under that path. See the Scope section of [the note format](../../apps/docs/src/content/docs/reference/notes.md).
 2. At `UserPromptSubmit`, each note that the user names with `z:<name>` in the prompt. See [Name a note in a prompt](#name-a-note-in-a-prompt).
 3. At `UserPromptSubmit`, an offer for each current note whose description is similar to the prompt. See [Similar notes](#similar-notes).
 
-Everything that it adds is in tags, one block for each note. The Rendering section of `docs/notes.md` describes them. The tag gives the reason: `z`, `match`, or the hook name: `prompt`, `session-start` or `subagent-start`.
+Everything that it adds is in tags, one block for each note. The Rendering section of [the note format](../../apps/docs/src/content/docs/reference/notes.md) describes them. The tag gives the reason: `z`, `match`, or the hook name: `prompt`, `session-start` or `subagent-start`.
 
 zambil adds or offers each note once in a context. See [A note comes once in a context](#a-note-comes-once-in-a-context).
 

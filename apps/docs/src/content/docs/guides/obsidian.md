@@ -1,6 +1,30 @@
-# zambil and Obsidian
+---
+title: Use an Obsidian vault
+---
 
-Obsidian is a Markdown editor that works on a folder of notes, a vault. The notes folder of zambil can be a vault, or a folder in a vault. The root [`README.md`](../README.md#use-an-obsidian-vault-that-you-have) tells you how to connect a vault that you already use.
+Obsidian is a Markdown editor that works on a folder of notes, a vault. The notes folder of zambil can be a vault, or a folder in a vault.
+
+## Connect a vault
+
+zambil reads the same properties, tags, links and embeds as Obsidian. It skips `.obsidian` and the other folders that start with `.`. You can connect a vault in two ways.
+
+To keep the zambil notes in one folder of the vault, run:
+
+```sh
+zambil init ~/vault/zambil
+```
+
+Use the path of your vault in place of `~/vault`. zambil reads only the `zambil` folder, and writes the starter note there. Your other notes stay out of the sessions. In Obsidian, keep the vault open as before. The notes show in its `zambil` folder.
+
+To use the whole vault, run `zambil init ~/vault`. zambil writes no starter note and changes no file in a folder that has files. So no line comes at the start of a session. To make sure that it works, type `z:<name>` with the name of one of your notes in a prompt. If the name has spaces, write it in brackets, for example `z:[[Meeting notes]]`. The agent then answers with what the note says. A note reaches the agent only in the [three ways](/zambil/guides/write-notes/) that zambil knows. If a daily note has no `hooks` and no `description`, only `z:<name>` brings it to the agent.
+
+zambil needs a unique name for each note in the whole folder. Obsidian allows the same name in two folders, but zambil reports it as an error:
+
+```text
+Daily/launch.md: error: the name "launch" is used by 2 notes: Daily/launch.md, Projects/launch.md
+```
+
+`zambil init` still connects the hooks, and it lists each error. Rename one of the two notes, and then run `zambil init ~/vault` again.
 
 ## Find the notes for a hook
 
@@ -19,7 +43,7 @@ The searches above were last checked in Obsidian 1.15.1 with the names that zamb
 
 ## Links and names
 
-`docs/notes.md` describes how zambil reads links, aliases and names in [Names](notes.md#names). Two differences from Obsidian matter most. zambil needs a unique name for each note in the whole folder. A `[[link]]` that uses an alias works in zambil, but Obsidian cannot follow it, so write `[[deploy|ship]]`.
+The [note format](/zambil/reference/notes/#names) describes how zambil reads links, aliases and names. Two differences from Obsidian matter most. zambil needs a unique name for each note in the whole folder. A `[[link]]` that uses an alias works in zambil, but Obsidian cannot follow it, so write `[[deploy|ship]]`.
 
 An attachment, such as `![[diagram.png]]`, `[[spec.pdf]]` or `![[board.canvas]]`, is not added. zambil shows only notes, so it says that the link is a file.
 
@@ -80,7 +104,7 @@ vault/
     deploy.md
 ```
 
-Run `zambil init ~/vault/zambil`, as in the [README](../README.md#use-an-obsidian-vault-that-you-have). In Obsidian, open Settings, then Core plugins, then Templates, and set "Template folder location" to `Templates`. Then run "Templates: Insert template" in a new note in the `zambil` folder. The template might look like this:
+Run `zambil init ~/vault/zambil`, as in [Connect a vault](#connect-a-vault). In Obsidian, open Settings, then Core plugins, then Templates, and set "Template folder location" to `Templates`. Then run "Templates: Insert template" in a new note in the `zambil` folder. The template might look like this:
 
 ```markdown
 ---
