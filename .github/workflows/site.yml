@@ -1,4 +1,4 @@
-# Builds the landing page in apps/site and publishes it to GitHub Pages on every push to main.
+# Builds the docs site in apps/docs, with the recorded session of apps/site at /demo/, and publishes it to GitHub Pages on every push to main.
 # On a pull request it also records the demo again, so a change to what zambil prints cannot leave the page behind.
 name: site
 
@@ -43,13 +43,13 @@ jobs:
         if: github.event_name == 'pull_request'
         run: node apps/site/src/record-demo.ts && git diff --exit-code apps/site/src/demo.json
 
-      - name: Build the page
-        run: node apps/site/src/build.ts
+      - name: Build the docs
+        run: pnpm --filter @zambil/docs build
 
       - if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: apps/site/dist
+          path: apps/docs/dist
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

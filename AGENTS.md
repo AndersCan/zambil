@@ -1,6 +1,6 @@
 # zambil
 
-zambil has six packages: `packages/core` reads a configuration repo of notes, `packages/embed` is the similarity search, `packages/core/src/harness.ts` is the contract between zambil and a harness (an agent program), `packages/claude-code`, `packages/opencode` and `packages/pi` are the adapters for three harnesses, and `apps/cli` is the `zambil` command. The engine that picks the notes for a hook is in `apps/cli/src/hook-engine`, and `apps/cli/src/harness.ts` is the only file in the CLI that names a harness. `docs/notes.md` is the contract for the note format. This file tells you how to set up, test and change the repo. It is written for a task that has no other context.
+zambil has six packages: `packages/core` reads a configuration repo of notes, `packages/embed` is the similarity search, `packages/core/src/harness.ts` is the contract between zambil and a harness (an agent program), `packages/claude-code`, `packages/opencode` and `packages/pi` are the adapters for three harnesses, and `apps/cli` is the `zambil` command. The engine that picks the notes for a hook is in `apps/cli/src/hook-engine`, and `apps/cli/src/harness.ts` is the only file in the CLI that names a harness. `apps/docs/src/content/docs/reference/notes.md` is the contract for the note format. This file tells you how to set up, test and change the repo. It is written for a task that has no other context.
 
 `vision.md` says what zambil is for and how to make trade-offs. Read it before you make a design decision. If a section of it is still empty, the maintainer did not decide that part yet.
 
@@ -33,8 +33,9 @@ The repo is a pnpm workspace (one repo with many packages).
 - `apps/<name>/` holds a program that runs, for example a web app or a CLI.
 - `packages/<name>/` holds a library that apps import.
 - `scripts/` holds tests and scripts for the repo itself.
+- `apps/docs` is the docs site (Astro Starlight); its pages are in `apps/docs/src/content/docs`, and `pnpm --filter @zambil/docs build` builds it.
 
-Each package has its own `package.json`. Its name is `@zambil/<name>`, and the name must be different from all other names in `apps/` and `packages/`. It has `"private": true` and `"type": "module"`. The one exception is `apps/cli`: it is the public npm package `zambil`. Its README tells how it is bundled. Put each test next to its code: `parse-order.test.ts` beside `parse-order.ts`. The root `pnpm test` finds it. You do not add a test script to the package.
+Each package has its own `package.json`. Its name is `@zambil/<name>`, and the name must be different from all other names in `apps/` and `packages/`. It has `"private": true` and `"type": "module"`. The one exception is `apps/cli`: it is the public npm package `zambil`. `docs/cli.md` tells how it is bundled. Put each test next to its code: `parse-order.test.ts` beside `parse-order.ts`. The root `pnpm test` finds it. You do not add a test script to the package.
 
 Each folder in `apps/` and `packages/` is its own Vitest project. A package can need its own test configuration, for example a DOM environment or a setup file. Then put a `vite.config.ts` in the folder of that package. The root `pnpm test` uses it for the tests in that folder. Only the `test` part of that file is used. A lint rule for one folder goes in the root `vite.config.ts`, as an entry in `lint.overrides` with `files: ["packages/<name>/**"]`.
 

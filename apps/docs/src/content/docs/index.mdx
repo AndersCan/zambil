@@ -1,0 +1,76 @@
+---
+title: zambil
+description: Give your coding agent the right notes at the right time.
+template: splash
+hero:
+  tagline: Give your coding agent the right notes at the right time. You keep them in a folder of Markdown files that you own, and the same folder opens in Obsidian.
+  actions:
+    - text: Quick start
+      link: /zambil/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: Watch a session
+      link: /zambil/demo/
+      variant: secondary
+    - text: GitHub
+      link: https://github.com/AndersCan/zambil
+      variant: minimal
+      icon: external
+---
+
+import { Card, CardGrid, LinkCard } from "@astrojs/starlight/components";
+
+## What it does
+
+zambil gives an AI agent the right notes at the right time. You keep the notes in a folder of Markdown files that you own, and zambil adds the ones that apply to each session of the harness that you use.
+
+## How a note reaches the agent
+
+A note is a Markdown file in the notes folder. The filename without `.md` is the name of the note. This is a note, `shell-style.md`:
+
+```markdown
+---
+description: How to write shell commands in my projects.
+---
+
+Quote every path. Use `set -euo pipefail` in scripts.
+```
+
+A note reaches the agent in three ways:
+
+- You type `z:<name>` in a prompt, for example `Fix the backup script the way z:shell-style says`.
+- The note names a hook in its `hooks` property. A hook is a moment in a session where the harness runs a command. With `hooks: [session-start]`, the note reaches the agent at the start of each session. A subagent gets it only if the note names `subagent-start` too.
+- The description of the note, or one of its `triggers`, is similar to your prompt. So is its name or one of its `aliases`, when a word of your prompt is very close to it. Then the agent gets only an offer: the description and a `zambil load` command. The agent runs it if the note fits the task. The harness asks you to allow it.
+
+<CardGrid>
+  <LinkCard
+    title="Quick start"
+    href="/zambil/quick-start/"
+    description="Install zambil, set it up, and check the first note."
+  />
+  <LinkCard
+    title="Write notes"
+    href="/zambil/guides/write-notes/"
+    description="Ask the agent for a note, or write one yourself."
+  />
+  <LinkCard
+    title="Harnesses"
+    href="/zambil/guides/harnesses/"
+    description="Claude Code, OpenCode and Pi."
+  />
+  <LinkCard
+    title="Obsidian vault"
+    href="/zambil/guides/obsidian/"
+    description="Use a vault that you already have."
+  />
+  <LinkCard
+    title="Note format reference"
+    href="/zambil/reference/notes/"
+    description="Every property of a note."
+  />
+  <LinkCard
+    title="Commands reference"
+    href="/zambil/reference/commands/"
+    description="The zambil commands and their flags."
+  />
+</CardGrid>

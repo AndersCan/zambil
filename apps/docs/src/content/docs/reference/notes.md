@@ -1,4 +1,7 @@
-# Notes
+---
+title: Note format
+description: "The format of a zambil note: its properties, expiry, skills, scripts, agents, links and embeds."
+---
 
 A note is a Markdown file in your configuration repo. zambil reads the notes and adds the matching ones to the context of an agent. This file is the contract for the note format. The code in `packages/core` follows it, and each later feature follows it too.
 
