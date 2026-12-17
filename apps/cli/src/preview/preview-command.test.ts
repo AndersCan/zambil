@@ -1,13 +1,15 @@
 import { describe, expect, test } from "vite-plus/test";
-import { basename, dirname } from "node:path";
 import { previewCommand, runPreviewCommand } from "./preview-command.ts";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 
 const USAGE_LINE = "Usage: zambil preview [--repo <path>] [--cwd <folder>] [--] <prompt>...";
 const TOOK = /\nTook \d+ ms, \d+ ms of it to find similar notes\.\n$/;
 
-/** A memory notes repo at /repo with one note, and a working folder that exists: this test's own folder, read only. */
-function createScenario(workingFolder = import.meta.dirname) {
+/** The folders that exist in this test: the working folder and one folder under it. Nothing is read from the disk. */
+const folders = new Set(["/work", "/work/app"]);
+
+/** A memory notes repo at /repo with one note, and a working folder that exists in the fake folder set. */
+function createScenario(workingFolder = "/work") {
   return {
     repo: "/repo",
     workingFolder,
@@ -46,6 +48,7 @@ async function run(scenario: Scenario, options: RunOptions) {
     },
     now: new Date("2026-12-09T12:00:00Z"),
     files: scenario.files,
+    isFolder: (folder) => folders.has(folder),
   });
   return { code, stdout, stderr };
 }
@@ -74,12 +77,12 @@ describe("zambil preview command", () => {
   });
 
   test("--cwd with a relative folder resolves against the working folder", async () => {
-    const scenario = createScenario(dirname(import.meta.dirname));
+    const scenario = createScenario("/work");
     const relative = await run(scenario, {
-      args: ["--cwd", basename(import.meta.dirname), "--repo", scenario.repo, "fix"],
+      args: ["--cwd", "app", "--repo", scenario.repo, "fix"],
     });
     const absolute = await run(scenario, {
-      args: ["--cwd", import.meta.dirname, "--repo", scenario.repo, "fix"],
+      args: ["--cwd", "/work/app", "--repo", scenario.repo, "fix"],
     });
     expect({ code: relative.code, stdout: relative.stdout.replace(/Took .*\n$/, "") }).toEqual({
       code: absolute.code,
@@ -90,7 +93,7 @@ describe("zambil preview command", () => {
 
   test("a prompt with only --cwd and no words still reports the empty prompt before the folder", async () => {
     const scenario = createScenario();
-    const result = await run(scenario, { args: ["--cwd", import.meta.dirname] });
+    const result = await run(scenario, { args: ["--cwd", "/work/app"] });
     expect(result).toEqual({
       code: 2,
       stdout: "",
@@ -106,6 +109,18 @@ describe("zambil preview command", () => {
       stdout: result.stdout,
       stderrEndsWithUsage: result.stderr.endsWith(`\n${USAGE_LINE}\n`),
     }).toEqual({ code: 2, stdout: "", stderrEndsWithUsage: true });
+  });
+
+  test("a --cwd folder that does not exist gives the not-a-folder error with exit 2", async () => {
+    const scenario = createScenario();
+    const result = await run(scenario, {
+      args: ["--cwd", "/work/missing", "--repo", scenario.repo, "fix"],
+    });
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
+      code: 2,
+      stdout: "",
+      stderr: expect.stringContaining("/work/missing is not a folder."),
+    });
   });
 
   test("a repo that cannot be opened writes nothing to standard output", async () => {

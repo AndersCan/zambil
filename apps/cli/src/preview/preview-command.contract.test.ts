@@ -24,8 +24,11 @@ function stripTook(text: string): string {
   return text.replace(/Took .*\n$/, "");
 }
 
-/** A memory notes repo at /repo with one note `deploy.md`, and a working folder that exists: this test's own folder, read only. */
-function createScenario(workingFolder = import.meta.dirname) {
+/** The folders that exist in this test: only the working folder. Nothing is read from the disk. */
+const folders = new Set(["/work"]);
+
+/** A memory notes repo at /repo with one note `deploy.md`, and a working folder in the fake folder set. */
+function createScenario(workingFolder = "/work") {
   return {
     repo: "/repo",
     workingFolder,
@@ -60,6 +63,7 @@ async function run(scenario: Scenario, options: RunOptions) {
     },
     now: new Date("2026-12-09T12:00:00Z"),
     files: scenario.files,
+    isFolder: (folder) => folders.has(folder),
   });
   return { code, stdout, stderr };
 }
@@ -145,7 +149,7 @@ describe("zambil preview contract", () => {
 
   test("a --cwd that names a file, not a folder, gives the not-a-folder error with exit 2", async () => {
     const scenario = createScenario();
-    const filePath = import.meta.filename;
+    const filePath = "/work/deploy.md";
     const result = await run(scenario, {
       args: ["--cwd", filePath, "--repo", scenario.repo, "fix"],
     });
