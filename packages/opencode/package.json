@@ -2,6 +2,7 @@
   "name": "@zambil/opencode",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./harness": "./src/harness.ts",
