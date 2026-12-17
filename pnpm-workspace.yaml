@@ -19,7 +19,7 @@ catalog:
   "@types/node": ^24
   happy-dom: ^21.0.4
   "@varlock/bumpy": 1.19.0
-  js-yaml: 5.5.0
+  js-yaml: 5.6.0
   onnxruntime-node: 1.31.1
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
