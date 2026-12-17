@@ -37,6 +37,7 @@ function clock(): number {
  */
 export async function runPreviewCommand(options: CommandRunOptions): Promise<ExitCode> {
   const { output, config } = options;
+  const isFolder = options.isFolder ?? unsafeIsFolder;
   const parsed = parseCommandArgs({
     args: options.args,
     options: previewOptions,
@@ -53,7 +54,7 @@ export async function runPreviewCommand(options: CommandRunOptions): Promise<Exi
   }
   const flag = parsed.value.values.repo;
   const folder = path.resolve(config.environment.workingFolder, parsed.value.values.cwd ?? "");
-  if (!unsafeIsFolder(folder)) {
+  if (!isFolder(folder)) {
     output.error(`zambil preview: ${folder} is not a folder.\n${usage}\n`);
     return 2;
   }

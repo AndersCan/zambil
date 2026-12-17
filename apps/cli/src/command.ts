@@ -27,6 +27,8 @@ export interface CommandRunOptions {
   now: Date;
   /** Where the configuration repo is read from. The real disk unless a test passes a memory repo. */
   files?: RepoFiles;
+  /** Whether a path names an existing folder. The real disk unless a test passes a fake. */
+  isFolder?: (folder: string) => boolean;
 }
 
 /** `user`: a person runs it. `agent`: only the agent or a hook runs it, so the help lists it apart. */
