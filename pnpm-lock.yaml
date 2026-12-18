@@ -242,8 +242,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     js-yaml:
-      specifier: 5.5.0
-      version: 5.5.0
+      specifier: 5.6.0
+      version: 5.6.0
     onnxruntime-node:
       specifier: 1.31.1
       version: 1.31.1
@@ -275,7 +275,7 @@ importers:
         version: 1.19.0
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.6.0
       typescript:
         specifier: 'catalog:'
         version: 5.9.3
@@ -290,7 +290,7 @@ importers:
     dependencies:
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.6.0
       onnxruntime-node:
         specifier: 'catalog:'
         version: 1.31.1
@@ -348,7 +348,7 @@ importers:
     dependencies:
       js-yaml:
         specifier: 'catalog:'
-        version: 5.5.0
+        version: 5.6.0
 
   packages/embed:
     dependencies:
@@ -2434,8 +2434,8 @@ packages:
     resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
-  js-yaml@5.5.0:
-    resolution: {integrity: sha512-paNr4LFIFPjeeSmwNYdrb8FafLLG/Cr2Af3GjbsHJ5CxIjH4r0c2emlmRdAtpPAieP1gRVzk6buBbVP5gBMGAg==}
+  js-yaml@5.6.0:
+    resolution: {integrity: sha512-fF1WnlbTX3gxmLf3gjj8qXnXFVMA1E7UcYQeUhI+FwyvAVE5kxaGqJWBIqBVyyxItIGfo3wU3xRzBJxR6iSG1g==}
     hasBin: true
 
   jsonc-parser@3.3.1:
@@ -3094,10 +3094,6 @@ packages:
   tinyclip@1.0.3:
     resolution: {integrity: sha512-nTv2raKFMzGG6JJp0lpNDsRPdfFE6UHlu2rVEjXo8vkx1ZS3LW2CVXqIaLu8xZlu+6tbFs9V58Qc/Jmk/Ii7wA==}
     engines: {node: ^16.14.0 || >= 17.3.0}
-
-  tinyexec@1.4.0:
-    resolution: {integrity: sha512-PV6lIcJQh57aFeJDwx16JNHmgFRh5xguzallrDW1qe8nAghYgr5MKz2K5k7wEyV/ygZhdnIAP8+HZSarHPBCsg==}
-    engines: {node: '>=18'}
 
   tinyexec@1.5.1:
     resolution: {integrity: sha512-ncVVchJeBcLMSNzA59tp8kx2Z6KYoQxMexzwWxBAA5NctPBN2iJxAlfRAgIGAnnTCevY3MPO0MA2aPE070LYfw==}
@@ -5361,7 +5357,7 @@ snapshots:
     dependencies:
       argparse: 2.0.1
 
-  js-yaml@5.5.0:
+  js-yaml@5.6.0:
     dependencies:
       argparse: 3.0.4
 
@@ -6507,8 +6503,6 @@ snapshots:
 
   tinyclip@1.0.3: {}
 
-  tinyexec@1.4.0: {}
-
   tinyexec@1.5.1: {}
 
   tinyglobby@0.2.17:
@@ -6735,7 +6729,7 @@ snapshots:
       picomatch: 4.0.7
       std-env: 4.3.0
       tinybench: 6.2.5
-      tinyexec: 1.4.0
+      tinyexec: 1.5.1
       tinyglobby: 0.2.17
       vite: '@voidzero-dev/vite-plus-core@8.3.8001(@types/node@24.19.4)(typescript@5.9.3)(yaml@2.9.1)'
       why-is-node-running: 3.2.1
