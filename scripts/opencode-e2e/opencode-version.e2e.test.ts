@@ -34,7 +34,7 @@ describe("isRequiredOpenCode", () => {
     expect(Date.now() - started).toBeLessThan(10_000);
   }, 30_000);
 
-  test.runIf(config.inCi)(
+  test.runIf(config.proofRequired)(
     "CI has the OpenCode version that the proof needs, so the proof cannot skip",
     () => {
       expect(isRequiredOpenCode(config.opencodeBin)).toEqual(true);

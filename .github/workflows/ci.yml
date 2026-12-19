@@ -127,6 +127,9 @@ jobs:
 
       - name: Test
         run: pnpm test
+        env:
+          # Without OpenCode installed the proof skips; skip tells the version guard that is expected.
+          OPENCODE_PROOF: ${{ (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'opencode')) && 'required' || 'skip' }}
 
   install:
     name: install (${{ matrix.os }}, Node ${{ matrix.node }})

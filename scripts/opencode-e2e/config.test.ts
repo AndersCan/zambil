@@ -1,17 +1,21 @@
 import { describe, expect, test } from "vite-plus/test";
-import { isCi } from "./config.ts";
+import { isProofRequired } from "./config.ts";
 
-describe("isCi", () => {
+describe("isProofRequired", () => {
   test("is true only when CI is the string true", () => {
-    expect(isCi({ CI: "true" })).toEqual(true);
+    expect(isProofRequired({ CI: "true" })).toEqual(true);
   });
 
   test("is false when CI is set to anything else", () => {
-    expect(isCi({ CI: "false" })).toEqual(false);
-    expect(isCi({ CI: "1" })).toEqual(false);
+    expect(isProofRequired({ CI: "false" })).toEqual(false);
+    expect(isProofRequired({ CI: "1" })).toEqual(false);
   });
 
   test("is false when CI is unset", () => {
-    expect(isCi({})).toEqual(false);
+    expect(isProofRequired({})).toEqual(false);
+  });
+
+  test("is false in CI when OPENCODE_PROOF is skip", () => {
+    expect(isProofRequired({ CI: "true", OPENCODE_PROOF: "skip" })).toEqual(false);
   });
 });
