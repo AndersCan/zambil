@@ -119,7 +119,10 @@ jobs:
       - name: Format, lint and typecheck
         run: pnpm run check
 
+      # The OpenCode end-to-end files (~8 min) skip without OpenCode on PATH. They run on main, nightly,
+      # on dispatch, and on a pull request with the `opencode` label (label, then push or re-run).
       - name: Install OpenCode for the end-to-end proof
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'opencode')
         run: npm install -g opencode-ai@1.19.6
 
       - name: Test
