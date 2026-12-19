@@ -88,7 +88,7 @@ If your change is in `apps/cli` (except its root `README.md` and `CHANGELOG.md`)
 
 Run `pnpm run ready`. CI runs `pnpm run check` and `pnpm test` on each pull request and on each push to `main`. If CI fails, the PR does not land.
 
-CI also runs `node scripts/install-smoke.ts` on Linux and macOS. It packs the npm package from your working tree, installs it with npm and with pnpm in temporary home folders, and runs it. Run it after you change `apps/cli/package.json`, `apps/cli/vite.config.ts`, a runtime dependency, or code that finds a file next to its own source. It downloads the dependencies and the model.
+CI also runs `node scripts/install-smoke.ts`: on Linux for each pull request, and on macOS nightly, on manual dispatch, or on a pull request with the `macos` label. It packs the npm package from your working tree, installs it with npm and with pnpm in temporary home folders, and runs it. Run it after you change `apps/cli/package.json`, `apps/cli/vite.config.ts`, a runtime dependency, or code that finds a file next to its own source. It downloads the dependencies and the model.
 
 `install.sh` only tells users of earlier versions how to switch to the npm package. Do not add install steps to it.
 
