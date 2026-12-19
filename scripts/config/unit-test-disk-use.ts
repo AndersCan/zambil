@@ -34,9 +34,20 @@ export function isUnitTestPath(path: string): boolean {
  * it until the line with its closing backtick; code after that backtick (and an optional `;`) is kept.
  */
 function codeOnly(text: string): string {
-  let inTemplate = false;
+  let state: EndState = { inTemplate: false, inComment: false };
   const kept = text.split("\n").map((line) => {
-    if (inTemplate) {
+    if (state.inComment) {
+      // Inside a block comment opened on an earlier line: text up to the closing `*/` is not code.
+      const close = line.indexOf("*/");
+      if (close < 0) {
+        return " ".repeat(line.length);
+      }
+      const restStart = close + 2;
+      const tail = line.slice(restStart);
+      state = endState(tail);
+      return " ".repeat(restStart) + tail;
+    }
+    if (state.inTemplate) {
       // Inside a template literal opened on an earlier line: text up to the closing backtick is not code.
       const close = firstBacktick(line);
       if (close < 0) {
@@ -44,23 +55,23 @@ function codeOnly(text: string): string {
       }
       const restStart = close + 1 + (line[close + 1] === ";" ? 1 : 0);
       const tail = line.slice(restStart);
-      inTemplate = endsInTemplate(tail);
+      state = endState(tail);
       return " ".repeat(restStart) + tail;
     }
     if (!/^\s*["'`]/.test(line)) {
-      inTemplate = endsInTemplate(line);
+      state = endState(line);
       return line;
     }
     const literal = /^\s*(["'`])(?:\\.|(?!\1)[^\\])*\1;?/.exec(line);
     if (literal) {
-      inTemplate = endsInTemplate(line.slice(literal[0].length));
+      state = endState(line.slice(literal[0].length));
       return " ".repeat(literal[0].length) + line.slice(literal[0].length);
     }
     /**
      * A line led by a quote with no closing quote is blanked whole and opens nothing. A line led by a
      * backtick with no closing backtick opens a template literal: none of it is code.
      */
-    inTemplate = line.trimStart().startsWith("`");
+    state = { inTemplate: line.trimStart().startsWith("`"), inComment: false };
     return " ".repeat(line.length);
   });
   return kept.join("\n");
@@ -78,11 +89,18 @@ function firstBacktick(line: string): number {
   return -1;
 }
 
+/** Whether a line ends inside a template literal or a block comment that it opened. */
+interface EndState {
+  inTemplate: boolean;
+  inComment: boolean;
+}
+
 /**
- * True when a line that starts outside a template literal ends inside one. Inside a template, quotes are
- * plain text and only an unescaped backtick closes it; outside, a backtick opens one and quotes hide backticks.
+ * The state a line that starts outside a template literal and outside a block comment ends in. Inside a
+ * template, quotes are plain text and only an unescaped backtick closes it; outside, a backtick opens one,
+ * quotes hide backticks, and a block comment hides everything up to its `*\/`, even a backtick.
  */
-function endsInTemplate(line: string): boolean {
+function endState(line: string): EndState {
   let inTemplate = false;
   let quote = "";
   // The last code character outside strings and templates, used to tell a regex literal from a division.
@@ -93,8 +111,17 @@ function endsInTemplate(line: string): boolean {
     const c = line.charAt(i);
     const isComment = !inTemplate && !quote && isCommentStart(line, { index: i });
     if (isComment) {
-      // A line comment or block comment: the rest of the line is not code.
-      break;
+      if (line.charAt(i + 1) === "/") {
+        // A line comment: the rest of the line is not code.
+        break;
+      }
+      const close = line.indexOf("*/", i + 2);
+      if (close < 0) {
+        return { inTemplate: false, inComment: true };
+      }
+      // A closed block comment is skipped like a space.
+      i = close + 1;
+      continue;
     }
     if (inTemplate) {
       if (c === "\\") {
@@ -131,7 +158,7 @@ function endsInTemplate(line: string): boolean {
       word = /[\w$]/.test(c) ? word + c : "";
     }
   }
-  return inTemplate;
+  return { inTemplate, inComment: false };
 }
 
 interface IsCommentStartOptions {
