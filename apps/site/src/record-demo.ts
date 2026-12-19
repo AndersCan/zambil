@@ -19,6 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Either, left, right } from "@zambil/core/either";
 import { type Demo, tidyOutput } from "./demo.ts";
+import { demoEnvironment } from "./demo-env.ts";
 import { parseHookAnswer } from "./parse-hook-answer.ts";
 
 const PROMPT = "deploy the shop tonight, and write the script the way z:shell-style says";
@@ -65,12 +66,7 @@ interface RecordOptions {
 
 function record(repo: string, options: RecordOptions): Either<string, Demo> {
   // The temporary repo is the default repo, so printed commands leave out --repo.
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    ZAMBIL_REPO: repo,
-    HOME: options.home,
-    XDG_CONFIG_HOME: join(options.home, "config"),
-  };
+  const env = demoEnvironment(process.env, repo, options.home);
   zambil(["index"], { input: "", env });
   const promptContext = tidyOutput(
     zambil(["preview", "--cwd", repo, "--", PROMPT], { input: "", env }),
