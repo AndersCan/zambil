@@ -345,7 +345,11 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
       `The frontmatter of ${path} does not parse, so zambil cannot keep its properties. Fix it by hand first.`,
     );
   }
-  const { edits, content: newContent } = options.changes;
+  const { edits: changedEdits, content: newContent } = options.changes;
+  const eol = target.oldText?.includes("\r\n") ? "\r\n" : "\n";
+  const edits = changedEdits.map((edit) =>
+    edit.kind === "set" ? { ...edit, text: edit.text.replace(/\r?\n/g, eol) } : edit,
+  );
   const yaml = editFrontmatter(old.frontmatter ?? "", { edits });
   const written = readFrontmatter(yaml);
   const expected = expectedProperties(oldProperties.value, { edits });
@@ -359,8 +363,8 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
   const needsFrontmatter =
     yaml !== "" || old.frontmatter !== undefined || delimiterLine.test(content);
   if (!needsFrontmatter) return right(content);
-  const separated = newContent === undefined ? content : `\n${content}`;
-  return right(`---\n${yaml}---\n${separated}`);
+  const separated = newContent === undefined ? content : `${eol}${content}`;
+  return right(`---${eol}${yaml}---${eol}${separated}`);
 }
 
 interface ReviewOptions {
