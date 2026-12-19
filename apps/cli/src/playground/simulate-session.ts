@@ -10,6 +10,8 @@ import type { NoteScore } from "@zambil/embed/score-notes";
 import { offerKey } from "../hook-engine/session/shown-notes.ts";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
+import { bareReadsRepo } from "../hook/bare-reads-repo.ts";
+import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /** The notes that the context already holds, and where the agent works. */
 export interface FindSimilarOptions {
@@ -26,11 +28,12 @@ export interface SimilarFound {
 /** Finds the notes similar to a prompt. It never rejects: a failure is a `problem` with no matches. */
 export type FindSimilar = (prompt: string, options: FindSimilarOptions) => Promise<SimilarFound>;
 
-/** The steps to replay, the clock, where the agent works (`undefined`: none), and how to find similar notes. */
+/** The steps to replay, the clock, where the agent works (`undefined`: none), the user's environment, and how to find similar notes. */
 export interface SimulateSessionOptions {
   steps: PlaygroundStep[];
   now: Date;
   place: ProjectPlace | undefined;
+  environment: UserEnvironment;
   findSimilar: FindSimilar;
 }
 
@@ -39,6 +42,7 @@ interface HookRun {
   shown: ShownNotes;
   now: Date;
   place: ProjectPlace | undefined;
+  environment: UserEnvironment;
   similarNotes?: Note[];
 }
 
@@ -54,7 +58,12 @@ const offerPrefix = offerKey("");
 const sources = { "session-start": "startup", compact: "compact" } as const;
 
 function runHook(repo: ConfigurationRepo, run: HookRun): HookAnswer {
-  const hook: AnswerHookOptions = { input: run.input, now: run.now, shown: run.shown };
+  const hook: AnswerHookOptions = {
+    input: run.input,
+    now: run.now,
+    shown: run.shown,
+    bareReadsRepo: bareReadsRepo(repo.root, run.environment),
+  };
   if (run.place !== undefined) hook.place = run.place;
   if (run.similarNotes !== undefined) hook.similarNotes = run.similarNotes;
   return answerHook(repo, hook);
@@ -117,7 +126,7 @@ export async function simulateSession(
   options: SimulateSessionOptions,
 ): Promise<PlaygroundTurn[]> {
   const names = noteNames(repo);
-  const common = { now: options.now, place: options.place };
+  const common = { now: options.now, place: options.place, environment: options.environment };
   const turns: PlaygroundTurn[] = [];
   let main: ShownNotes = {};
   for (const step of options.steps) {

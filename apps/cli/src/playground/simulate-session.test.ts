@@ -4,8 +4,10 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { loadRepo } from "@zambil/core/load-repo";
 import type { PlaygroundStep } from "@zambil/host/host-types";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 const now = new Date(2026, 10, 27, 9, 0);
+const environment: UserEnvironment = { home: "/home/ada", workingFolder: "/" };
 
 const notes = {
   "greet.md": "---\ndescription: Greets the user.\nhooks: session-start\n---\nSay hello.\n",
@@ -28,6 +30,7 @@ describe("simulateSession", () => {
   test("no steps give no turns", async () => {
     const repo = loadTestRepo();
     const turns = await simulateSession(repo, {
+      environment,
       steps: [],
       now,
       place: undefined,
@@ -44,6 +47,7 @@ describe("simulateSession", () => {
       { kind: "compact" },
     ];
     const turns = await simulateSession(repo, {
+      environment,
       steps,
       now,
       place: undefined,
@@ -68,6 +72,7 @@ describe("simulateSession", () => {
         problem: undefined,
       });
     const turns = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "prompt", prompt: "rebase" }],
       now,
       place: undefined,
@@ -85,6 +90,7 @@ describe("simulateSession", () => {
   test("a section recall names its note, not the section", async () => {
     const repo = loadTestRepo();
     const turns = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "prompt", prompt: "read z:[[topic#part]] now" }],
       now,
       place: undefined,
@@ -96,12 +102,14 @@ describe("simulateSession", () => {
   test("an empty session-start after compact is the same as a fresh one", async () => {
     const repo = loadTestRepo();
     const fresh = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "session-start" }],
       now,
       place: undefined,
       findSimilar: noSimilar,
     });
     const afterCompact = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "prompt", prompt: "x" }, { kind: "compact" }],
       now,
       place: undefined,
@@ -119,6 +127,7 @@ describe("simulateSession", () => {
     const inside = { folder: `${home}/git/webshop/app`, projects: [], home };
     async function notesAt(place: typeof inside | undefined) {
       const turns = await simulateSession(repo, {
+        environment,
         steps: [{ kind: "session-start" }],
         now,
         place,
@@ -135,6 +144,7 @@ describe("simulateSession", () => {
     const findSimilar: FindSimilar = () =>
       Promise.resolve({ matches: [], problem: "no index yet" });
     const turns = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "prompt", prompt: "x" }],
       now,
       place: undefined,
@@ -152,6 +162,7 @@ describe("simulateSession", () => {
         "---\ndescription: For both.\nhooks:\n  - session-start\n  - subagent-start\n---\nBoth.\n",
     });
     const turns = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "session-start" }, { kind: "subagent-start" }],
       now,
       place: undefined,
@@ -160,12 +171,40 @@ describe("simulateSession", () => {
     expect(turns[1]?.notes).toEqual([{ name: "both", form: "content" }]);
   });
 
+  test("a prompt's missing-note warning leaves out --repo when a bare command reads the repo", async () => {
+    const repo = repoOf({ "topic.md": "---\ndescription: A topic.\n---\nBody.\n" });
+    async function contextOf(env: UserEnvironment): Promise<string | undefined> {
+      const turns = await simulateSession(repo, {
+        environment: env,
+        steps: [{ kind: "prompt", prompt: "z:deplyo" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      return turns[0]?.context;
+    }
+    function warning(list: string): string {
+      return [
+        '<zambil-note name="deplyo" reason="z">',
+        `Warning: zambil cannot show "deplyo", because no note has the name "deplyo". To find a note by a part of its name, run \`zambil list ${list}\`.`,
+        "</zambil-note>",
+      ].join("\n");
+    }
+    expect(await contextOf({ home: "/home/ada", workingFolder: "/", repo: "/repo" })).toEqual(
+      warning("<part of the name>"),
+    );
+    expect(await contextOf({ home: "/home/ada", workingFolder: "/" })).toEqual(
+      warning("<part of the name> --repo /repo"),
+    );
+  });
+
   test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
     const repo = repoOf({
       "Deploy.md":
         "---\ndescription: How to deploy.\naliases: [ship]\n---\n## Steps\nRun the deploy.\n",
     });
     const turns = await simulateSession(repo, {
+      environment,
       steps: [{ kind: "prompt", prompt: "Do z:ship#Steps now" }],
       now,
       place: undefined,
