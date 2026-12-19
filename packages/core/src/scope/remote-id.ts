@@ -25,7 +25,7 @@ function remoteId(url: string): string | undefined {
   const path = schemeUrl.exec(trimmed)?.groups?.path ?? scpUrl.exec(trimmed)?.groups?.path;
   if (path === undefined) return undefined;
   const parts = path
-    .replace(/\.git\/?$/, "")
+    .replace(/\.git\/?$/i, "")
     .split("/")
     .filter((part) => part !== "");
   if (parts.length < 2) return undefined;
