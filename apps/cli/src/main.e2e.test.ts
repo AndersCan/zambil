@@ -42,7 +42,11 @@ function helpInClone(options: CloneOptions): HelpRun {
     mkdirSync(join(clone, "apps/cli/node_modules/@zambil"), { recursive: true });
     symlinkSync(join(clone, "packages/core"), join(clone, "apps/cli/node_modules/@zambil/core"));
   }
-  const result = spawnSync(join(clone, "apps/cli/src/main.ts"), ["help"], { encoding: "utf8" });
+  const env = { ...process.env, NODE_NO_WARNINGS: "1" };
+  const result = spawnSync(join(clone, "apps/cli/src/main.ts"), ["help"], {
+    encoding: "utf8",
+    env,
+  });
   rmSync(clone, { recursive: true });
   const firstLine = (result.stderr.split("\n")[0] ?? "").replace(clone, "<clone>");
   return { status: result.status ?? undefined, firstLine };
