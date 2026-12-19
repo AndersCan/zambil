@@ -97,3 +97,7 @@ zambil/
 ├── docs/              # repo docs: releases, the CLI for developers
 └── scripts/           # repo checks and the install smoke test
 ```
+
+## License
+
+zambil is released under the [MIT license](LICENSE).

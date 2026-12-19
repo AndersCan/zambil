@@ -2,6 +2,7 @@
   "name": "@zambil/docs",
   "private": true,
   "description": "The zambil documentation site (Astro Starlight). `pnpm --filter @zambil/docs build` writes apps/docs/dist, with the recorded session of apps/site at /demo/.",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "astro dev",

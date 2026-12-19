@@ -2,6 +2,7 @@
   "name": "zambil",
   "version": "0.9.0",
   "description": "Give your coding agent the right notes at the right time.",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/AndersCan/zambil.git",
