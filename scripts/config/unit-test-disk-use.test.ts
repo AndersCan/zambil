@@ -99,3 +99,13 @@ test("accepts a unit test path and rejects e2e paths and other files", () => {
   expect(isUnitTestPath("apps/cli/e2e/install.test.ts")).toBe(false);
   expect(isUnitTestPath("packages/core/src/note/note.ts")).toBe(false);
 });
+
+test("a regex after return does not hide a later import", () => {
+  const text = [
+    "export function hasTick(s) {",
+    "  return /`/.test(s);",
+    "}",
+    'import fs from "fs";',
+  ].join("\n");
+  expect(diskUse(text)).toEqual(["fs"]);
+});

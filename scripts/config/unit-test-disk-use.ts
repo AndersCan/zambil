@@ -87,6 +87,8 @@ function endsInTemplate(line: string): boolean {
   let quote = "";
   // The last code character outside strings and templates, used to tell a regex literal from a division.
   let previous = "";
+  // The identifier word that ends at `previous`, or "" when the last code character is not a letter.
+  let word = "";
   for (let i = 0; i < line.length; i++) {
     const c = line.charAt(i);
     const isComment = !inTemplate && !quote && isCommentStart(line, { index: i });
@@ -100,6 +102,7 @@ function endsInTemplate(line: string): boolean {
       } else if (c === "`") {
         inTemplate = false;
         previous = "`";
+        word = "";
       }
     } else if (quote) {
       if (c === "\\") {
@@ -107,20 +110,25 @@ function endsInTemplate(line: string): boolean {
       } else if (c === quote) {
         quote = "";
         previous = '"';
+        word = "";
       }
     } else if (c === "\\") {
       i++;
       previous = "a";
-    } else if (c === "/" && regexMayStart(previous)) {
+      word = "";
+    } else if (c === "/" && regexMayStart(previous, word)) {
       i = regexEnd(line, { from: i + 1 });
       previous = ")";
+      word = "";
     } else if (c === '"' || c === "'") {
       quote = c;
       previous = '"';
+      word = "";
     } else if (c === "`") {
       inTemplate = true;
     } else if (c.trim() !== "") {
       previous = c;
+      word = /[\w$]/.test(c) ? word + c : "";
     }
   }
   return inTemplate;
@@ -136,9 +144,28 @@ function isCommentStart(line: string, options: IsCommentStartOptions): boolean {
   return line.charAt(options.index) === "/" && (next === "/" || next === "*");
 }
 
+/** Keywords after which an expression starts, so a slash after one starts a regex literal. */
+const keywordsBeforeExpression = new Set([
+  "return",
+  "typeof",
+  "case",
+  "do",
+  "else",
+  "in",
+  "of",
+  "void",
+  "yield",
+  "await",
+  "delete",
+]);
+
 /** True when a slash after this code character starts a regex literal, not a division. */
-function regexMayStart(previous: string): boolean {
-  return previous === "" || "(,=:[!&|?{};+-*%<>~^".includes(previous);
+function regexMayStart(previous: string, word: string): boolean {
+  return (
+    previous === "" ||
+    "(,=:[!&|?{};+-*%<>~^".includes(previous) ||
+    keywordsBeforeExpression.has(word)
+  );
 }
 
 interface RegexEndOptions {
