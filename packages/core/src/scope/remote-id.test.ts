@@ -27,6 +27,13 @@ describe("remoteId", () => {
     ]);
   });
 
+  test("drops a .git suffix in any case", () => {
+    expect([
+      remoteId("https://github.com/acme/webshop.GIT"),
+      remoteId("https://github.com/acme/webshop.Git/"),
+    ]).toEqual(["acme/webshop", "acme/webshop"]);
+  });
+
   test("gives no ID for a local path or a URL with only one folder", () => {
     expect([
       remoteId("/srv/git/webshop.git"),
