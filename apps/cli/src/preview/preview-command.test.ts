@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { previewCommand, runPreviewCommand } from "./preview-command.ts";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { ProjectPlaceFiles } from "@zambil/core/project-place";
 
 const USAGE_LINE = "Usage: zambil preview [--repo <path>] [--cwd <folder>] [--] <prompt>...";
 const TOOK = /\nTook \d+ ms, \d+ ms of it to find similar notes\.\n$/;
@@ -29,6 +30,7 @@ type Scenario = ReturnType<typeof createScenario>;
 
 interface RunOptions {
   args: string[];
+  placeFiles?: ProjectPlaceFiles;
 }
 
 async function run(scenario: Scenario, options: RunOptions) {
@@ -49,6 +51,7 @@ async function run(scenario: Scenario, options: RunOptions) {
     now: new Date("2026-12-09T12:00:00Z"),
     files: scenario.files,
     isFolder: (folder) => folders.has(folder),
+    placeFiles: options.placeFiles,
   });
   return { code, stdout, stderr };
 }
@@ -137,6 +140,37 @@ describe("zambil preview command", () => {
     expect({ code: result.code, stdout: result.stdout.split("\n").at(-2) }).toEqual({
       code: 0,
       stdout: expect.stringMatching(/^Took \d+ ms/),
+    });
+  });
+
+  test("a scoped note is matched by the place that the fake disk gives the folder, with no real disk read", async () => {
+    const scenario = createScenario();
+    const placeFiles: ProjectPlaceFiles = {
+      lstat: (path) => (path === "/work/app/.git" ? { isDirectory: () => false } : undefined),
+      readText: (path) => {
+        if (path === "/work/app/.git") return "gitdir: /store/webshop/.git/worktrees/app\n";
+        throw new Error(`no file ${path}`);
+      },
+      realpath: (path) => path,
+    };
+    const repo = memoryRepoFiles("/repo", {
+      "shop.md": "---\nhooks: prompt\nprojects: [webshop]\n---\nWork rule.\n",
+    });
+    const result = await run(
+      { ...scenario, files: repo },
+      {
+        args: ["--repo", scenario.repo, "--cwd", "app", "fix", "deploy"],
+        placeFiles,
+      },
+    );
+    expect({
+      code: result.code,
+      stderr: result.stderr,
+      body: result.stdout.includes("Work rule."),
+    }).toEqual({
+      code: 0,
+      stderr: "",
+      body: true,
     });
   });
 });

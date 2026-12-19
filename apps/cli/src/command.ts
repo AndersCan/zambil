@@ -1,5 +1,6 @@
 import type { RepoFiles } from "@zambil/core/repo-file-access";
 import type { CliConfig } from "./config.ts";
+import type { ProjectPlaceFiles } from "@zambil/core/project-place";
 
 /** 0: done. 1: the command ran and found a problem, such as an invalid note. 2: wrong usage or no repo. */
 export type ExitCode = 0 | 1 | 2;
@@ -29,6 +30,8 @@ export interface CommandRunOptions {
   files?: RepoFiles;
   /** Whether a path names an existing folder. The real disk unless a test passes a fake. */
   isFolder?: (folder: string) => boolean;
+  /** The disk actions that find the project of the folder. The real disk unless a test passes a fake. */
+  placeFiles?: ProjectPlaceFiles | undefined;
 }
 
 /** `user`: a person runs it. `agent`: only the agent or a hook runs it, so the help lists it apart. */

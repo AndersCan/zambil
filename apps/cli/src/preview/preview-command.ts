@@ -74,6 +74,7 @@ export async function runPreviewCommand(options: CommandRunOptions): Promise<Exi
     clock,
     startMs,
     findSimilar: findSimilarNotes,
+    placeFiles: options.placeFiles,
   });
   for (const problem of result.problems) {
     output.error(`zambil preview: ${problem}\n`);
