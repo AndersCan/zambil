@@ -2,14 +2,72 @@ import { harness } from "./harness.ts";
 import { describe, expect, test } from "vite-plus/test";
 import type { CliConfig } from "./config.ts";
 import { commands } from "./commands.ts";
-import { fileURLToPath } from "node:url";
 import { runCli } from "./run-cli.ts";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
 import type { RepoFiles } from "@zambil/core/repo-file-access";
 
-const sampleRepo = fileURLToPath(
-  new URL("../../../packages/core/fixtures/sample-repo", import.meta.url),
-);
+const sampleRepo = "/sample-repo";
+const sampleFiles = memoryRepoFiles(sampleRepo, {
+  ".obsidian/app.json": "{}",
+  ".trash/typescript-style.md":
+    "An old copy in a hidden folder. zambil skips it, so its name does not collide.",
+  "cache/refresh-today.md": [
+    "---",
+    "description: How to refresh the today note.",
+    "---",
+    "",
+    "Run `date +%F` and save the output as the content of [[today]].",
+  ].join("\n"),
+  "cache/today.md": [
+    "---",
+    "description: The date of today.",
+    "expires: 2026-11-28",
+    'when-expired: "[[refresh-today]]"',
+    "---",
+    "",
+    "Today is 2026-11-27.",
+  ].join("\n"),
+  "coding/typescript-style.md": [
+    "---",
+    "description: How to write TypeScript in my projects.",
+    "aliases:",
+    "  - ts-style",
+    "tags:",
+    "  - typescript",
+    "hooks:",
+    "  - subagent-start",
+    "---",
+    "",
+    "Use `function` declarations and named exports. #style",
+  ].join("\n"),
+  "scripts/backup.md": [
+    "---",
+    "description: Back up the notes to a tar file.",
+    "script: backup.sh",
+    "run-with: bash",
+    "---",
+    "",
+    "Pass the folder for the tar file as the first argument.",
+  ].join("\n"),
+  "scripts/backup.sh": '#!/usr/bin/env bash\ntar -czf "$1/notes.tar.gz" .\n',
+  "session/welcome.md": [
+    "---",
+    "description: What to know at the start of every session.",
+    "hooks: session-start",
+    "---",
+    "",
+    "Read [[typescript-style]] before you write code.",
+  ].join("\n"),
+  "skills/release/SKILL.md": [
+    "---",
+    "name: release",
+    "description: Release a package to npm. Use when the user asks for a release.",
+    "---",
+    "",
+    "Follow the steps in [reference.md](reference.md).",
+  ].join("\n"),
+  "skills/release/reference.md": "A resource of the release skill. It is not a note.",
+});
 
 interface RunOptions {
   config?: CliConfig;
@@ -70,7 +128,10 @@ function namesUnder(text: string, options: SectionOptions): string[] {
 
 describe("runCli", () => {
   test("lists the notes of the sample repo and marks an expired note", async () => {
-    const after = await run(["list", "--repo", sampleRepo], { now: new Date(2026, 10, 28) });
+    const after = await run(["list", "--repo", sampleRepo], {
+      now: new Date(2026, 10, 28),
+      files: sampleFiles,
+    });
     expect(after).toEqual({
       code: 0,
       stdout: [
@@ -96,7 +157,7 @@ describe("runCli", () => {
   });
 
   test("checks the sample repo and finds no problems", async () => {
-    expect(await run(["check", "--repo", sampleRepo])).toEqual({
+    expect(await run(["check", "--repo", sampleRepo], { files: sampleFiles })).toEqual({
       code: 0,
       stdout: "6 notes, no problems.\n",
       stderr: "",
@@ -105,7 +166,7 @@ describe("runCli", () => {
 
   test("finds the repo from ZAMBIL_REPO", async () => {
     const config = { environment: { home: "/home/ada", workingFolder: "/", repo: sampleRepo } };
-    const checked = await run(["check"], { config });
+    const checked = await run(["check"], { config, files: sampleFiles });
     expect(checked.code).toBe(0);
   });
 
