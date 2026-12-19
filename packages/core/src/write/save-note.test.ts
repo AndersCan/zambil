@@ -171,6 +171,23 @@ describe("saveNote", () => {
     });
   });
 
+  test("verify keeps the CRLF line endings of a CRLF note", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "crlf.md": "---\r\ndescription: Old.\r\nowner: ada\r\n---\r\n\r\nBody line.\r\n",
+    });
+    const { summary } = save(
+      { mode: "verify", name: "crlf", expires: "2027-01-01" },
+      { repoFiles },
+    );
+    expect({
+      summary,
+      text: read(repoFiles, { path: "crlf.md" }),
+    }).toEqual({
+      summary: { saved: "crlf.md", mode: "verify", warnings: [] },
+      text: "---\r\ndescription: Old.\r\nowner: ada\r\nexpires: 2027-01-01\r\n---\r\n\r\nBody line.\r\n",
+    });
+  });
+
   test("verifies a note whose alias another note already shares", () => {
     const repoFiles = memoryRepoFiles(root, {
       "a.md": "---\naliases: [same]\n---\nA.\n",
