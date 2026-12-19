@@ -99,6 +99,7 @@ export function simulateHandler(options: SimulateHandlerOptions): SimulateSessio
       steps: request.steps,
       now,
       place,
+      environment: options.environment,
       findSimilar: similarSearch({ repo, now, deps: options, place }),
     });
   };

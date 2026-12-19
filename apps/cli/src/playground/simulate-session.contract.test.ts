@@ -14,8 +14,10 @@ import type { PlaygroundStep } from "@zambil/host/host-types";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
 import { memoryRepoFiles } from "@zambil/core/memory-repo-files";
+import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 const now = new Date(2026, 10, 27, 9, 0);
+const environment: UserEnvironment = { home: "/home/ada", workingFolder: "/" };
 
 const notes = {
   "greet.md": "---\ndescription: Greets the user.\nhooks: session-start\n---\nSay hello.\n",
@@ -75,6 +77,7 @@ async function replay(repo: ConfigurationRepo, options: ReplayOptions) {
     return Promise.resolve(similar);
   };
   const turns = await simulateSession(repo, {
+    environment,
     steps: options.steps,
     now,
     place: options.place,
