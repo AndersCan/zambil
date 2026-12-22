@@ -37,6 +37,9 @@ export default defineConfig({
             "3. In a new session, type `z:zambil-welcome` in a prompt.",
             "4. `zambil doctor` checks the setup and prints a fix for each problem.",
           ].join("\n"),
+          /** Pages sort by name otherwise, which puts the quick start after the guides. */
+          promote: ["index", "quick-start", "guides/write-notes"],
+          customSelectors: { all: [".sl-anchor-link"] },
         }),
       ],
       sidebar: [

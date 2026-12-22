@@ -60,3 +60,7 @@ Do not change the notes in `packages/core/fixtures/sample-repo` for a new comman
 - `hook-notes/`: the notes that name the hook that runs.
 - `recall/`: `z:<name>` in a prompt.
 - `session/`: the file for each context that lists the notes that a hook added.
+
+## Loader
+
+`loadRepo` in `packages/core/src/repo` is synchronous. The CLI runs on every prompt, and synchronous reads of many small files are about seven times faster than parallel promises. `loadRepo` reads each note once and keeps its text in `note.content`, the Markdown after the frontmatter. It does not check script files or `when-expired` names, because `checkRepo` does that.

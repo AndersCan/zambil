@@ -33,7 +33,12 @@ You need Node 24 or later and a harness: Claude Code, OpenCode or Pi. The steps 
    Checked 1 note: no problems.
 
    Next:
-     1. Start a new session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.
+     1. Start a new Claude Code session, and type z:zambil-welcome in a prompt to add the zambil-welcome note to it.
+     2. Ask the agent for a note, for example: "Run zambil save-guide, then write a zambil note that we use pnpm, never npm."
+     3. Open ~/zambil-notes in Obsidian to read and edit the notes.
+
+   Run zambil init again after you change the version of Node.
+   To keep the notes in another folder, run zambil init <folder>.
    ```
 
 3. In that session, type `z:zambil-welcome` in a prompt, for example `hello z:zambil-welcome`. The agent gets the starter note, which says how zambil notes work. A session that started before `zambil init` has no zambil hooks. If `z:` does nothing, run `zambil doctor`. See [When something is wrong](/zambil/guides/troubleshooting/).
