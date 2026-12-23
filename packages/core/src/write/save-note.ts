@@ -346,9 +346,10 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
     );
   }
   const { edits: changedEdits, content: newContent } = options.changes;
-  const eol = target.oldText?.includes("\r\n") ? "\r\n" : "\n";
+  const frontmatterEol = lineEnding(target.oldText ?? "") ?? "\n";
+  const bodyEol = lineEnding(old.content) ?? frontmatterEol;
   const edits = changedEdits.map((edit) =>
-    edit.kind === "set" ? { ...edit, text: edit.text.replace(/\r?\n/g, eol) } : edit,
+    edit.kind === "set" ? { ...edit, text: edit.text.replace(/\r?\n/g, frontmatterEol) } : edit,
   );
   const yaml = editFrontmatter(old.frontmatter ?? "", { edits });
   const written = readFrontmatter(yaml);
@@ -359,12 +360,19 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
       `zambil cannot change the frontmatter of ${path} line by line without changing other properties. Edit it by hand.`,
     );
   }
-  const content = newContent ?? old.content;
+  const content = newContent === undefined ? old.content : newContent.replace(/\r?\n/g, bodyEol);
   const needsFrontmatter =
     yaml !== "" || old.frontmatter !== undefined || delimiterLine.test(content);
   if (!needsFrontmatter) return right(content);
-  const separated = newContent === undefined ? content : `${eol}${content}`;
-  return right(`---${eol}${yaml}---${eol}${separated}`);
+  const separated = newContent === undefined ? content : `${frontmatterEol}${content}`;
+  return right(`---${frontmatterEol}${yaml}---${frontmatterEol}${separated}`);
+}
+
+/** The line ending of the first line break in the text, or undefined when it has none. */
+function lineEnding(text: string): "\r\n" | "\n" | undefined {
+  const breakAt = text.indexOf("\n");
+  if (breakAt === -1) return undefined;
+  return breakAt > 0 && text[breakAt - 1] === "\r" ? "\r\n" : "\n";
 }
 
 interface ReviewOptions {

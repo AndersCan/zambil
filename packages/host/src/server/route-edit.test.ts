@@ -99,6 +99,46 @@ describe("routeSave edges", () => {
     expect(calls).toStrictEqual([noteFile, "New\n"]);
   });
 
+  test("saves a mixed-ending note with no edit as it is, keeping its CRLF lines", async () => {
+    const notes = loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const current = "Top\nLine one\r\nLine two\n";
+    const files = filesFrom({ [noteFile]: current });
+    const calls: string[] = [];
+    const save: SaveNoteText = (_saved, request) => {
+      calls.push(request.text);
+      return Promise.resolve({ ok: true, value: undefined });
+    };
+    await routeSave(
+      {
+        requestPath: savePath(note),
+        body: formBody({ text: "Top\nLine one\nLine two\n", hash: hashOf(current), token }),
+      },
+      { notes, read: readerOf(files), token, save },
+    );
+    expect(calls).toStrictEqual([current]);
+  });
+
+  test("saves an edit of an all-CRLF note with CRLF line endings", async () => {
+    const notes = loadNotes();
+    const note = noteAt(notes, { path: noteFile });
+    const current = "Old\r\nText\r\n";
+    const files = filesFrom({ [noteFile]: current });
+    const calls: string[] = [];
+    const save: SaveNoteText = (_saved, request) => {
+      calls.push(request.text);
+      return Promise.resolve({ ok: true, value: undefined });
+    };
+    await routeSave(
+      {
+        requestPath: savePath(note),
+        body: formBody({ text: "New\nText\n", hash: hashOf(current), token }),
+      },
+      { notes, read: readerOf(files), token, save },
+    );
+    expect(calls).toStrictEqual(["New\r\nText\r\n"]);
+  });
+
   test("gives 404 when the file is gone after a stale result, rather than an editor", async () => {
     const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });
