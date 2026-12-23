@@ -4,16 +4,14 @@ import type { Either } from "@zambil/core/either";
 import { enableCompileCache } from "node:module";
 import type { ExitCode } from "./command.ts";
 import { processOutput } from "./process-output.ts";
-import { text as readStream } from "node:stream/consumers";
 import { resolve } from "node:path";
+import { standardInput } from "./standard-input.ts";
 
 /** Loads the CLI and runs it. A type import of `@zambil/core` is erased, but a value import fails without the dependencies. */
 async function runZambil(): Promise<ExitCode> {
   const [config, cli] = await Promise.all([import("./config.ts"), import("./run-cli.ts")]);
   const output = processOutput();
-  const input = {
-    readAll: () => (process.stdin.isTTY ? Promise.resolve("") : readStream(process.stdin)),
-  };
+  const input = standardInput(process.stdin);
   const options = { config: config.readCliConfig(), input, output, now: new Date() };
   return cli.runCli(process.argv.slice(2), options);
 }

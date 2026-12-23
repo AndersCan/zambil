@@ -4,6 +4,8 @@ import type { RepoFiles } from "@zambil/core/repo-file-access";
 import { saveCommand } from "./save-command.ts";
 
 interface RunOptions {
+  /** Whether the bytes of `input` were valid UTF-8. They were when not given. */
+  isUtf8?: boolean;
   files: RepoFiles;
   input?: string;
 }
@@ -24,6 +26,7 @@ async function run(args: string[], options: RunOptions) {
   const input = {
     readAll: () =>
       text === undefined ? Promise.reject(new Error("read standard input")) : Promise.resolve(text),
+    isUtf8: () => options.isUtf8 ?? true,
   };
   const code = await saveCommand.run({
     args,
@@ -68,6 +71,32 @@ describe("saveCommand", () => {
         ].join("\n"),
       },
       text: "---\ndescription: How to deploy.\nexpires: 2027-01-15\n---\n\nRun `make deploy`.\n",
+    });
+  });
+
+  test.each([
+    { name: "a new note", args: ["plan"] },
+    { name: "a rewrite", args: ["deploy", "--rewrite"] },
+  ])("refuses text that is not UTF-8 for $name, and writes nothing", async ({ args }) => {
+    const files = memoryRepoFiles("/repo", { "deploy.md": note });
+    const result = await run([...args, "--repo", "/repo", "--no-expires"], {
+      files,
+      input: "caf\ufffd\n",
+      isUtf8: false,
+    });
+    expect({
+      code: result.code,
+      stdout: result.stdout,
+      problem: result.stderr.split("\n")[0],
+      deploy: textOf(files, { path: "/repo/deploy.md" }),
+      hasPlan: files.isFile("/repo/plan.md"),
+    }).toEqual({
+      code: 2,
+      stdout: "",
+      problem:
+        "The text on standard input is not valid UTF-8, so zambil cannot save it. Convert it to UTF-8 first.",
+      deploy: note,
+      hasPlan: false,
     });
   });
 
