@@ -91,24 +91,31 @@ function spellingOf(key: string, names: Map<string, string>): string {
 /** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
 const sectionPrefix = "z:";
 
-function noteOf(key: string, names: Map<string, string>): PlaygroundNote {
+/** The note that a key of the shown notes stands for. A name that no note has gives `undefined`: its block is a warning. */
+function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undefined {
   if (key.startsWith(offerPrefix)) {
     return { name: spellingOf(key.slice(offerPrefix.length), names), form: "offer" };
   }
   if (key.startsWith(sectionPrefix)) {
     const target = key.slice(sectionPrefix.length);
     const [note = target] = target.split("#");
-    return { name: names.get(target) ?? spellingOf(note, names), form: "content" };
+    const name = names.get(target) ?? names.get(note);
+    return name === undefined ? undefined : { name, form: "content" };
   }
   return { name: spellingOf(key, names), form: "content" };
 }
 
 function turnOf(options: TurnOptions): PlaygroundTurn {
   const { step, answer, names, similar } = options;
+  const notes: PlaygroundNote[] = [];
+  for (const key of Object.keys(answer.shown)) {
+    const note = noteOf(key, names);
+    if (note !== undefined) notes.push(note);
+  }
   return {
     step,
     context: answer.result.context,
-    notes: Object.keys(answer.shown).map((key) => noteOf(key, names)),
+    notes,
     matches: (similar?.matches ?? []).map((match) => ({
       name: match.note.name,
       score: match.score,

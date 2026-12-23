@@ -171,6 +171,18 @@ describe("simulateSession", () => {
     expect(turns[1]?.notes).toEqual([{ name: "both", form: "content" }]);
   });
 
+  test("a name that no note has is not among the notes of the turn", async () => {
+    const repo = repoOf({ "topic.md": "---\ndescription: A topic.\n---\nBody.\n" });
+    const turns = await simulateSession(repo, {
+      environment,
+      steps: [{ kind: "prompt", prompt: "z:topic z:deplyo" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]?.notes).toEqual([{ name: "topic", form: "content" }]);
+  });
+
   test("a prompt's missing-note warning leaves out --repo when a bare command reads the repo", async () => {
     const repo = repoOf({ "topic.md": "---\ndescription: A topic.\n---\nBody.\n" });
     async function contextOf(env: UserEnvironment): Promise<string | undefined> {
