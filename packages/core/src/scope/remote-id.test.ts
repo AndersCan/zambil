@@ -34,6 +34,50 @@ describe("remoteId", () => {
     ]).toEqual(["acme/webshop", "acme/webshop"]);
   });
 
+  test("drops a .git suffix followed by any number of slashes", () => {
+    expect([
+      remoteId("https://github.com/acme/webshop.git//"),
+      remoteId("https://github.com/acme/webshop.GIT///"),
+    ]).toEqual(["acme/webshop", "acme/webshop"]);
+  });
+
+  test("drops a comment after an unquoted url, but keeps # inside quotes", () => {
+    expect([
+      remoteId("git@github.com:acme/webshop.git # note"),
+      remoteId("git@github.com:acme/webshop.git ; note"),
+      remoteId('"git@github.com:acme/web#shop.git" # note'),
+    ]).toEqual(["acme/webshop", "acme/webshop", "acme/web#shop"]);
+  });
+
+  test('takes \\\\ and \\" as escapes, as git does', () => {
+    expect([
+      remoteId('"git@github.com:acme/web\\"shop.git"'),
+      remoteId('"git@github.com:acme/web\\\\shop.git"'),
+    ]).toEqual(['acme/web"shop', "acme/web\\shop"]);
+  });
+
+  test("skips a section header that is not closed", () => {
+    expect(remoteIdOfConfig('[remote "origin\n\turl = git@github.com:acme/webshop.git\n')).toBe(
+      undefined,
+    );
+  });
+
+  test("reads a url written on the line of its section header", () => {
+    expect(remoteIdOfConfig('[remote "origin"] url = git@github.com:acme/webshop.git\n')).toBe(
+      "acme/webshop",
+    );
+  });
+
+  test("ignores commented-out sections and url lines", () => {
+    expect([
+      remoteIdOfConfig('# [remote "origin"]\n\turl = git@github.com:acme/webshop.git\n'),
+      remoteIdOfConfig('[remote "origin"]\n# url = git@github.com:acme/webshop.git\n'),
+      remoteIdOfConfig(
+        '[remote "origin"]\n\turl = git@github.com:acme/webshop.git\n[core] url = git@github.com:acme/core.git\n',
+      ),
+    ]).toEqual([undefined, undefined, "acme/webshop"]);
+  });
+
   test("gives no ID for a local path or a URL with only one folder", () => {
     expect([
       remoteId("/srv/git/webshop.git"),
