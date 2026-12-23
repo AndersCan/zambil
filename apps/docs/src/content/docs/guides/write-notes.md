@@ -27,7 +27,9 @@ description: How to write shell commands in my projects.
 Quote every path. Use `set -euo pipefail` in scripts.
 ```
 
-To see what zambil would add for a prompt, and how long that takes, run `zambil preview "fix the deploy script"`. It prints the same context that the hook would add at the first prompt of a new session, and writes no session file. It leaves out the `session-start` notes: they reach Claude Code before that prompt, and OpenCode together with it. The time counts from the start of the command, as each hook call is a new process. Add `--repo <path>` to read another repo, and `--cwd <folder>` for the folder where the agent works.
+The part between the `---` lines is YAML. Put quotes around a value that contains a colon and a space, as in `description: "Refund rule: 14 days"`.
+
+To see what zambil would add for a prompt, and how long that takes, run `zambil preview "fix the deploy script"`. It prints the same context that the hook would add at the first prompt of a new session, and writes no session file. It leaves out the `session-start` notes: they reach Claude Code before that prompt, and OpenCode together with it. To see those, run `echo '{"hook_event_name":"SessionStart"}' | zambil hook`. The time counts from the start of the command, as each hook call is a new process. Add `--repo <path>` to read another repo, and `--cwd <folder>` for the folder where the agent works.
 
 ## How a note reaches the agent
 
