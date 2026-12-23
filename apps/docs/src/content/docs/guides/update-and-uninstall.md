@@ -62,4 +62,4 @@ npm uninstall -g zambil
 rm -rf ~/.cache/zambil ~/.config/zambil
 ```
 
-Other programs can share the files of ONNX Runtime, so these commands keep them. If you set `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.
+Other programs can share the files of ONNX Runtime, so these commands keep them. On macOS, they are in `~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime`. If you set `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.
