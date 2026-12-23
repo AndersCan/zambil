@@ -79,6 +79,18 @@ export function scanVisibleLines(content: string): VisibleLine[] {
   return scan(content).lines;
 }
 
+/** The lines of `scanVisibleLines`, and which of them are in a code block indented by four spaces. */
+export interface ScannedNote {
+  lines: VisibleLine[];
+  /** Indexes in `lines`, which has these lines as `text`. */
+  indentedCode: ReadonlySet<number>;
+}
+
+/** Scans a note as `scanVisibleLines` does, and marks the indented code blocks. */
+export function scanNote(content: string): ScannedNote {
+  return scan(content);
+}
+
 /** Tells whether a `%%` comment is opened and never closed, so that it hides the rest of the note. */
 export function hasUnclosedComment(content: string): boolean {
   return scan(content).inComment;
@@ -97,8 +109,9 @@ function leadingSpaces(text: string): number {
   return /^ */.exec(text)?.[0].length ?? 0;
 }
 
-function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
+function scan(content: string): ScannedNote & { inComment: boolean } {
   const lines: VisibleLine[] = [];
+  const indentedCode = new Set<number>();
   let openFence: string | undefined = undefined;
   const state: CommentState = { inComment: false };
   let mayBeIndentedCode: boolean = true;
@@ -156,6 +169,7 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text) || isBlockEnd;
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
+      indentedCode.add(lines.length);
       lines.push({ kind: "text", text });
       continue;
     }
@@ -163,5 +177,5 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
     state.inComment = hidden.inComment;
     lines.push({ kind: "text", text: hidden.visible });
   }
-  return { lines, inComment: state.inComment };
+  return { lines, indentedCode, inComment: state.inComment };
 }

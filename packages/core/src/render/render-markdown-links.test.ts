@@ -129,6 +129,8 @@ describe("renderNote with Markdown links to notes", () => {
     expect(host.text).toBe(
       [
         '<zambil-note name="host" kind="note">',
+        "Paths in it are relative to /repo.",
+        "",
         "[old](.trash/old.md) [site](https://example.com/x.md) [pic](pic.png) `[x](guest.md)`",
         "[ref](skills/release/reference.md) [skill](skills/release/SKILL.md) [s2](release/SKILL.md) [gone](missing.md)",
         "",
