@@ -20,6 +20,8 @@ describe("the OpenCode plugin as a file", () => {
 interface StartOptions {
   /** The hook commands in zambil.json, or "broken" for a settings file that is not JSON. */
   hooks: Record<string, string[]> | "broken";
+  /** What the settings file starts with, before its JSON. */
+  settingsStart?: string;
   /** The parent session of each session id; a session not listed has no parent. */
   parents?: Record<string, string>;
   /** Makes the session lookup throw. */
@@ -57,7 +59,7 @@ async function startPlugin(options: StartOptions) {
   const settingsPath = join(dir, "zambil.json");
   const settings =
     options.hooks === "broken" ? "{ not json" : JSON.stringify({ hooks: options.hooks });
-  writeFileSync(settingsPath, settings);
+  writeFileSync(settingsPath, (options.settingsStart ?? "") + settings);
   const file = join(dir, "zambil.mjs");
   writeFileSync(file, opencodePlugin({ settingsPath }));
   const { ZambilPlugin } = await import(pathToFileURL(file).href);
@@ -239,6 +241,14 @@ describe("the OpenCode plugin at run time", () => {
     const plain = userMessage({ sessionID: "s6", text: "hi" });
     await send({ hooks, message: plain });
     expect(notes(plain)).toEqual([]);
+  });
+
+  test("a settings file that starts with a byte order mark still runs its hooks", async () => {
+    const command = hookCommand({ context: "Note A", file: tempFile("request.json") });
+    const hooks = await startPlugin({ hooks: { prompt: [command] }, settingsStart: "\uFEFF" });
+    const sent = userMessage({ sessionID: "s12", text: "hi" });
+    await send({ hooks, message: sent });
+    expect(notes(sent)).toEqual(["Note A"]);
   });
 
   test("a settings file that is not JSON leaves the message unchanged", async () => {

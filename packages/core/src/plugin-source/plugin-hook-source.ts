@@ -19,7 +19,8 @@ const MAX_REMEMBERED = 1000;
 
 function readHooks() {
   try {
-    const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
+    // Some Windows editors start a file with a byte order mark, which JSON does not allow.
+    const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8").replace(/^\\uFEFF/, ""));
     return (settings && settings.hooks) || {};
   } catch {
     return undefined;

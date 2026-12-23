@@ -283,6 +283,12 @@ if (process.argv[2] === "exit") {
     ).toBeUndefined();
   });
 
+  test("reads a settings file that starts with a byte order mark", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: wire("Prompt note") });
+    writeFileSync(loaded.settingsPath, `\uFEFF${readFileSync(loaded.settingsPath, "utf8")}`);
+    expect(await loaded.prompt("s-mark")).toEqual(message("Prompt note"));
+  });
+
   test("answers nothing when the settings file is missing", async () => {
     const loaded = await loadExtension({
       "session-start": wire("Start note"),
