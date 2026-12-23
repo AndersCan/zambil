@@ -42,8 +42,8 @@ export interface RepoFiles {
   io: NoteFilesIo;
   /** True when a regular file is at the absolute path. */
   isFile: (path: string) => boolean;
-  /** True when the bytes at the absolute path are valid UTF-8. Left out where every text is. */
-  isUtf8File?: (path: string) => boolean;
+  /** True when the bytes at the absolute path are valid UTF-8. */
+  isUtf8File: (path: string) => boolean;
   /** What is at the absolute path, without following a link. */
   folderState: (path: string) => FolderState;
   /** Writes a note at the absolute path. `create` makes missing folders and fails when a file is there. `replace` overwrites. */

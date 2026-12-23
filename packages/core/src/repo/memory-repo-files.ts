@@ -101,6 +101,8 @@ export function memoryRepoFiles(root: string, files: Record<string, string>): Re
   return {
     readFolder,
     isFile: (path) => texts.has(keyOf(path)),
+    // A memory repo holds strings, which have no bad bytes.
+    isUtf8File: () => true,
     folderState,
     writeNote,
     removeFile,

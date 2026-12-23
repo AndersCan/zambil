@@ -30,7 +30,7 @@ export const unsafeDiskRepoFiles: RepoFiles = {
   readFolder,
   io: nodeNoteFilesIo,
   isFile,
-  isUtf8File: isUtf8TextFile,
+  isUtf8File: (path) => isUtf8TextFile(path),
   folderState: unsafeFolderState,
   writeNote: writeNoteFile,
   removeFile: unsafeRemoveFile,

@@ -92,7 +92,7 @@ export function findExistingTarget(
   const text = files.io.readText(path);
   if (!text.ok) return invalid(`zambil cannot read ${note.path}: ${describeError(text.error)}.`);
   // The text read has a replacement character for each bad byte, so writing it back would lose the byte.
-  if (files.isUtf8File?.(path) === false) {
+  if (!files.isUtf8File(path)) {
     return invalid(
       `${note.path} is not valid UTF-8, so zambil cannot rewrite it. Convert it to UTF-8 first.`,
     );

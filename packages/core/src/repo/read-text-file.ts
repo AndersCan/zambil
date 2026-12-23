@@ -23,10 +23,16 @@ function unsafeReadBytes(path: string): Buffer {
   return readFileSync(path);
 }
 
+/** How to read the bytes of a file. Defaults to the disk. */
+interface ReadBytesOptions {
+  readBytes?: (path: string) => Buffer;
+}
+
 /** Whether the bytes of a file are valid UTF-8. False when it cannot be read. */
-export function isUtf8TextFile(path: string): boolean {
+export function isUtf8TextFile(path: string, options: ReadBytesOptions = {}): boolean {
+  const readBytes = options.readBytes ?? unsafeReadBytes;
   try {
-    return isUtf8(unsafeReadBytes(path));
+    return isUtf8(readBytes(path));
   } catch {
     return false;
   }
