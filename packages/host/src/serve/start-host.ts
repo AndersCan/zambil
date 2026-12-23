@@ -261,7 +261,20 @@ export function startHost(
       }
     }
 
+    /** Answers one request; a throw while building the answer becomes a 500, so the host keeps serving. */
     function handleRequest(request: IncomingMessage, response: ServerResponse): void {
+      try {
+        answerRequest(request, response);
+      } catch {
+        if (response.headersSent) {
+          response.destroy();
+          return;
+        }
+        sendInternalError(response);
+      }
+    }
+
+    function answerRequest(request: IncomingMessage, response: ServerResponse): void {
       const pathname = requestPathname(request.url ?? "/");
       if (pathname === undefined) {
         sendHostResponse(response, {

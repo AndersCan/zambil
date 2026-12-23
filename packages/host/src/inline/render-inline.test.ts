@@ -154,3 +154,37 @@ describe("renderInline", () => {
     });
   });
 });
+
+describe("renderInline on adversarial input", () => {
+  test("many dollar signs finish quickly and return the input text", () => {
+    const input = "$1".repeat(25000);
+    const started = performance.now();
+    const output = renderInline(input, unresolved);
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(output).toStrictEqual(input);
+  });
+
+  test("many unclosed link openers finish quickly and return the input text", () => {
+    const input = "[a](".repeat(12500);
+    const started = performance.now();
+    const output = renderInline(input, unresolved);
+    expect(performance.now() - started).toBeLessThan(3000);
+    expect(output).toStrictEqual(input);
+  });
+
+  test("a dollar pair around a dollar sign renders the math span", () => {
+    expect(renderInline("$1 and $x$", unresolved)).toStrictEqual(
+      '<span class="math">1 and $x</span>',
+    );
+  });
+
+  test("a link whose target has balanced parentheses, then a link missing its close", () => {
+    expect(renderInline("[a](b(c)d) [e](f", unresolved)).toStrictEqual(
+      '<a href="b(c)d">a</a> [e](f',
+    );
+  });
+
+  test("a link opener with no close, then a complete link", () => {
+    expect(renderInline("[a](b [c](d)", unresolved)).toStrictEqual('[a](b <a href="d">c</a>');
+  });
+});

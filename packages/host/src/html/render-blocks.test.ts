@@ -253,3 +253,18 @@ test("a zambil- fence inside a quote is plain code, not a widget", () => {
     '<blockquote><pre><code class="language-zambil-questions">- id: a</code></pre></blockquote>',
   );
 });
+
+test("a quote nested 4000 deep renders without throwing, and its text is present", () => {
+  const marks = ">".repeat(4000);
+  const html = renderMarkdown(`${marks} deep text`, { links: () => undefined });
+  expect(html.split("<blockquote>")).toHaveLength(102);
+  expect(html.split("</blockquote>")).toHaveLength(102);
+  expect(html).toMatch(/<p>(?:&gt;)+ deep text<\/p>/);
+});
+
+test("a quote nested 3 deep renders as nested blockquotes", () => {
+  const html = renderMarkdown("> > > deep", { links: () => undefined });
+  expect(html).toStrictEqual(
+    "<blockquote><blockquote><blockquote><p>deep</p></blockquote></blockquote></blockquote>",
+  );
+});
