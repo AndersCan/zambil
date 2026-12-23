@@ -14,12 +14,24 @@ export type VisibleLine =
 const fencePattern = /^ {0,3}(?<fence>`{3,}|~{3,})/;
 const commentMark = "%%";
 
-interface ClosesFenceOptions {
+/** How far the text of the open list item is indented; 0 outside a list item. */
+interface FenceMarksOptions {
+  itemIndent: number;
+}
+
+/** The marks of a fence on this line, whose indent is counted from the text of the open list item that holds it. */
+function fenceMarks(text: string, options: FenceMarksOptions): string | undefined {
+  const isInItem = leadingSpaces(text) >= options.itemIndent;
+  const line = isInItem ? text.slice(options.itemIndent) : text;
+  return fencePattern.exec(line)?.groups?.fence;
+}
+
+interface ClosesFenceOptions extends FenceMarksOptions {
   fence: string;
 }
 
 function closesFence(text: string, options: ClosesFenceOptions): boolean {
-  const match = fencePattern.exec(text)?.groups?.fence;
+  const match = fenceMarks(text, options);
   const isSameFence =
     match !== undefined && match[0] === options.fence[0] && match.length >= options.fence.length;
   return isSameFence && text.trim() === match;
@@ -98,7 +110,7 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
   let itemIndent: number = 0;
   for (const text of content.split(/\r?\n/)) {
     if (openFence !== undefined) {
-      const isClosing = closesFence(text, { fence: openFence });
+      const isClosing = closesFence(text, { fence: openFence, itemIndent });
       lines.push({ kind: "code", text, fence: isClosing ? "close" : "inside" });
       if (isClosing) {
         openFence = undefined;
@@ -107,9 +119,10 @@ function scan(content: string): { lines: VisibleLine[]; inComment: boolean } {
       }
       continue;
     }
-    const fence = state.inComment ? undefined : fencePattern.exec(text)?.groups?.fence;
+    const fence = state.inComment ? undefined : fenceMarks(text, { itemIndent });
     if (fence !== undefined) {
       openFence = fence;
+      if (leadingSpaces(text) < itemIndent) itemIndent = 0;
       lines.push({ kind: "code", text, fence: "open" });
       continue;
     }
