@@ -65,7 +65,8 @@ function recallBlock(recall: Recall, options: RecallBlockOptions): ContextBlock 
   const text = renderBlock(repo, { ...target, reason, unresolvedHint: hint });
   const load = wording.loadCommand(recall.target);
   const named = note === undefined ? {} : { request: namedTooLong };
-  const pointer = noteOffer(note, { name: recall.target, reason, load, ...named });
+  const offer = { name: recall.target, reason, load, ...named };
+  const pointer = noteOffer(note, offer);
   const version = targetVersion(repo, target);
   const block: ContextBlock = {
     key: recallKey(recall, { note }),
@@ -74,6 +75,9 @@ function recallBlock(recall: Recall, options: RecallBlockOptions): ContextBlock 
     pointer,
     version,
   };
+  if (note !== undefined) {
+    block.shortPointer = noteOffer(note, { ...offer, omitDescription: true });
+  }
   if (note !== undefined && isTargetShown(repo, target)) {
     block.use = { note: note.name, reason: "named" };
   }

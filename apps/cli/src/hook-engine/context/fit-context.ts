@@ -19,6 +19,8 @@ export interface ContextBlock {
   form: BlockForm;
   text: string;
   pointer: string;
+  /** The offer without the description, for when `pointer` does not fit. */
+  shortPointer?: string;
   version: string;
   use?: BlockUse;
 }
@@ -55,19 +57,31 @@ interface LeftOut {
   listed: ContextBlock[];
 }
 
+/** The characters used so far in the list, and the room the list has in all. */
+interface ListSpace {
+  used: number;
+  room: number;
+}
+
+/** Whether an offer and the line break after it fit in the room that is left. */
+function offerFits(offer: string, space: ListSpace): boolean {
+  return space.used + offer.length + 1 <= space.room;
+}
+
 function leftOutList(pointers: ContextBlock[], options: LeftOutOptions): LeftOut {
   const lines: string[] = [];
   const listed: ContextBlock[] = [];
   const room = options.budget.total - unlistedBlockRoom;
   let used = options.used;
   for (const block of pointers) {
-    const cost = block.pointer.length + 1;
-    if (used + cost > room) break;
-    lines.push(block.pointer);
+    const space = { used, room };
+    const offer = offerFits(block.pointer, space) ? block.pointer : block.shortPointer;
+    if (offer === undefined || !offerFits(offer, space)) continue;
+    lines.push(offer);
     listed.push(block);
-    used += cost;
+    used += offer.length + 1;
   }
-  const unlisted = pointers.length - lines.length;
+  const unlisted = pointers.length - listed.length;
   const count = unlisted === 1 ? "1 more note is" : `${unlisted} more notes are`;
   const unlistedBlock = `<zambil-more>${count} not listed. ${options.findMore}</zambil-more>`;
   if (unlisted > 0) lines.push(unlistedBlock);

@@ -58,4 +58,51 @@ describe("fitContext", () => {
       empty: { text: "", shown: [], offered: [] },
     });
   });
+
+  test("lists a short offer after one that does not fit, and counts only the offers left out", () => {
+    const blocks = [
+      { ...block("long", { size: 0 }), pointer: "P".repeat(100) },
+      { ...block("short", { size: 0 }), pointer: "Read short." },
+    ];
+    const fitted = fitContext(blocks, { budget: { full: 5, total: 360 }, findMore });
+    expect({
+      text: fitted.text,
+      offered: fitted.offered.map((offered) => offered.key),
+    }).toEqual({
+      text: "Read short.\n<zambil-more>1 more note is not listed. Run zambil list.</zambil-more>",
+      offered: ["short"],
+    });
+  });
+
+  test("uses the short pointer only when the pointer does not fit, and counts the block as offered", () => {
+    const long = {
+      ...block("long", { size: 0 }),
+      pointer: "P".repeat(100),
+      shortPointer: "Short long.",
+    };
+    const room = { full: 5, total: 360 };
+    const shortUsed = fitContext([long], { budget: room, findMore });
+    const pointerFits = fitContext([{ ...long, pointer: "Read long." }], {
+      budget: room,
+      findMore,
+    });
+    expect({
+      shortUsed: [shortUsed.text, shortUsed.offered.map((offered) => offered.key)],
+      pointerFits: [pointerFits.text, pointerFits.offered.map((offered) => offered.key)],
+    }).toEqual({
+      shortUsed: ["Short long.", ["long"]],
+      pointerFits: ["Read long.", ["long"]],
+    });
+  });
+
+  test("counts a block as not listed when neither its pointer nor its short pointer fits", () => {
+    const blocks = [
+      { ...block("long", { size: 0 }), pointer: "P".repeat(100), shortPointer: "S".repeat(100) },
+    ];
+    const fitted = fitContext(blocks, { budget: { full: 5, total: 360 }, findMore });
+    expect({ text: fitted.text, offered: fitted.offered }).toEqual({
+      text: "<zambil-more>1 more note is not listed. Run zambil list.</zambil-more>",
+      offered: [],
+    });
+  });
 });
