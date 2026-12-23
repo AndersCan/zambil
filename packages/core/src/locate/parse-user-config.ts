@@ -8,7 +8,8 @@ export interface UserConfig {
 }
 
 function unsafeParseJson(text: string): unknown {
-  return JSON.parse(text);
+  // Some Windows editors start a file with a byte order mark, which JSON does not allow.
+  return JSON.parse(text.replace(/^\uFEFF/, ""));
 }
 
 /** Reads the user config file. It must be a JSON object with a `repo` path; other keys are ignored. */

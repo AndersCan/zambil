@@ -186,6 +186,19 @@ describe("zambil install and zambil uninstall", () => {
     });
   });
 
+  test("installs into settings that start with a byte order mark", async () => {
+    const { config, repo, settings } = await testMachine();
+    const args = ["--repo", repo, "--offline"];
+    const plain = await run(installCommand, { config, args });
+    const settingsOfPlain = await readFile(settings, "utf8");
+    await writeFile(settings, `\uFEFF${JSON.stringify(userSettings)}`);
+    const marked = await run(installCommand, { config, args });
+    expect({ code: marked.code, settings: await readFile(settings, "utf8") }).toEqual({
+      code: plain.code,
+      settings: settingsOfPlain,
+    });
+  });
+
   test("install changes nothing when zambil is not on the path or the settings are not JSON", async () => {
     const machine = await testMachine();
     const { repo, settings } = machine;
