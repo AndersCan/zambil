@@ -57,7 +57,7 @@ export const statsCommand: Command = {
   details: [
     "USES counts the times a note's content reached the agent: `zambil load`, a `z:<name>` in a prompt, or a hook the note names. OFFERS counts the times a match offered it.",
     "WORDS and TOKENS are the size of what `zambil load` prints for the note. TOKENS is an estimate: one token for each four characters.",
-    "zambil keeps the log in $XDG_CACHE_HOME/zambil/usage.jsonl or ~/.cache/zambil/usage.jsonl, on this machine only, and keeps it under 1 MiB.",
+    "zambil keeps the log in $XDG_CACHE_HOME/zambil/usage.jsonl or ~/.cache/zambil/usage.jsonl, on this machine only. Past 1 MiB, the log keeps only its newest half.",
   ].join("\n"),
   options: [repoOptionHelp],
   run: runStats,
