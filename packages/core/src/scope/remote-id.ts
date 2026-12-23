@@ -25,7 +25,10 @@ function configValue(raw: string): string {
   let quoted = false;
   for (let i = 0; i < raw.length; i++) {
     const char = raw[i];
-    if (char === "\\" && i + 1 < raw.length) {
+    const next = raw[i + 1];
+    const escapable = next === "\\" || next === '"';
+    const isEscape = char === "\\" && escapable;
+    if (isEscape) {
       i++;
       text += raw[i];
       continue;

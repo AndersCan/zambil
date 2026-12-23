@@ -49,6 +49,19 @@ describe("remoteId", () => {
     ]).toEqual(["acme/webshop", "acme/webshop", "acme/web#shop"]);
   });
 
+  test('takes \\\\ and \\" as escapes, as git does', () => {
+    expect([
+      remoteId('"git@github.com:acme/web\\"shop.git"'),
+      remoteId('"git@github.com:acme/web\\\\shop.git"'),
+    ]).toEqual(['acme/web"shop', "acme/web\\shop"]);
+  });
+
+  test("skips a section header that is not closed", () => {
+    expect(remoteIdOfConfig('[remote "origin\n\turl = git@github.com:acme/webshop.git\n')).toBe(
+      undefined,
+    );
+  });
+
   test("reads a url written on the line of its section header", () => {
     expect(remoteIdOfConfig('[remote "origin"] url = git@github.com:acme/webshop.git\n')).toBe(
       "acme/webshop",
