@@ -57,7 +57,9 @@ up without it. Each way is fast enough to run on every prompt.
 ## Visions
 
 What the maintainer wants zambil to be, in order. Each one is worked toward in
-small, visible steps.
+small, visible steps. After the last step in
+[`docs/ROADMAP.md`](docs/ROADMAP.md), zambil is finished: it gets only fixes and
+security updates.
 
 1. **Similar notes are offered.** An embedder (a model that turns text into
    vectors, so that similar meanings are close) matches the prompt against the
