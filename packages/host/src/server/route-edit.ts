@@ -3,7 +3,8 @@ import { type Either, left, right } from "@zambil/core/either";
 import type { ReadNoteFile, SaveNoteText } from "./host-types.ts";
 import { contentHash } from "../edit/content-hash.ts";
 import { editPage } from "../edit/edit-page.ts";
-import { lineDiff } from "../edit/line-diff.ts";
+import { keepLineEndings } from "@zambil/core/keep-line-endings";
+import { lineDiff } from "@zambil/core/line-diff";
 import type { Note } from "@zambil/core/note";
 import { notePath } from "./route-notes.ts";
 import { parseSaveForm } from "../edit/parse-save-form.ts";
@@ -82,17 +83,6 @@ export type SaveResult =
 export const staleMessage =
   "This note changed on disk after you opened it. The diff shows the file now (-) against your text (+). Save again to replace it.";
 
-interface PostedTextOptions {
-  posted: string;
-}
-
-/** The posted text, which has only `\n`, with the line endings of the note's file. A text with no edit is the file's own. */
-function withLineEndingsOf(current: string, options: PostedTextOptions): string {
-  const { posted } = options;
-  if (posted === current.replaceAll("\r\n", "\n")) return current;
-  return current.includes("\r\n") ? posted.replaceAll("\n", "\r\n") : posted;
-}
-
 /** Saves a posted note, checking the body, token, path, file and hash in turn; see `SaveResult` for each outcome. */
 export async function routeSave(
   request: SaveRequestBody,
@@ -114,7 +104,7 @@ export async function routeSave(
   if (form.value.hash !== contentHash(current)) {
     return conflictPage(note, { posted: form.value.text, current, token: options.token });
   }
-  const text = withLineEndingsOf(current, { posted: form.value.text });
+  const text = keepLineEndings(form.value.text, { before: current });
   const outcome = await options.save(note, { text, expectedHash: form.value.hash });
   if (outcome.ok) return { kind: "saved", location: `${notePath(note)}?saved=1` };
   const now = options.read(note.path);

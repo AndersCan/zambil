@@ -119,6 +119,37 @@ describe("routeSave edges", () => {
     expect(calls).toStrictEqual([current]);
   });
 
+  test.each([
+    {
+      name: "a mixed body",
+      current: "---\ndescription: A.\n---\n\nline one\nline two\r\nline three\r\n",
+      saved: "---\ndescription: A.\n---\n\nline one\nline 2\r\nline three\r\n",
+    },
+    {
+      name: "LF frontmatter and a CRLF body",
+      current: "---\ndescription: A.\n---\n\r\nline one\r\nline two\r\nline three\r\n",
+      saved: "---\ndescription: A.\n---\n\r\nline one\r\nline 2\r\nline three\r\n",
+    },
+  ])(
+    "an edit of one line in a note with $name keeps every other line",
+    async ({ current, saved }) => {
+      const notes = loadNotes();
+      const note = noteAt(notes, { path: noteFile });
+      const files = filesFrom({ [noteFile]: current });
+      const calls: string[] = [];
+      const save: SaveNoteText = (_saved, request) => {
+        calls.push(request.text);
+        return Promise.resolve({ ok: true, value: undefined });
+      };
+      const text = "---\ndescription: A.\n---\n\nline one\nline 2\nline three\n";
+      await routeSave(
+        { requestPath: savePath(note), body: formBody({ text, hash: hashOf(current), token }) },
+        { notes, read: readerOf(files), token, save },
+      );
+      expect(calls).toStrictEqual([saved]);
+    },
+  );
+
   test("saves an edit of an all-CRLF note with CRLF line endings", async () => {
     const notes = loadNotes();
     const note = noteAt(notes, { path: noteFile });

@@ -24,6 +24,8 @@
     "./is-hook-name": "./src/is-hook-name.ts",
     "./is-never": "./src/is-never.ts",
     "./load-repo": "./src/repo/load-repo.ts",
+    "./keep-line-endings": "./src/write/keep-line-endings.ts",
+    "./line-diff": "./src/write/line-diff.ts",
     "./locate-repo": "./src/locate/locate-repo.ts",
     "./memory-rename-files": "./src/rename/memory-rename-files.ts",
     "./memory-repo-files": "./src/repo/memory-repo-files.ts",

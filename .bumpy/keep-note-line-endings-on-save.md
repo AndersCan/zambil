@@ -2,4 +2,4 @@
 zambil: patch
 ---
 
-Keep the line endings of a note whose frontmatter and text have different ones when a save or a verify changes it, and write new text with the line endings of the old text.
+Keep the line ending of every line that a save, a verify or an edit in the notes host does not change, also in a note with both CRLF and LF. New lines take the ending of the line above them.

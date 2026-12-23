@@ -9,6 +9,7 @@ import { findNote } from "../repo/find-note.ts";
 import { isDeepStrictEqual } from "node:util";
 import { isNever } from "../is-never.ts";
 import { join } from "node:path";
+import { keepLineEndings } from "./keep-line-endings.ts";
 import { nameKey } from "../repo/index-names.ts";
 import type { Note } from "../note/note.ts";
 import type { NoteFile } from "../note/note-file.ts";
@@ -346,10 +347,8 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
     );
   }
   const { edits: changedEdits, content: newContent } = options.changes;
-  const frontmatterEol = lineEnding(target.oldText ?? "") ?? "\n";
-  const bodyEol = lineEnding(old.content) ?? frontmatterEol;
   const edits = changedEdits.map((edit) =>
-    edit.kind === "set" ? { ...edit, text: edit.text.replace(/\r?\n/g, frontmatterEol) } : edit,
+    edit.kind === "set" ? { ...edit, text: edit.text.replaceAll("\r\n", "\n") } : edit,
   );
   const yaml = editFrontmatter(old.frontmatter ?? "", { edits });
   const written = readFrontmatter(yaml);
@@ -360,19 +359,12 @@ function composeText(target: SaveTarget, options: ComposeOptions): Either<SaveRe
       `zambil cannot change the frontmatter of ${path} line by line without changing other properties. Edit it by hand.`,
     );
   }
-  const content = newContent === undefined ? old.content : newContent.replace(/\r?\n/g, bodyEol);
+  const content = newContent ?? old.content;
   const needsFrontmatter =
     yaml !== "" || old.frontmatter !== undefined || delimiterLine.test(content);
-  if (!needsFrontmatter) return right(content);
-  const separated = newContent === undefined ? content : `${frontmatterEol}${content}`;
-  return right(`---${frontmatterEol}${yaml}---${frontmatterEol}${separated}`);
-}
-
-/** The line ending of the first line break in the text, or undefined when it has none. */
-function lineEnding(text: string): "\r\n" | "\n" | undefined {
-  const breakAt = text.indexOf("\n");
-  if (breakAt === -1) return undefined;
-  return breakAt > 0 && text[breakAt - 1] === "\r" ? "\r\n" : "\n";
+  const separated = newContent === undefined ? content : `\n${content}`;
+  const composed = needsFrontmatter ? `---\n${yaml}---\n${separated}` : content;
+  return right(keepLineEndings(composed, { before: target.oldText ?? "" }));
 }
 
 interface ReviewOptions {

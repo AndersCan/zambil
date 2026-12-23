@@ -201,7 +201,29 @@ describe("saveNote", () => {
       text: read(repoFiles, { path: "mixed.md" }),
     }).toEqual({
       summary: { saved: "mixed.md", mode: "verify", warnings: [] },
-      text: "---\ndescription: Old.\nowner: ada\nexpires: 2027-01-01\n---\n\r\nBody line.\r\n",
+      text: "---\ndescription: Old.\nowner: ada\nexpires: 2027-01-01\n---\r\n\r\nBody line.\r\n",
+    });
+  });
+
+  test("a rewrite and a verify of a note with a mixed body change no other line", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "mixed.md": "---\ndescription: A.\n---\n\nline one\nline two\r\nline three\r\n",
+    });
+    save(
+      {
+        mode: "rewrite",
+        name: "mixed",
+        text: "line one\nline 2\nline three\n",
+        expiry: { kind: "none" },
+      },
+      { repoFiles },
+    );
+    const rewritten = read(repoFiles, { path: "mixed.md" });
+    save({ mode: "verify", name: "mixed", expires: "2027-01-01" }, { repoFiles });
+    expect({ rewritten, verified: read(repoFiles, { path: "mixed.md" }) }).toEqual({
+      rewritten: "---\ndescription: A.\n---\n\nline one\nline 2\r\nline three\r\n",
+      verified:
+        "---\ndescription: A.\nexpires: 2027-01-01\n---\n\nline one\nline 2\r\nline three\r\n",
     });
   });
 
