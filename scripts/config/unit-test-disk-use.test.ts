@@ -1,6 +1,8 @@
 import { expect, test } from "vite-plus/test";
 import { diskUse, isUnitTestPath } from "./unit-test-disk-use.ts";
 
+const call = ["req", "uire"].join("");
+
 test("finds a value import from node:fs on one line", () => {
   expect(diskUse('import { readFileSync } from "node:fs";')).toEqual(["node:fs"]);
 });
@@ -108,4 +110,75 @@ test("a regex after return does not hide a later import", () => {
     'import fs from "fs";',
   ].join("\n");
   expect(diskUse(text)).toEqual(["fs"]);
+});
+
+test("finds an import that follows a closed block comment on the same line", () => {
+  expect(diskUse('/* a */ import fs from "fs";')).toEqual(["fs"]);
+  expect(diskUse('/* a */\nimport fs from "fs";')).toEqual(["fs"]);
+});
+
+test("a regex literal holding a backtick does not hide a later import", () => {
+  expect(diskUse('const re = /[/`]/;\nimport fs from "fs";')).toEqual(["fs"]);
+});
+
+test("a slash inside a regex class does not end the regex early", () => {
+  expect(diskUse('function f(s) {\n  return /[/`]/.test(s);\n}\nimport fs from "fs";\n')).toEqual([
+    "fs",
+  ]);
+  expect(diskUse('const r = /[/`]/;\nimport fs from "fs";\n')).toEqual(["fs"]);
+});
+
+test("an import after the closing backtick of a template on the same line is found", () => {
+  expect(diskUse('const tpl = `\n`; const t = 1; import fs from "fs";')).toEqual(["fs"]);
+  expect(diskUse('const tpl = `\n`; import fs from "fs";')).toEqual(["fs"]);
+});
+
+test("a regex after throw does not hide a later import", () => {
+  expect(diskUse('function f(s) {\n  throw /`/;\n}\nimport fs from "fs";')).toEqual(["fs"]);
+});
+
+test("a regex after instanceof does not hide a later import", () => {
+  expect(diskUse('s instanceof /`/;\nimport fs from "fs";')).toEqual(["fs"]);
+});
+
+test("a regex after the ) of an if header does not hide a later import", () => {
+  expect(diskUse('if (s.length) /`/.test(s);\nimport fs from "fs";')).toEqual(["fs"]);
+});
+
+test("finds an import equals require of a disk module", () => {
+  expect(diskUse('import fs = require("fs");')).toEqual(["fs"]);
+});
+
+test("finds a require call that is not the first thing on its line", () => {
+  expect(diskUse(`const x = 1; const fs = ${call}("node:fs");`)).toEqual(["node:fs"]);
+});
+
+test("finds a dynamic import written with a no-substitution template", () => {
+  expect(diskUse("const fs = await import(`node:fs`);")).toEqual(["node:fs"]);
+});
+
+test("counts an import that names a type inside braces, as the scanner did", () => {
+  expect(diskUse('import { type Stats } from "node:fs";')).toEqual(["node:fs"]);
+});
+
+test("does not count an import, export or require that is inside a string, template or comment", () => {
+  expect(diskUse('const s = "import fs from \\"fs\\";";')).toEqual([]);
+  expect(diskUse(["const t = `", 'import fs from "fs";', "`;"].join("\n"))).toEqual([]);
+  expect(diskUse('// import fs from "fs";')).toEqual([]);
+  expect(diskUse(["/*", 'import fs from "fs";', "*/"].join("\n"))).toEqual([]);
+  expect(diskUse(`const s = "${call}('fs')";`)).toEqual([]);
+});
+
+test("does not count export type from a disk module, or a type-only import equals", () => {
+  expect(diskUse('export type { Stats } from "node:fs";')).toEqual([]);
+  expect(diskUse('import type fs = require("fs");')).toEqual([]);
+});
+
+test("a string literal passed to a call that is not require or import does not count", () => {
+  expect(diskUse('foo("node:fs");')).toEqual([]);
+});
+
+test("require and import of a non-literal do not count", () => {
+  expect(diskUse(`const f = ${call}(name);`)).toEqual([]);
+  expect(diskUse("const f = await import(name);")).toEqual([]);
 });
