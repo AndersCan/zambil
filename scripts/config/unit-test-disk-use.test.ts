@@ -173,3 +173,12 @@ test("does not count export type from a disk module, or a type-only import equal
   expect(diskUse('export type { Stats } from "node:fs";')).toEqual([]);
   expect(diskUse('import type fs = require("fs");')).toEqual([]);
 });
+
+test("a string literal passed to a call that is not require or import does not count", () => {
+  expect(diskUse('foo("node:fs");')).toEqual([]);
+});
+
+test("require and import of a non-literal do not count", () => {
+  expect(diskUse(`const f = ${call}(name);`)).toEqual([]);
+  expect(diskUse("const f = await import(name);")).toEqual([]);
+});
