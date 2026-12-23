@@ -10,6 +10,12 @@ import type { WikilinkTarget } from "./parse-wikilink-target.ts";
 const linkHeadPattern = /(?<bang>!?)\[(?<text>[^\]\n]{0,500})\]\(/g;
 /** The optional title and the closing parenthesis that end a link. */
 const linkTailPattern = /(?:[ \t]+(?:"[^"\n]*"|'[^'\n]*'))?[ \t]*\)/y;
+/**
+ * A line that is a link reference definition, such as `[a]: ./runbook.pdf "Title"`. Text after the destination
+ * that is not a title makes the line a paragraph, and `[^a]:` starts a footnote. It can stand in a list or a quote.
+ */
+const definitionPattern =
+  /^(?:[ \t>]|[-+*][ \t]|\d{1,9}[.)][ \t])*\[(?!\^|[ \t]*\])(?:\\.|[^[\]\\]){1,999}\]:[ \t]*(?<dest><[^<>]*>|[^\s<]\S*)(?:[ \t]+(?:"[^"]*"|'[^']*'|\([^()]*\)))?[ \t]*$/;
 const schemePattern = /^[a-z][a-z0-9+.-]*:/i;
 
 /** The repo that the links resolve in, and the path of the note that holds them. */
@@ -262,11 +268,17 @@ export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): W
 
 /**
  * Tells whether a line of text has a Markdown link or image to a file by its relative path, such as
- * `[runbook](./runbook.pdf)`. A link to a note, a URL, an absolute path and an anchor are not one.
+ * `[runbook](./runbook.pdf)`, or the definition of one, such as `[a]: ./runbook.pdf`. A link to a note, a URL,
+ * an absolute path and an anchor are not one.
  */
 export function hasFileLink(text: string, options: MarkdownLinkOptions): boolean {
-  return writtenLinks(text).some(({ start, dest }) => {
-    const isRelative = !isEscaped(text, { at: start }) && relativeDestination(dest) !== undefined;
-    return isRelative && targetOf(dest, options) === undefined;
-  });
+  const dests: string[] = [];
+  for (const { start, dest } of writtenLinks(text)) {
+    if (!isEscaped(text, { at: start })) dests.push(dest);
+  }
+  const defined = definitionPattern.exec(text)?.groups?.dest;
+  if (defined !== undefined) dests.push(defined);
+  return dests.some(
+    (dest) => relativeDestination(dest) !== undefined && targetOf(dest, options) === undefined,
+  );
 }

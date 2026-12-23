@@ -371,7 +371,7 @@ Expired notes follow the rules in [Expiry](#expiry):
 Each kind adds this to its block:
 
 - A note gives its text.
-- A note, an agent note or a script note that links to a file by a relative path, such as `[runbook](./runbook.pdf)` or `![flow](../img/flow.png)`, also gives the folder that its paths are relative to. A link to a note, a URL, an absolute path, a `#heading` alone and a link in code do not count. An offer never gives the folder, because it has no paths to read.
+- A note, an agent note or a script note that links to a file by a relative path, such as `[runbook](./runbook.pdf)` or `![flow](../img/flow.png)`, or by a definition, such as `[a]: ./runbook.pdf`, also gives the folder that its paths are relative to. A link to a note, a URL, an absolute path, a `#heading` alone and a link in code do not count. An offer never gives the folder, because it has no paths to read.
 - A skill gives the text of its `SKILL.md`, and the folder that the paths in it are relative to.
 - An agent note gives the instructions of the agent: the text of the file.
 - A script note gives its description, the full path of the script, the command that runs it, and the text of the note. zambil never reads the script. If no file is at the path, a warning stands in place of the command.
