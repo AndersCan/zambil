@@ -1,10 +1,9 @@
 import { left, right, wrap } from "@zambil/core/either";
-import { applyRename } from "@zambil/core/apply-rename";
+import { renameFoundNote } from "../rename/rename-note.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import { contentHash } from "@zambil/host/content-hash";
 import type { Either } from "@zambil/core/either";
 import type { Note } from "@zambil/core/note";
-import { planRename } from "@zambil/core/plan-rename";
 import type { RenameFiles } from "@zambil/core/apply-rename";
 import type { SaveRefused } from "@zambil/host/host-types";
 import { describeError } from "@zambil/core/describe-error";
@@ -71,28 +70,16 @@ export async function renameNoteText(
   if (checkedText === undefined || contentHash(checkedText) !== request.expectedHash) {
     return left({ kind: "stale" });
   }
-  const planned = planRename(current, {
+  const renamed = renameFoundNote(current, {
     repo,
     newName: request.newName,
     read: (path) => (path === request.note.path ? checkedText : options.read(path)),
+    isUtf8: options.isUtf8 ?? (() => true),
+    files: options.files,
   });
-  if (!planned.ok) return left({ kind: "refused", message: planned.error });
-  const isUtf8 = options.isUtf8 ?? (() => true);
-  for (const path of [
-    planned.value.from,
-    ...planned.value.rewrites.map((rewrite) => rewrite.path),
-  ]) {
-    if (!isUtf8(path)) {
-      return left({
-        kind: "refused",
-        message: `${path} is not valid UTF-8, so zambil cannot rewrite it.`,
-      });
-    }
-  }
-  const applied = applyRename(planned.value, { files: options.files });
-  if (!applied.ok) return left({ kind: "refused", message: applied.error });
+  if (!renamed.ok) return left({ kind: "refused", message: renamed.error });
 
-  const newPath = planned.value.to;
+  const newPath = renamed.value.to;
   const reloaded = options.reload();
   if (!reloaded.ok) {
     warnIndexFailure({ warn: options.warn, path: newPath, reason: reloaded.error });
