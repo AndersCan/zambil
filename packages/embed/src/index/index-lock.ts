@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import type { Either } from "@zambil/core/either";
 import { isNever } from "@zambil/core/is-never";
 import { setTimeout as sleep } from "node:timers/promises";
+import { describeError } from "@zambil/core/describe-error";
 
 /** How long a writer waits for another writer, and how often it tries again. */
 const waitMs = 10_000;
@@ -43,16 +44,12 @@ function errorCode(error: unknown): unknown {
   return error instanceof Error && "code" in error ? error.code : undefined;
 }
 
-function describe(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function takeLock(path: string, disk: LockDisk): Promise<LockAttempt> {
   const created = await wrap(disk.createExclusive(path));
   if (created.ok) return { kind: "taken" };
   const isBusy = errorCode(created.error) === "EEXIST";
   const code = errorCode(created.error);
-  const reason = typeof code === "string" ? code : describe(created.error);
+  const reason = typeof code === "string" ? code : describeError(created.error);
   return isBusy ? { kind: "busy" } : { kind: "failed", reason };
 }
 
@@ -94,5 +91,5 @@ export async function withIndexLock<Result>(
   }
   const result = await wrap(Promise.resolve().then(options.action));
   await wrap(disk.remove(lockPath));
-  return result.ok ? result.value : left(describe(result.error));
+  return result.ok ? result.value : left(describeError(result.error));
 }

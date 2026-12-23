@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { filesOf } from "@zambil/core/load-repo";
 import type { Note } from "@zambil/core/note";
 import { saveNote } from "@zambil/core/save-note";
+import { describeError } from "@zambil/core/describe-error";
 
 /** The new text of a note, and the `contentHash` of the file it was edited from. */
 interface SaveNoteTextRequest {
@@ -94,7 +95,7 @@ export function saveNoteText(setup: SaveNoteTextOptions): SaveNoteText {
     }
     const indexed = await wrap(setup.index(reloaded.value));
     if (!indexed.ok) {
-      const reason = indexed.error instanceof Error ? indexed.error.message : String(indexed.error);
+      const reason = describeError(indexed.error);
       warnIndexFailure(setup, { note, reason });
     } else if (!indexed.value.ok) {
       warnIndexFailure(setup, { note, reason: indexed.value.error });

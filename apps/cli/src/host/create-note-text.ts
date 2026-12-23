@@ -6,6 +6,7 @@ import type { NewNoteRequest } from "@zambil/host/host-types";
 import { newNoteText } from "./new-note-text.ts";
 import { saveNote } from "@zambil/core/save-note";
 import type { SaveRequest } from "@zambil/core/save-note";
+import { describeError } from "@zambil/core/describe-error";
 
 /** How to load the repo, index it after a write, read the clock, and where to report. */
 export interface CreateNoteTextOptions {
@@ -13,10 +14,6 @@ export interface CreateNoteTextOptions {
   index: (repo: ConfigurationRepo) => Promise<Either<string, unknown>>;
   now: () => Date;
   warn: (message: string) => void;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The created note's path, and why the index could not take it. */

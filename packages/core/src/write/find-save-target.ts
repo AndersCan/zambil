@@ -9,6 +9,7 @@ import { isNever } from "../is-never.ts";
 import { nameKey } from "../repo/index-names.ts";
 import type { NoteFile } from "../note/note-file.ts";
 import type { SaveRefusal } from "./save-note.ts";
+import { describeError } from "../describe-error.ts";
 
 /** The file to write, and its current text when the note exists. */
 export interface SaveTarget {
@@ -24,10 +25,6 @@ export interface FindSaveTargetOptions {
 
 function invalid(message: string): Either<SaveRefusal, never> {
   return left({ reason: "invalid", message });
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The file for a new note. The name and its aliases must be free, and the folder must be one that zambil reads. */

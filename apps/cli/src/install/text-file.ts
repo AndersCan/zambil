@@ -13,10 +13,7 @@ import { left, right, wrap } from "@zambil/core/either";
 import { dirname, resolve } from "node:path";
 import type { Either } from "@zambil/core/either";
 import { randomUUID } from "node:crypto";
-
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
+import { describeError } from "@zambil/core/describe-error";
 
 function errorCode(reason: unknown): unknown {
   return reason instanceof Error && "code" in reason ? reason.code : undefined;
@@ -39,7 +36,7 @@ export async function readOptionalText(path: string): Promise<Either<string, str
   const text = await wrap(readFile(path, "utf8"));
   if (text.ok) return right(text.value);
   if (isMissingFile(text.error)) return right(undefined);
-  return left(`cannot read ${path}: ${describe(text.error)}`);
+  return left(`cannot read ${path}: ${describeError(text.error)}`);
 }
 
 /** The text to write, and the permissions of the file. */
@@ -113,12 +110,12 @@ async function followLinks(path: string, files: TextFileSystem): Promise<Either<
     if (link.ok) {
       // The folder is resolved first, because a `..` in the link counts from the real folder of the link.
       const folder = await wrap(files.realpath(dirname(current)));
-      if (!folder.ok) return left(`cannot read ${path}: ${describe(folder.error)}`);
+      if (!folder.ok) return left(`cannot read ${path}: ${describeError(folder.error)}`);
       current = resolve(folder.value, link.value);
       continue;
     }
     const isEnd = isMissingFile(link.error) || isNotALink(link.error);
-    return isEnd ? right(current) : left(`cannot read ${path}: ${describe(link.error)}`);
+    return isEnd ? right(current) : left(`cannot read ${path}: ${describeError(link.error)}`);
   }
   return left(`cannot read ${path}: too many symbolic links`);
 }
@@ -127,14 +124,15 @@ async function followLinks(path: string, files: TextFileSystem): Promise<Either<
 async function findTarget(path: string, files: TextFileSystem): Promise<Either<string, Target>> {
   const resolved = await wrap(files.realpath(path));
   if (!resolved.ok) {
-    if (!isMissingFile(resolved.error))
-      return left(`cannot read ${path}: ${describe(resolved.error)}`);
+    if (!isMissingFile(resolved.error)) {
+      return left(`cannot read ${path}: ${describeError(resolved.error)}`);
+    }
     const end = await followLinks(path, files);
     if (!end.ok) return end;
     return right({ path: end.value, partial: partialPath(end.value) });
   }
   const status = await wrap(files.stat(resolved.value));
-  if (!status.ok) return left(`cannot read ${path}: ${describe(status.error)}`);
+  if (!status.ok) return left(`cannot read ${path}: ${describeError(status.error)}`);
   const mode = status.value.mode & 0o777;
   return right({ path: resolved.value, partial: partialPath(resolved.value), mode });
 }
@@ -168,5 +166,5 @@ export async function replaceText(
   const written = await wrap(writeThenRename(target.value, { text: options.text, files }));
   if (written.ok) return right(path);
   await wrap(files.remove(target.value.partial));
-  return left(`cannot write ${path}: ${describe(written.error)}`);
+  return left(`cannot write ${path}: ${describeError(written.error)}`);
 }

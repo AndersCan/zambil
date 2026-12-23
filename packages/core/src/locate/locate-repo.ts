@@ -3,6 +3,7 @@ import { left, right } from "../either.ts";
 import type { Either } from "../either.ts";
 import { parseUserConfig } from "./parse-user-config.ts";
 import { readTextFile } from "../repo/read-text-file.ts";
+import { describeError } from "../describe-error.ts";
 
 /**
  * What zambil reads from the user's environment. The CLI fills it once at startup. `cacheHome` is
@@ -77,7 +78,7 @@ export function locateRepo(options: LocateRepoOptions): Either<LocateRepoError, 
   const text = readTextFile(configPath);
   if (!text.ok) {
     if (isMissingFile(text.error)) return left({ kind: "not-configured", configPath });
-    const message = text.error instanceof Error ? text.error.message : String(text.error);
+    const message = describeError(text.error);
     return left({ kind: "invalid-config", configPath, message });
   }
   const config = parseUserConfig(text.value);

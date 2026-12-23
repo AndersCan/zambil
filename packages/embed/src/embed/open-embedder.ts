@@ -9,6 +9,7 @@ import { modelKeyOf } from "../model/embedding-model.ts";
 import { poolVectors } from "./pool-vectors.ts";
 import { readFileSync } from "node:fs";
 import type { WordPieceVocabulary } from "../tokenize/word-piece.ts";
+import { describeError } from "@zambil/core/describe-error";
 
 /** A query is what the user asks. A document is a note description. Some models embed them differently. */
 export type TextRole = "query" | "document";
@@ -47,15 +48,11 @@ interface TensorOptions {
   width: number;
 }
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 function readVocabularyFile(path: string): Either<string, string> {
   try {
     return right(readFileSync(path, "utf8"));
   } catch (error: unknown) {
-    return left(`cannot read ${path}: ${describe(error)}`);
+    return left(`cannot read ${path}: ${describeError(error)}`);
   }
 }
 
@@ -95,7 +92,7 @@ async function embedBatch(
   }
   const outputs = await wrap(session.run(feeds));
   if (!outputs.ok) {
-    return left(`the model ${model.id} cannot embed the text: ${describe(outputs.error)}`);
+    return left(`the model ${model.id} cannot embed the text: ${describeError(outputs.error)}`);
   }
   const [outputName = ""] = session.outputNames;
   const output = outputs.value[outputName];
@@ -138,7 +135,9 @@ export async function openEmbedder(
   if (!vocabulary.ok) return left(`${paths.value.vocabulary}: ${vocabulary.error}`);
   env.logLevel = "error";
   const session = await wrap(InferenceSession.create(paths.value.weights));
-  if (!session.ok) return left(`cannot load ${paths.value.weights}: ${describe(session.error)}`);
+  if (!session.ok) {
+    return left(`cannot load ${paths.value.weights}: ${describeError(session.error)}`);
+  }
   const loaded = { model, session: session.value, vocabulary: vocabulary.value };
   return right({
     modelKey: modelKeyOf(model),

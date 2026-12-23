@@ -5,6 +5,7 @@ import { left, right, wrap } from "@zambil/core/either";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import type { Either } from "@zambil/core/either";
 import { statSync } from "node:fs";
+import { describeError } from "@zambil/core/describe-error";
 
 /** The local paths of a model's files, after they are in the cache and verified. */
 export interface ModelPaths {
@@ -66,10 +67,6 @@ export interface FetchModelOptions {
 /** The longest time that one model file can take to download, in milliseconds. */
 const downloadTimeout = 600_000;
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 /** One file of a model, and the zambil cache folder. */
 export interface ModelFileOptions {
   file: ModelFile;
@@ -97,14 +94,14 @@ async function download(
   const url = `https://huggingface.co/${model.repository}/resolve/${model.revision}/${file.path}`;
   const response = await wrap(fetchUrl(url, { signal: AbortSignal.timeout(downloadTimeout) }));
   if (!response.ok) {
-    const reason = describe(response.error);
+    const reason = describeError(response.error);
     return left(
       `cannot download ${url}: ${reason}. Check the connection to huggingface.co and run the command again.`,
     );
   }
   if (!response.value.ok) return left(`cannot download ${url}: HTTP ${response.value.status}`);
   const body = await wrap(response.value.arrayBuffer());
-  if (!body.ok) return left(`cannot download ${url}: ${describe(body.error)}`);
+  if (!body.ok) return left(`cannot download ${url}: ${describeError(body.error)}`);
   const bytes = new Uint8Array(body.value);
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const matches = bytes.byteLength === file.bytes && sha256 === file.sha256;
@@ -120,7 +117,7 @@ async function download(
   const moved = written.ok ? await wrap(disk.rename(partial, { target })) : written;
   if (!moved.ok) {
     await wrap(disk.remove(partial));
-    return left(`cannot write ${target}: ${describe(moved.error)}`);
+    return left(`cannot write ${target}: ${describeError(moved.error)}`);
   }
   return right(target);
 }

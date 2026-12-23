@@ -4,16 +4,13 @@ import type { Note } from "../note/note.ts";
 import type { RepoFiles } from "../repo/repo-file-access.ts";
 import { unsafeDiskRepoFiles } from "../repo/load-repo.ts";
 import { splitFrontmatter } from "../properties/split-frontmatter.ts";
+import { describeError } from "../describe-error.ts";
 
 /** The absolute root of the repo that the note is in. */
 export interface ReadNoteContentOptions {
   root: string;
   /** Where the note is read from. Defaults to the real disk. */
   files?: RepoFiles | undefined;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /**

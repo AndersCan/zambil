@@ -2,13 +2,14 @@ import { CORE_SCHEMA, loadAll } from "js-yaml";
 import { left, right } from "../either.ts";
 import { asRecord } from "../as-record.ts";
 import type { Either } from "../either.ts";
+import { describeError } from "../describe-error.ts";
 
 function unsafeLoadYaml(yaml: string): unknown[] {
   return loadAll(yaml, { schema: CORE_SCHEMA });
 }
 
 function describeYamlError(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = describeError(error);
   return message.split("\n")[0] ?? message;
 }
 

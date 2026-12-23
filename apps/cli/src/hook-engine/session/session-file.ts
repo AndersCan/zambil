@@ -6,6 +6,7 @@ import type { Either } from "@zambil/core/either";
 import type { HookSession } from "@zambil/core/harness";
 import type { ShownNotes } from "./shown-notes.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
+import { describeError } from "@zambil/core/describe-error";
 /** A session file older than this is from a session that ended, so a hook removes it. */
 export const sessionFileMaxAge = 7 * 24 * 60 * 60 * 1000;
 
@@ -87,10 +88,6 @@ export async function readShownNotes(
   return text.ok ? parseSessionFile(text.value) : {};
 }
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 /** The notes to write, and the disk that holds them. */
 export interface WriteShownNotesOptions extends SessionFileDiskOptions {
   shown: ShownNotes;
@@ -103,15 +100,15 @@ export async function writeShownNotes(
 ): Promise<Either<string, undefined>> {
   const disk = options.disk ?? unsafeDiskSessionFiles;
   const created = await wrap(disk.makeFolder(dirname(path)));
-  if (!created.ok) return left(describe(created.error));
+  if (!created.ok) return left(describeError(created.error));
   const temporary = `${path}.${process.pid}.tmp`;
   const text = formatSessionFile(options.shown);
   const written = await wrap(disk.writeFile(temporary, { text }));
-  if (!written.ok) return left(describe(written.error));
+  if (!written.ok) return left(describeError(written.error));
   const renamed = await wrap(disk.rename(temporary, { newPath: path }));
   if (renamed.ok) return right(undefined);
   await wrap(disk.remove(temporary));
-  return left(describe(renamed.error));
+  return left(describeError(renamed.error));
 }
 
 /** Removes the file of a context window that starts again empty. A missing file is fine. */
@@ -121,7 +118,7 @@ export async function removeShownNotes(
 ): Promise<Either<string, undefined>> {
   const disk = options.disk ?? unsafeDiskSessionFiles;
   const removed = await wrap(disk.remove(path));
-  return removed.ok ? right(undefined) : left(describe(removed.error));
+  return removed.ok ? right(undefined) : left(describeError(removed.error));
 }
 
 /** The clock that decides which files are old. */

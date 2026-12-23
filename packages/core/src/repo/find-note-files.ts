@@ -6,6 +6,7 @@ import type { NoteFile } from "../note/note-file.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { readFolder as readRealFolder } from "./read-folder.ts";
 import type { FolderEntry } from "./repo-file-access.ts";
+import { describeError } from "../describe-error.ts";
 
 /** The note files of a repo, sorted by path, and the folders that could not be read. */
 export interface FoundNoteFiles {
@@ -37,10 +38,6 @@ function isSkillFolder(entries: FolderEntry[]): boolean {
     if (entry.isFile() && entry.name === skillFileName) return true;
   }
   return false;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function walkEntries(entries: FolderEntry[], options: EntriesOptions): void {

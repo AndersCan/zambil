@@ -4,10 +4,7 @@ import type { Either } from "../either.ts";
 import { join } from "node:path";
 import type { RepoFiles } from "../repo/repo-file-access.ts";
 import { unsafeDiskRepoFiles } from "../repo/load-repo.ts";
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+import { describeError } from "../describe-error.ts";
 
 interface WriteOptions {
   root: string;

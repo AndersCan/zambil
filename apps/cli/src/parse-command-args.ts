@@ -5,6 +5,7 @@ import type { Either } from "@zambil/core/either";
 import type { OptionHelp } from "./command.ts";
 import { parseArgs } from "node:util";
 import type { ParseArgsConfig } from "node:util";
+import { describeError } from "@zambil/core/describe-error";
 
 /** The options that every command takes: `--repo <path>` and `--help`. */
 export const sharedOptions = {
@@ -40,7 +41,7 @@ export function parseCommandArgs<Config extends ParseArgsConfig>(
   try {
     return right(unsafeParseArgs(config));
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = describeError(error);
     return left(argumentProblem(config) ?? message);
   }
 }
