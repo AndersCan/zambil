@@ -48,7 +48,29 @@ interface TrailEntry {
   label: string;
 }
 
+/**
+ * The most characters that a note grows to through its embeds: almost three times the longest note of the
+ * docs, which has 35,000. Without a limit, 20 notes that each embed the next one twice give 125 million.
+ * The text of the note itself is never cut, and the warnings for the embeds left out come on top.
+ */
+export const maxEmbeddedChars = 100_000;
+
+/** How many characters the embeds of one rendering can still add, and what is known of each embedded target. */
+interface EmbedRoom {
+  /** The target of the whole rendering, for the warning. */
+  host: string;
+  left: number;
+  known: Map<string, EmbedTarget>;
+}
+
+interface EmbedTarget {
+  lookup: TargetLookup;
+  /** The characters of its block, not counting those of its own embeds. */
+  size: number;
+}
+
 interface EmbedContext extends RenderContext {
+  room: EmbedRoom;
   trail: TrailEntry[];
   reason: string | undefined;
   /** The lines of the values notes read so far in this rendering. */
@@ -58,7 +80,11 @@ interface EmbedContext extends RenderContext {
 interface BlockOptions {
   target: WikilinkTarget;
   context: EmbedContext;
+  /** Gives the text that stands in place of an embed. */
+  fillEmbed: FillEmbed;
 }
+
+type FillEmbed = (link: Wikilink, options: EmbedOptions) => string;
 
 function updateSentence(note: Note): string {
   if (note.whenExpired === undefined) return "";
@@ -171,21 +197,78 @@ interface EmbedOptions {
   context: EmbedContext;
 }
 
-function renderEmbed(link: Wikilink, options: EmbedOptions): string {
+/** The characters of a block, not counting those of its embeds. It fills in none of them. */
+function sizeWithoutEmbeds(lookup: TargetLookup, options: SizeOptions): number {
+  let embeds = 0;
+  const text = renderLookup(lookup, {
+    ...options,
+    fillEmbed: () => {
+      embeds += 1;
+      return "-";
+    },
+  });
+  return text.length - embeds;
+}
+
+/** What an embed points to. It is kept for the whole rendering, so that a target that comes many times is read once. */
+function embedTarget(link: Wikilink, options: EmbedOptions): EmbedTarget {
   const { note, context } = options;
   const target = inNote(link.target, { note });
+  const known = context.room.known.get(target.text);
+  if (known !== undefined) return known;
   const lookup = findTarget(target, {
     repo: context.repo,
     now: context.now,
     expired: "warn",
     suggest: "none",
   });
-  return renderLookup(lookup, { target, context, subject: link.raw });
+  // Without the trail, so that the size is not that of the warning for a note that embeds itself.
+  const block = { target, context: { ...context, trail: [] }, subject: link.raw };
+  const found = { lookup, size: sizeWithoutEmbeds(lookup, block) };
+  context.room.known.set(target.text, found);
+  return found;
+}
+
+interface EmbedLeftOutOptions {
+  target: WikilinkTarget;
+  context: EmbedContext;
+}
+
+function embedLeftOut(link: Wikilink, options: EmbedLeftOutOptions): string {
+  const { room, wording } = options.context;
+  const host = JSON.stringify(room.host);
+  const limit = maxEmbeddedChars.toLocaleString("en-US");
+  const reason = `with it ${host} would pass the limit of ${limit} characters for a note with its embeds`;
+  const hint = escapeTags(wording.openNote(options.target.text));
+  const warning = cannotShow(link.raw, { reason });
+  return `${warning} ${hint}`;
+}
+
+/** The block of an embedded note, or a warning when the note that holds it all would get too long. */
+function renderEmbed(link: Wikilink, options: EmbedOptions): string {
+  const { note, context } = options;
+  const { room } = context;
+  const target = inNote(link.target, { note });
+  const { lookup, size } = embedTarget(link, options);
+  const block = { target, context, subject: link.raw };
+  if (lookup.kind === "found" && !isInTrail(lookup.note, block)) {
+    if (size > room.left) return embedLeftOut(link, block);
+    room.left -= size;
+    return shownBlock(lookup.note, { ...block, lookup, fillEmbed: renderEmbed });
+  }
+  const warning = renderLookup(lookup, { ...block, fillEmbed: renderEmbed });
+  if (warning.length <= room.left) {
+    room.left -= warning.length;
+    return warning;
+  }
+  const leftOut = embedLeftOut(link, block);
+  return leftOut.length < warning.length ? leftOut : warning;
 }
 
 interface ContentOptions {
   lines: MarkdownLine[];
   context: EmbedContext;
+  fillEmbed: FillEmbed;
 }
 
 interface RenderedContent {
@@ -212,7 +295,7 @@ function renderContent(note: Note, options: ContentOptions): RenderedContent {
         const rest = source.slice(link.end);
         const before = text.trim() === "" ? "" : "\n";
         const after = rest.trim() === "" ? "" : "\n";
-        const embedded = renderEmbed(link, { note, context: options.context });
+        const embedded = options.fillEmbed(link, { note, context: options.context });
         const lead = text.trimEnd();
         text = `${lead}${before}${embedded}${after}`;
         cursor += rest.length - rest.trimStart().length;
@@ -260,12 +343,27 @@ function shownBlock(note: Note, options: ShownOptions): string {
   if (lookup.expiry === "expired") head.push(...readAnywayLines(note, inner));
   else head.push(verifySentence(note, inner));
   head.push(kindLine(note, inner));
-  const content = renderContent(note, { lines: lookup.lines, context });
+  const content = renderContent(note, {
+    lines: lookup.lines,
+    context,
+    fillEmbed: options.fillEmbed,
+  });
   const links = linksSection(content.links, inner);
   return wrap(note, { ...inner, parts: [escapeTags(joinLines(head)), content.text, links] });
 }
 
-function trailKey(note: Note, options: BlockOptions): string {
+interface TrailOptions {
+  target: WikilinkTarget;
+  context: EmbedContext;
+}
+
+/** Whether the text of this note is already around it, so that it would embed itself. */
+function isInTrail(note: Note, options: TrailOptions): boolean {
+  const key = trailKey(note, options);
+  return options.context.trail.some((entry) => entry.key === key);
+}
+
+function trailKey(note: Note, options: TrailOptions): string {
   const { subpath } = options.target;
   return `${nameKey(note.name)}${sectionKey(subpath)}`;
 }
@@ -279,6 +377,8 @@ interface LookupOptions extends BlockOptions {
   subject: string;
 }
 
+type SizeOptions = Omit<LookupOptions, "fillEmbed">;
+
 function renderLookup(lookup: TargetLookup, options: LookupOptions): string {
   switch (lookup.kind) {
     case "unresolved":
@@ -286,9 +386,7 @@ function renderLookup(lookup: TargetLookup, options: LookupOptions): string {
     case "expired":
       return expiredBlock(lookup.note, options);
     case "found": {
-      const key = trailKey(lookup.note, options);
-      const isCycle = options.context.trail.some((entry) => entry.key === key);
-      if (!isCycle) return shownBlock(lookup.note, { ...options, lookup });
+      if (!isInTrail(lookup.note, options)) return shownBlock(lookup.note, { ...options, lookup });
       const labels = options.context.trail.map((entry) => entry.label);
       const path = [...labels, trailLabel(lookup.note, options)].join(" > ");
       return cannotShow(options.subject, { reason: `it embeds itself: ${path}` });
@@ -310,11 +408,14 @@ export function renderNote(
 ): RenderedNote {
   const target = parseTargetInRepo(options.target, repo);
   const { now, wording, reason } = options;
-  const context = { repo, now, wording, reason, trail: [], values: new Map() };
+  const room: EmbedRoom = { host: target.text, left: maxEmbeddedChars, known: new Map() };
+  const context = { repo, now, wording, reason, trail: [], values: new Map(), room };
   const expired = options.expired ?? "warn";
   const lookup = findTarget(target, { repo, now: options.now, expired, suggest: "closest" });
   const subject = JSON.stringify(target.text);
-  const text = renderLookup(lookup, { target, context, subject });
+  const block = { target, context, subject };
+  room.left -= sizeWithoutEmbeds(lookup, block);
+  const text = renderLookup(lookup, { ...block, fillEmbed: renderEmbed });
   switch (lookup.kind) {
     case "found":
       return { status: "shown", text };
