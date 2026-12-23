@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdir, symlink } from "node:fs/promises";
+import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadRepo } from "../repo/load-repo.ts";
 import { writeTestRepo } from "../repo/write-test-repo.ts";
@@ -27,6 +27,25 @@ function save(request: SaveRequest, options: SaveOptions) {
 }
 
 describe("saveNote on disk", () => {
+  test("refuses to change a note that is not UTF-8 and keeps its bytes", async () => {
+    const root = await writeTestRepo(files);
+    const path = join(root, "old.md");
+    const bytes = Buffer.from("---\ndescription: Old.\n---\n\ncaf\xe9\n", "latin1");
+    await writeFile(path, bytes);
+    const requests: SaveRequest[] = [
+      { mode: "verify", name: "old", expires: "2027-01-01" },
+      { mode: "rewrite", name: "old", text: "", expiry: { kind: "none" } },
+      { mode: "replace", name: "old", text: "New text.\n" },
+    ];
+    const refused = {
+      reason: "invalid",
+      message: "old.md is not valid UTF-8, so zambil cannot rewrite it. Convert it to UTF-8 first.",
+    };
+    const results = requests.map((request) => save(request, { root }).summary);
+    expect(results).toEqual([{ refused }, { refused }, { refused }]);
+    expect((await readFile(path)).equals(bytes)).toBe(true);
+  });
+
   test("refuses a new folder that zambil would not read or that leaves the repo", async () => {
     const root = await writeTestRepo(files);
     await mkdir(join(root, "../outside"), { recursive: true });

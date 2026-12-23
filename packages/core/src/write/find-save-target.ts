@@ -87,8 +87,16 @@ export function findExistingTarget(
   if (nameKey(note.name) !== nameKey(name.trim())) {
     return invalid(`"${name}" is an alias of ${note.path}. Use its name, "${note.name}".`);
   }
-  const text = filesOf(options.repo).io.readText(`${options.repo.root}/${note.path}`);
+  const files = filesOf(options.repo);
+  const path = `${options.repo.root}/${note.path}`;
+  const text = files.io.readText(path);
   if (!text.ok) return invalid(`zambil cannot read ${note.path}: ${describeError(text.error)}.`);
+  // The text read has a replacement character for each bad byte, so writing it back would lose the byte.
+  if (!files.isUtf8File(path)) {
+    return invalid(
+      `${note.path} is not valid UTF-8, so zambil cannot rewrite it. Convert it to UTF-8 first.`,
+    );
+  }
   const kind = note.kind === "skill" ? "skill" : "note";
   return right({ file: { path: note.path, name: note.name, kind }, oldText: text.value });
 }
