@@ -3,7 +3,8 @@ import { type Either, left, right } from "@zambil/core/either";
 import type { ReadNoteFile, SaveNoteText } from "./host-types.ts";
 import { contentHash } from "../edit/content-hash.ts";
 import { editPage } from "../edit/edit-page.ts";
-import { lineDiff } from "../edit/line-diff.ts";
+import { keepLineEndings } from "@zambil/core/keep-line-endings";
+import { lineDiff } from "@zambil/core/line-diff";
 import type { Note } from "@zambil/core/note";
 import { notePath } from "./route-notes.ts";
 import { parseSaveForm } from "../edit/parse-save-form.ts";
@@ -103,8 +104,7 @@ export async function routeSave(
   if (form.value.hash !== contentHash(current)) {
     return conflictPage(note, { posted: form.value.text, current, token: options.token });
   }
-  const usesCrlf = current.includes("\r\n");
-  const text = usesCrlf ? form.value.text.replaceAll("\n", "\r\n") : form.value.text;
+  const text = keepLineEndings(form.value.text, { before: current });
   const outcome = await options.save(note, { text, expectedHash: form.value.hash });
   if (outcome.ok) return { kind: "saved", location: `${notePath(note)}?saved=1` };
   const now = options.read(note.path);

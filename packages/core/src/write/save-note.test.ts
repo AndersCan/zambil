@@ -188,6 +188,106 @@ describe("saveNote", () => {
     });
   });
 
+  test("verify keeps the LF frontmatter of a note whose body is CRLF", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "mixed.md": "---\ndescription: Old.\nowner: ada\n---\r\n\r\nBody line.\r\n",
+    });
+    const { summary } = save(
+      { mode: "verify", name: "mixed", expires: "2027-01-01" },
+      { repoFiles },
+    );
+    expect({
+      summary,
+      text: read(repoFiles, { path: "mixed.md" }),
+    }).toEqual({
+      summary: { saved: "mixed.md", mode: "verify", warnings: [] },
+      text: "---\ndescription: Old.\nowner: ada\nexpires: 2027-01-01\n---\r\n\r\nBody line.\r\n",
+    });
+  });
+
+  test("a rewrite and a verify of a note with a mixed body change no other line", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "mixed.md": "---\ndescription: A.\n---\n\nline one\nline two\r\nline three\r\n",
+    });
+    save(
+      {
+        mode: "rewrite",
+        name: "mixed",
+        text: "line one\nline 2\nline three\n",
+        expiry: { kind: "none" },
+      },
+      { repoFiles },
+    );
+    const rewritten = read(repoFiles, { path: "mixed.md" });
+    save({ mode: "verify", name: "mixed", expires: "2027-01-01" }, { repoFiles });
+    expect({ rewritten, verified: read(repoFiles, { path: "mixed.md" }) }).toEqual({
+      rewritten: "---\ndescription: A.\n---\n\nline one\nline 2\r\nline three\r\n",
+      verified:
+        "---\ndescription: A.\nexpires: 2027-01-01\n---\n\nline one\nline 2\r\nline three\r\n",
+    });
+  });
+
+  test("verify adds frontmatter in the CRLF ending of a note without frontmatter", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "plain.md": "Body line.\r\nSecond line.\r\n",
+    });
+    const { summary } = save(
+      { mode: "verify", name: "plain", expires: "2027-01-01" },
+      { repoFiles },
+    );
+    expect({
+      summary,
+      text: read(repoFiles, { path: "plain.md" }),
+    }).toEqual({
+      summary: { saved: "plain.md", mode: "verify", warnings: [] },
+      text: "---\r\nexpires: 2027-01-01\r\n---\r\nBody line.\r\nSecond line.\r\n",
+    });
+  });
+
+  test("rewrites an all-CRLF note with LF text, and writes the text in CRLF", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "crlf.md": "---\r\ndescription: Old.\r\n---\r\n\r\nBody line.\r\n",
+    });
+    const { summary } = save(
+      {
+        mode: "rewrite",
+        name: "crlf",
+        text: "New line.\nSecond line.\n",
+        expiry: { kind: "none" },
+      },
+      { repoFiles },
+    );
+    expect({
+      summary,
+      text: read(repoFiles, { path: "crlf.md" }),
+    }).toEqual({
+      summary: { saved: "crlf.md", mode: "rewrite", warnings: [] },
+      text: "---\r\ndescription: Old.\r\n---\r\n\r\nNew line.\r\nSecond line.\r\n",
+    });
+  });
+
+  test("rewrites an LF note with CRLF text, and writes the text in LF", () => {
+    const repoFiles = memoryRepoFiles(root, {
+      "lf.md": "---\ndescription: Old.\n---\n\nBody line.\n",
+    });
+    const { summary } = save(
+      {
+        mode: "rewrite",
+        name: "lf",
+        text: "New line.\r\nSecond line.\r\n",
+        expiry: { kind: "none" },
+      },
+      { repoFiles },
+    );
+    expect({
+      summary,
+      text: read(repoFiles, { path: "lf.md" }),
+    }).toEqual({
+      summary: { saved: "lf.md", mode: "rewrite", warnings: [] },
+      text: "---\ndescription: Old.\n---\n\nNew line.\nSecond line.\n",
+    });
+  });
+
   test("verifies a note whose alias another note already shares", () => {
     const repoFiles = memoryRepoFiles(root, {
       "a.md": "---\naliases: [same]\n---\nA.\n",

@@ -1,4 +1,4 @@
-import type { DiffLine } from "./line-diff.ts";
+import type { DiffLine } from "@zambil/core/line-diff";
 import { escapeHtml } from "../inline/escape-html.ts";
 import { isNever } from "@zambil/core/is-never";
 

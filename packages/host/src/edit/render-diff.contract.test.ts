@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import type { DiffLine } from "./line-diff.ts";
+import type { DiffLine } from "@zambil/core/line-diff";
 import { renderDiff } from "./render-diff.ts";
 
 describe("renderDiff", () => {
