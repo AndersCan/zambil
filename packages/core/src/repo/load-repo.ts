@@ -4,6 +4,7 @@ import type { Either } from "../either.ts";
 import { findNoteFiles } from "./find-note-files.ts";
 import { indexNames } from "./index-names.ts";
 import { isFile } from "./is-file.ts";
+import { isUtf8TextFile } from "./read-text-file.ts";
 import { nodeNoteFilesIo } from "../note-cache/note-files-io.ts";
 import type { RepoFiles } from "./repo-file-access.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
@@ -29,6 +30,7 @@ export const unsafeDiskRepoFiles: RepoFiles = {
   readFolder,
   io: nodeNoteFilesIo,
   isFile,
+  isUtf8File: isUtf8TextFile,
   folderState: unsafeFolderState,
   writeNote: writeNoteFile,
   removeFile: unsafeRemoveFile,
