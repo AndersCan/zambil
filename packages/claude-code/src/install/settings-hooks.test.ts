@@ -218,3 +218,20 @@ describe("shell escapes outside and inside double quotes", () => {
     });
   });
 });
+
+describe("a program path with an apostrophe", () => {
+  const quoted = String.raw`'/home/o'\''brien/bin/zambil' hook --repo '/home/o/notes'`;
+  const hook = { type: "command", command: quoted, timeout: 10 };
+
+  test("installHooks twice keeps one zambil hook, listZambilHooks finds it, uninstallHooks removes it", () => {
+    const once = installHooks({}, { command: quoted, hookNames: ["Stop"] });
+    if (!once.ok) throw new Error(once.error);
+    const twice = installHooks(once.value, { command: quoted, hookNames: ["Stop"] });
+    if (!twice.ok) throw new Error(twice.error);
+    expect([twice.value, listZambilHooks(twice.value), uninstallHooks(twice.value)]).toEqual([
+      { hooks: { Stop: [{ hooks: [hook] }] } },
+      { ok: true, value: { Stop: [quoted] } },
+      { ok: true, value: {} },
+    ]);
+  });
+});

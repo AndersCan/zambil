@@ -13,10 +13,12 @@ describe("parseHookCommand", () => {
       parseHookCommand(installed),
       parseHookCommand("zambil hook"),
       parseHookCommand('"/opt/zambil" hook --repo /notes\\ shop'),
+      parseHookCommand(String.raw`'/home/o'\''brien/bin/zambil' hook --repo /r`),
     ]).toEqual([
       { zambilPath: "/home/ada/it's here/zambil", repoRoot: "/home/ada/my notes" },
       { zambilPath: "zambil" },
       { zambilPath: "/opt/zambil", repoRoot: "/notes shop" },
+      { zambilPath: "/home/o'brien/bin/zambil", repoRoot: "/r" },
     ]);
   });
 });
