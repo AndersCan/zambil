@@ -220,7 +220,9 @@ export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): W
       continue;
     }
     head.lastIndex = parsed.end;
-    if (isInSpan(spans, start)) continue;
+    // A code span that opens in the label and closes after the `](` is code, so there is no link.
+    const labelEnd = start + match[0].length - 2;
+    if (isInSpan(spans, start) || isInSpan(spans, labelEnd)) continue;
     const target = targetOf(parsed.dest, options);
     if (target === undefined) continue;
     const kind = match.groups?.bang === "!" ? "embed" : "link";

@@ -1,8 +1,20 @@
+import { codeSpans } from "./code-spans.ts";
 import { scanVisibleLines } from "./scan-visible-lines.ts";
 
-const inlineCodePattern = /`[^`\n]*`/g;
 const tagPattern = /(?<=^|\s)#(?<tag>[\p{L}\p{N}_/-]+)/gu;
 const digitsOnly = /^\d+$/;
+
+/** One line with a space in place of each inline code span. */
+function withoutCode(text: string): string {
+  let prose = "";
+  let cursor = 0;
+  for (const span of codeSpans(text)) {
+    const before = text.slice(cursor, span.start);
+    prose += `${before} `;
+    cursor = span.end;
+  }
+  return prose + text.slice(cursor);
+}
 
 /**
  * Finds the `#tags` in a note's Markdown, as Obsidian does: a tag follows a space or a line start, holds
@@ -11,9 +23,9 @@ const digitsOnly = /^\d+$/;
  */
 export function findInlineTags(content: string): string[] {
   const shown = scanVisibleLines(content).flatMap((line) =>
-    line.kind === "text" ? [line.text] : [],
+    line.kind === "text" ? [withoutCode(line.text)] : [],
   );
-  const prose = shown.join("\n").replaceAll(inlineCodePattern, " ");
+  const prose = shown.join("\n");
   const tags: string[] = [];
   for (const match of prose.matchAll(tagPattern)) {
     const tag = match.groups?.tag;
