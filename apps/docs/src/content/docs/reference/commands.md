@@ -15,27 +15,27 @@ The commands are:
 
 ### `zambil check`
 
-`zambil check` prints each problem with its path. It also warns about a hook name that zambil never answers. An error sets the exit code to 1.
+`zambil check` prints each problem with its path. It also warns about a hook name that zambil never answers. `--duplicates` also warns about pairs of notes with near-identical descriptions; it uses the model, but never downloads it. An error sets the exit code to 1.
 
 ### `zambil doctor`
 
 `zambil doctor` checks the whole setup and changes nothing. It checks Node, `zambil` on the `PATH`, the user configuration file, the notes folder, the problems that `zambil check` finds, the hooks of each installed harness, and the model and the index for similar notes. It compares the hooks with what `zambil install` writes now. For each problem, it prints the command that fixes it. See [When something is wrong](/zambil/guides/troubleshooting/).
 
-### `zambil save <name>`
+### `zambil save <name> (--expires <date> | --no-expires)`
 
-`zambil save` creates or rewrites a note from standard input, or records with `--verified` that its claims still hold. It is the one way to write a note. If the model is in the cache, it refuses a new note when a current note scores 0.8 or more against its description, and prints the `--rewrite` command for that note. `--allow-similar` saves the note anyway. It also adds the new description to the index. If the note names a hook that has no zambil hook yet, it prints the `zambil install` command. See [Write a note](/zambil/reference/notes/#write-a-note) in the note format.
+`zambil save` creates a note from standard input. `--rewrite` changes an existing note, and `--verified` with `--expires` records that its claims still hold. `--folder <path>` puts a new note in a folder of the repo, and `--when-expired <name>` names the note that tells how to update this one. It is the one way to write a note. If the model is in the cache, it refuses a new note when a current note scores 0.8 or more against its description, and prints the `--rewrite` command for that note. `--allow-similar` saves the note anyway. It also adds the new description to the index. If the note names a hook that has no zambil hook yet, it prints the `zambil install` command. See [Write a note](/zambil/reference/notes/#write-a-note) in the note format.
 
 ### `zambil save-guide`
 
 `zambil save-guide` prints what an agent must know before it writes a note.
 
-### `zambil load <name>`
+### `zambil load <name>[#heading|#^block]`
 
-`zambil load` prints the content of a note, with its embeds, links and expiry warnings. For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. The [note format](/zambil/reference/notes/) describes the text in [Rendering](/zambil/reference/notes/#rendering).
+`zambil load` prints the content of a note, with its embeds, links and expiry warnings. With `#heading` or `#^block`, it prints only that part. For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. The [note format](/zambil/reference/notes/) describes the text in [Rendering](/zambil/reference/notes/#rendering).
 
 ### `zambil init [folder]`
 
-`zambil init` sets up zambil in one run. It uses the folder, or the repo that zambil already knows, or `~/zambil-notes`. In a new folder, or a folder with only hidden entries such as `.obsidian`, it writes the starter note `zambil-welcome.md`, which names no hook. A folder with files stays as it is. If the folder is in an Obsidian vault, the next steps tell you to open that vault. Then it saves the folder in the user configuration file, does what `zambil install` does, and checks the notes. It never asks a question, and a second run changes nothing.
+`zambil init` sets up zambil in one run. It uses the folder, or the repo that zambil already knows, or `~/zambil-notes`. In a new folder, or a folder with only hidden entries such as `.obsidian`, it writes the starter note `zambil-welcome.md`, which names no hook. A folder with files stays as it is. If the folder is in an Obsidian vault, the next steps tell you to open that vault. Then it saves the folder in the user configuration file, does what `zambil install` does, and checks the notes. `--offline` skips the model download. It never asks a question, and a second run changes nothing.
 
 ### `zambil install`
 
@@ -47,7 +47,7 @@ The commands are:
 
 ### `zambil preview [--repo <path>] [--cwd <folder>] [--] <prompt>...`
 
-`zambil preview` prints what `zambil hook` would add at a new session's first prompt, and how long it took. It writes no session file. `--cwd` names the folder where the agent works, which decides the notes for projects and paths. Without it, the current folder.
+`zambil preview` prints what `zambil hook` would add at a new session's first prompt, and how long it took. It leaves out the `session-start` notes, which the session already holds. It writes no session file. `--cwd` names the folder where the agent works, which decides the notes for projects and paths. Without it, the current folder.
 
 ### `zambil rename <name> <new-name>`
 
@@ -55,7 +55,7 @@ Renames a note and updates the links to it in every note. It renames the note fi
 
 ### `zambil search <text>`
 
-`zambil search` prints at most 3 notes whose description, a trigger, or its name or an alias is similar to the text, best first, with a score and the text that matched, such as `trigger "deploy it"`. It leaves out expired notes, but names each expired note that would match, with the date it expired. [`packages/embed/README.md`](https://github.com/AndersCan/zambil/blob/main/packages/embed/README.md) says how the model and the score threshold were chosen.
+`zambil search` prints at most 3 notes whose description, a trigger, or its name or an alias is similar to the text, best first, with a score and the text that matched, such as `trigger "deploy it"`. A score of 0.38 or more, out of 1, is a match. It leaves out expired notes, but names each expired note that would match, with the date it expired. [`packages/embed/README.md`](https://github.com/AndersCan/zambil/blob/main/packages/embed/README.md) says how the model and the score threshold were chosen.
 
 ### `zambil stats`
 
@@ -67,7 +67,7 @@ Renames a note and updates the links to it in every note. It renames the note fi
 
 ### `zambil host [--port <number>] [--host <address>]`
 
-`zambil host [--port <number>] [--host <address>]` serves a page of the notes on `127.0.0.1` until you press Ctrl-C. `--host 0.0.0.0` serves every interface, so a host inside a container is reachable through a mapped port; it then accepts any Host header and warns that anyone who reaches it can edit the notes. See [Browse and edit notes in a browser](/zambil/guides/host/).
+`zambil host [--port <number>] [--host <address>]` serves a page of the notes on `127.0.0.1`, port 4567, until you press Ctrl-C. `--port 0` picks a free port. `--host 0.0.0.0` serves every interface, so a host inside a container is reachable through a mapped port; it then accepts any Host header and warns that anyone who reaches it can edit the notes. See [Browse and edit notes in a browser](/zambil/guides/host/).
 
 ### `zambil help`
 
@@ -76,6 +76,10 @@ Renames a note and updates the links to it in every note. It renames the note fi
 ## Repo
 
 Each command takes `--repo <path>`. Without it, zambil reads `ZAMBIL_REPO`, then `$XDG_CONFIG_HOME/zambil/config.json`. If `XDG_CONFIG_HOME` is not set, the file is `~/.config/zambil/config.json`.
+
+## Harness
+
+`zambil init`, `zambil install`, `zambil uninstall`, `zambil check` and `zambil hook` take `--harness claude-code`, `opencode` or `pi`. Without it, they use Claude Code. See [Harnesses](/zambil/guides/harnesses/).
 
 ## Exit codes
 

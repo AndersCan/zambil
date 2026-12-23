@@ -48,12 +48,12 @@ It removes the zambil hooks from the harness settings, `~/.claude/settings.json`
 
 `zambil uninstall` never changes your notes. It also leaves these files in place:
 
-| What                                            | Where                                            | Size                                       |
-| ----------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
-| zambil and its dependencies                     | The global folder of npm or pnpm                 | About 300 MB                               |
-| The path of the notes folder                    | `~/.config/zambil/config.json`                   | One file                                   |
-| The model, the index and the parsed notes       | `~/.cache/zambil`                                | About 23 MB, more for a large notes folder |
-| The files of ONNX Runtime, which runs the model | `~/.cache/Microsoft/DeveloperTools/.onnxruntime` | About 40 KB                                |
+| What                                                                                                  | Where                                            | Size                                       |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| zambil and its dependencies                                                                           | The global folder of npm or pnpm                 | About 300 MB                               |
+| The path of the notes folder                                                                          | `~/.config/zambil/config.json`                   | One file                                   |
+| The model, the index, the parsed notes, the session lists and the usage log that `zambil stats` reads | `~/.cache/zambil`                                | About 23 MB, more for a large notes folder |
+| The files of ONNX Runtime, which runs the model                                                       | `~/.cache/Microsoft/DeveloperTools/.onnxruntime` | Less than 1 MB                             |
 
 To remove zambil completely, run these commands after `zambil uninstall`. With pnpm, run `pnpm remove -g zambil` in place of the first one. They keep your notes:
 
@@ -62,4 +62,4 @@ npm uninstall -g zambil
 rm -rf ~/.cache/zambil ~/.config/zambil
 ```
 
-Other programs can share the files of ONNX Runtime, so these commands keep them. If you set `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.
+Other programs can share the files of ONNX Runtime, so these commands keep them. On macOS, they are in `~/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime`. If you set `CLAUDE_CONFIG_DIR`, `XDG_CONFIG_HOME` or `XDG_CACHE_HOME`, the files are in those folders.

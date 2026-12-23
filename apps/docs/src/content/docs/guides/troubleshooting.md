@@ -6,7 +6,7 @@ description: Find and fix a broken zambil setup with zambil doctor.
 Run `zambil doctor`. It checks the whole setup and changes nothing. For each problem, it prints a `Fix:` line with the command that fixes it. For example, after you add `hooks: [subagent-start]` to `shell-style.md`, it prints:
 
 ```text
-fail  The zambil hooks in /home/ada/.claude/settings.json do not match what zambil install writes now.
+fail  The zambil hooks for Claude Code in /home/ada/.claude/settings.json do not match what zambil install writes now.
       subagent-start has no zambil hook, but the note shell-style.md names it.
       Fix: zambil install
 ```
@@ -22,9 +22,9 @@ SessionStart:startup says: zambil: The configuration repo /home/ada/zambil-notes
 If zambil is gone, for example after you changed the version of Node with a version manager such as nvm or fnm, your shell says that it cannot find `zambil`. With Claude Code, this warning shows at each hook:
 
 ```text
-SessionStart:startup says: zambil cannot start, so no note reaches this session. To install zambil again, run: npm install -g zambil
+SessionStart:startup says: zambil cannot start, so no note reaches this session. To install zambil again, run: npm install -g zambil, then run: zambil install
 ```
 
-Run that command, and then `zambil install`, which points the hooks at the new install. It changes no note.
+Run both commands. The second one points the hooks at the new install. Neither changes a note.
 
 `zambil help` lists the commands, and `zambil <command> --help` explains one command. See [Commands](/zambil/reference/commands/).

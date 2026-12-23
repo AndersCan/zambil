@@ -212,14 +212,12 @@ zambil reads these forms:
 | `2026-11-28T09:30`     | That time, local time. Seconds are optional.        |
 | `2026-11-28T09:30:00Z` | That moment. An offset such as `+02:00` also works. |
 
-A note is expired from its `expires` moment on. Obsidian writes dates and times without a time zone, so zambil reads them as local time.
+A note is expired from its `expires` moment on.
 
 If zambil cannot read the value, the note gets an error, and it counts as expired. These cases also count as expired:
 
 - The frontmatter has an `expires` line, but the YAML does not parse.
 - `expires` is a list or a mapping, not text.
-
-Expired content is never shown as current.
 
 Each feature that shows notes follows these rules:
 
@@ -250,7 +248,7 @@ A create and a rewrite need a choice about expiry:
 - `--expires <date>` sets a date in the future, in a form from [Expiry](#expiry).
 - `--no-expires` removes `expires` and `when-expired`, for a note that makes no claims that go out of date.
 
-`--when-expired <name>` links the note that tells how to update this note or verify its claims. That note must exist, or it must be the note itself. If a saved note expires and has no `when-expired` note, zambil prints a reminder. Set `expires` and `when-expired` with these options, not in the frontmatter of the text, so that zambil can check them. `--folder <path>` puts a new note in a folder of the repo. The default is the root.
+`--when-expired <name>` links the note that tells how to update this note or verify its claims. That note must exist, or it must be the note itself, so save it first. If zambil refuses it because the two descriptions are similar, add `--allow-similar`. If a saved note expires and has no `when-expired` note, zambil prints a reminder. Set `expires` and `when-expired` with these options, not in the frontmatter of the text, so that zambil can check them. `--folder <path>` puts a new note in a folder of the repo. The default is the root.
 
 zambil refuses to save, and changes no file, in these cases:
 
@@ -436,37 +434,3 @@ Keys are headings, so the usual Obsidian tools for heading links work on them, s
 ## Claude Code
 
 `packages/claude-code` is the adapter for Claude Code, and `zambil hook` runs it. It connects the three hooks of [Hooks](#hooks), and at each one it adds the current notes whose `hooks` name that hook. A subagent gets no `session-start` note, so a note reaches it only when it names `subagent-start`. It leaves out a note for another project, from the `cwd` of the hook input. At `UserPromptSubmit`, it also adds each note that the prompt names with `z:<name>`, and offers each note that is similar to the prompt. Its README describes the rules, the `z:<name>` syntax and `zambil install`. The hook name errors of `zambil check` come from the harness adapter's name for each hook event.
-
-## The core library
-
-Later features import from `@zambil/core`. Each export is one file. A new export gets its own line in this list, in alphabetical order:
-
-- `@zambil/core/applies-in-place`. `appliesInPlace` tells whether a note with `projects` or `paths` applies where the agent works.
-- `@zambil/core/as-record`. `asRecord` reads untyped input, such as parsed JSON, as an object.
-- `@zambil/core/check-repo`. `checkRepo` returns every problem, with the checks that the loader skips.
-- `@zambil/core/configuration-repo`. The `ConfigurationRepo` and `NameIndex` types.
-- `@zambil/core/either`. The `Either` type for expected failures.
-- `@zambil/core/find-note`. `findNote` looks up a name or alias. The result is found, missing or ambiguous.
-- `@zambil/core/index-names`. `nameKey` returns the form in which two names are the same.
-- `@zambil/core/is-expired`. `isExpired` tells whether a note is expired at a given moment.
-- `@zambil/core/is-never`. `isNever` is the `default` of an exhaustive `switch`.
-- `@zambil/core/load-repo`. `loadRepo` reads every note, with its problems and every duplicate name. With a `cacheFolder`, it parses only the files that changed since the last load.
-- `@zambil/core/locate-repo`. `locateRepo` finds the repo from the flag, the environment and the configuration file. `UserEnvironment.cacheHome` is `XDG_CACHE_HOME`, for files that zambil can rebuild.
-- `@zambil/core/note`. The `Note` type and its kinds. A note does not hold its text. Rendering reads the file of each note that it shows.
-- `@zambil/core/note-file`. The `NoteFile` type: a note file before it is read.
-- `@zambil/core/note-problem`. The `NoteProblem` type.
-- `@zambil/core/note-tags`. `noteBlock` and `noteOffer` write the tags around what zambil adds, and `escapeTags` keeps the text of a note inside its block.
-- `@zambil/core/parse-frontmatter`. `parseFrontmatter` reads frontmatter YAML the same way as the loader.
-- `@zambil/core/parse-json`. `parseJson` parses JSON text, or gives `undefined` when the text is not JSON.
-- `@zambil/core/parse-link-target`. `parseLinkTarget` returns the note name in a link such as `[[folder/name#heading]]`, or in a plain name.
-- `@zambil/core/parse-note`. `parseNote` reads one note from its text.
-- `@zambil/core/project-place`. `findProjectPlace` finds the project names of a folder: the name of its git repo and of the folder.
-- `@zambil/core/quote-argument`. `quoteArgument` quotes an argument for a POSIX shell, so that a printed command can be pasted as it is.
-- `@zambil/core/render-note`. `renderNote` turns a note into the text an agent gets. See [Rendering](#rendering).
-- `@zambil/core/render-wording`. The `RenderWording` type: the words of the agent tool that `renderNote` uses.
-- `@zambil/core/resolve-note`. `resolveNote` looks up a name and returns `expired`, with the `when-expired` note, for an expired note.
-- `@zambil/core/save-note`. `saveNote` creates, rewrites or verifies one note. Only `zambil save` calls it, so that a note is always written on purpose.
-- `@zambil/core/split-frontmatter`. `splitFrontmatter` splits the frontmatter from the text, for a feature that rewrites a note.
-- `@zambil/core/write-test-repo`. `writeTestRepo` writes a repo into a temporary folder for a test.
-
-The loader is synchronous. The CLI runs on every prompt, and synchronous reads of many small files are about seven times faster than parallel promises. `loadRepo` reads each note once and keeps its text in `note.content`, the Markdown after the frontmatter. It does not check script files or `when-expired` names, because `checkRepo` does that.
