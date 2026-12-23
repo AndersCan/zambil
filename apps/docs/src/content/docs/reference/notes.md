@@ -352,7 +352,7 @@ Links and embeds work as in Obsidian:
 
 - `[[name]]` stays in the text as written. The block ends with a `Links:` list. Each item gives the name and the description of the linked note, and how to open it. The content of the linked note is not added.
 - `![[name]]` puts the block of the note in place of the embed, on lines of its own, inside the block of the note that holds it. The embeds in that note are filled in too.
-- `![[name#Heading]]` adds the section from that heading to the next heading of the same or a higher level. `![[name#A#B]]` adds the heading `B` under the heading `A`. zambil compares headings without regard to case.
+- `![[name#Heading]]` adds the section from that heading to the next heading of the same or a higher level. `![[name#A#B]]` adds the heading `B` under the heading `A`. zambil compares headings without regard to case. A heading is a line that starts with `#`. A line with `===` or `---` under it is not a heading here, so no link can point to it.
 - `![[name#^id]]` adds the block that ends with `^id`: a paragraph, or a list item with the items under it. An `^id` alone on a line points to the block above it.
 - `[[#Heading]]` and `![[#Heading]]` point to the note that holds them.
 - A link in a code block or in inline code is plain text.
