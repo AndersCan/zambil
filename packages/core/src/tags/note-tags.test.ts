@@ -32,6 +32,21 @@ describe("noteOffer", () => {
   });
 });
 
+describe("noteOffer without a description", () => {
+  test("ends the offer at the request, with no space before the closing tag", () => {
+    const text = "---\ndescription: Described.\n---\nBODY\n";
+    const { note } = parseNote(text, { file: { name: "a", path: "a.md", kind: "note" } });
+    const options = { name: "a", reason: "match", load: "zambil load a", omitDescription: true };
+    expect([
+      noteOffer(note, { ...options, request: "Load it now:" }),
+      noteOffer(note, options),
+    ]).toEqual([
+      '<zambil-offer name="a" kind="note" reason="match" load="zambil load a">Load it now:</zambil-offer>',
+      '<zambil-offer name="a" kind="note" reason="match" load="zambil load a"></zambil-offer>',
+    ]);
+  });
+});
+
 describe("valueTag", () => {
   test("puts the value between tags that name the link, and escapes both", () => {
     expect([

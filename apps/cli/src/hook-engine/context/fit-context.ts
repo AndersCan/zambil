@@ -45,7 +45,7 @@ export interface FitContextOptions {
 
 const paragraphBreak = 2;
 
-/** Room for the last block, which counts the notes that the list leaves out. */
+/** Least room for the last block, which counts the notes that the list leaves out. */
 const unlistedBlockRoom = 300;
 
 interface LeftOutOptions extends FitContextOptions {
@@ -68,10 +68,21 @@ function offerFits(offer: string, space: ListSpace): boolean {
   return space.used + offer.length + 1 <= space.room;
 }
 
+interface UnlistedBlockOfOptions {
+  findMore: string;
+}
+
+/** The block that counts the notes left out, for `count` of them: the longest one that `count` can make. */
+function unlistedBlockOf(count: number, options: UnlistedBlockOfOptions): string {
+  const notes = count === 1 ? "1 more note is" : `${count} more notes are`;
+  return `<zambil-more>${notes} not listed. ${options.findMore}</zambil-more>`;
+}
+
 function leftOutList(pointers: ContextBlock[], options: LeftOutOptions): LeftOut {
   const lines: string[] = [];
   const listed: ContextBlock[] = [];
-  const room = options.budget.total - unlistedBlockRoom;
+  const reserved = unlistedBlockOf(pointers.length, options).length;
+  const room = options.budget.total - Math.max(unlistedBlockRoom, reserved);
   let used = options.used;
   for (const block of pointers) {
     const space = { used, room };
@@ -82,8 +93,7 @@ function leftOutList(pointers: ContextBlock[], options: LeftOutOptions): LeftOut
     used += offer.length + 1;
   }
   const unlisted = pointers.length - listed.length;
-  const count = unlisted === 1 ? "1 more note is" : `${unlisted} more notes are`;
-  const unlistedBlock = `<zambil-more>${count} not listed. ${options.findMore}</zambil-more>`;
+  const unlistedBlock = unlistedBlockOf(unlisted, options);
   if (unlisted > 0) lines.push(unlistedBlock);
   return { text: lines.join("\n"), listed };
 }

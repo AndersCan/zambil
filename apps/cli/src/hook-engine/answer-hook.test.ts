@@ -443,11 +443,11 @@ describe("answerHook", () => {
     expect(answerHook(repo, { input, now, shown }).used).toEqual([]);
   });
 
-  test("reports a note that does not fit the budget as used when its offer reaches the agent", () => {
+  test("reports a note that does not fit the budget as offered, not used, when only its offer reaches the agent", () => {
     const long = "word ".repeat(2000);
     const { repo } = loadFiles({ "long.md": `---\ndescription: Long.\n---\n${long}\n` });
     const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "z:long" }));
-    expect(answerHook(repo, { input, now }).used).toEqual([{ note: "long", reason: "named" }]);
+    expect(answerHook(repo, { input, now }).used).toEqual([{ note: "long", reason: "offer" }]);
   });
 
   test("reports the uses in the order of the blocks that the context holds", () => {

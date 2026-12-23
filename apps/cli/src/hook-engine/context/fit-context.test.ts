@@ -95,6 +95,24 @@ describe("fitContext", () => {
     });
   });
 
+  test("keeps the list and its last block under the total when the last block is longer than its reserve", () => {
+    const longFindMore = `Run zambil list --repo ${"y".repeat(400)}.`;
+    const padding = "p".repeat(90);
+    const blocks = [block("full", { size: 7900 })];
+    for (let index = 0; index < 40; index += 1) {
+      const name = `note-${index}`;
+      blocks.push({ ...block(name, { size: 0 }), pointer: `Read ${name}. ${padding}` });
+    }
+    const { text } = fitContext(blocks, { budget: defaultBudget, findMore: longFindMore });
+    expect({
+      fits: text.length <= defaultBudget.total,
+      ends: text.endsWith("</zambil-more>"),
+    }).toEqual({
+      fits: true,
+      ends: true,
+    });
+  });
+
   test("counts a block as not listed when neither its pointer nor its short pointer fits", () => {
     const blocks = [
       { ...block("long", { size: 0 }), pointer: "P".repeat(100), shortPointer: "S".repeat(100) },

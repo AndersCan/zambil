@@ -108,7 +108,7 @@ export function answerHook(repo: HookRepo, options: AnswerHookOptions): HookAnsw
     if (block.use !== undefined) used.push(block.use);
   }
   for (const block of fitted.offered) {
-    if (block.use !== undefined) used.push(block.use);
+    if (block.use !== undefined) used.push({ note: block.use.note, reason: "offer" });
   }
   const result: HookResult = { context: fitted.text };
   if (options.systemMessage !== undefined) result.systemMessage = options.systemMessage;
