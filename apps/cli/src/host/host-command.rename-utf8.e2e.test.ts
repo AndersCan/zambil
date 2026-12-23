@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { left, right } from "@zambil/core/either";
 import { contentHash } from "@zambil/host/content-hash";
 import { join } from "node:path";
-import { loadRepo } from "@zambil/core/load-repo";
-import { isUtf8File, readTextOrUndefined } from "./host-command.ts";
+import { loadRepo, unsafeDiskRepoFiles } from "@zambil/core/load-repo";
+import { readTextOrUndefined } from "./host-command.ts";
 import { renameNoteText } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -35,7 +35,7 @@ describe("host rename refuses files that are not valid UTF-8", () => {
           return reloaded.ok ? right(reloaded.value) : left(reloaded.error.message);
         },
         read: (path) => readTextOrUndefined(join(root, path)),
-        isUtf8: (path) => isUtf8File(join(root, path)),
+        isUtf8: (path) => unsafeDiskRepoFiles.isUtf8File(join(root, path)),
         files: repoFiles(root),
         index: async () => right("skipped" as const),
         warn: () => {},

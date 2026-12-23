@@ -4,27 +4,9 @@ import { checkSearchFiles } from "@zambil/embed/check-search-files";
 import { indexHint } from "../index/index-hint.ts";
 import { join } from "node:path";
 import { openRepo } from "../open-repo.ts";
-import { readFileSync } from "node:fs";
 import { renameNote } from "./rename-note.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { filesOf } from "@zambil/core/load-repo";
-
-function unsafeReadBytes(absolutePath: string): Buffer | undefined {
-  try {
-    return readFileSync(absolutePath);
-  } catch {
-    return undefined;
-  }
-}
-
-export function isValidUtf8(bytes: Buffer): boolean {
-  try {
-    new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 async function runRename(options: CommandRunOptions): Promise<ExitCode> {
   const { output } = options;
@@ -58,10 +40,7 @@ async function runRename(options: CommandRunOptions): Promise<ExitCode> {
       const text = files.io.readText(join(root, path));
       return text.ok ? text.value : undefined;
     },
-    isUtf8: (path) => {
-      const bytes = unsafeReadBytes(join(root, path));
-      return bytes !== undefined && isValidUtf8(bytes);
-    },
+    isUtf8: (path) => files.isUtf8File(join(root, path)),
     files: repoFiles(root, files),
   });
   if (!renamed.ok) {
