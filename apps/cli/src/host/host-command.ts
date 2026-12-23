@@ -17,7 +17,6 @@ import { openRepo } from "../open-repo.ts";
 import { randomBytes } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
-import { isValidUtf8 } from "../rename/rename-command.ts";
 import { renameNoteText } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { saveNoteText } from "./save-note-text.ts";
@@ -130,13 +129,11 @@ export async function runHost(
     now: () => new Date(),
     warn: (message: string) => output.error(`${message}\n`),
   };
-  const noteFiles = repoFiles(repo.value.root, filesOf(repo.value));
+  const repoDisk = filesOf(repo.value);
+  const noteFiles = repoFiles(repo.value.root, repoDisk);
   const repoRoot = repo.value.root;
   function readRepoFile(path: string): string | undefined {
     return readTextOrUndefined(joinPath(repoRoot, path));
-  }
-  function isUtf8RepoFile(path: string): boolean {
-    return isUtf8File(joinPath(repoRoot, path));
   }
   const started = await wrap(
     startHost(repo.value, {
@@ -148,7 +145,12 @@ export async function runHost(
       rename: (note, request) =>
         renameNoteText(
           { note, ...request },
-          { ...writes, read: readRepoFile, isUtf8: isUtf8RepoFile, files: noteFiles },
+          {
+            ...writes,
+            read: readRepoFile,
+            isUtf8: (path) => repoDisk.isUtf8File(joinPath(repoRoot, path)),
+            files: noteFiles,
+          },
         ),
       wording,
       reload: install.reload,
@@ -203,16 +205,6 @@ export function readTextOrUndefined(
     return readBytes(absolutePath).toString("utf8");
   } catch {
     return undefined;
-  }
-}
-
-/** Whether a file's bytes are valid UTF-8. False when it cannot be read. */
-export function isUtf8File(absolutePath: string, options: ReadBytesOptions = {}): boolean {
-  const readBytes = options.readBytes ?? unsafeReadBytes;
-  try {
-    return isValidUtf8(readBytes(absolutePath));
-  } catch {
-    return false;
   }
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { dirname, join } from "node:path";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { loadRepo } from "@zambil/core/load-repo";
+import { loadRepo, unsafeDiskRepoFiles } from "@zambil/core/load-repo";
 import { readFileSync } from "node:fs";
 import { renameNote } from "./rename-note.ts";
 import { repoFiles } from "@zambil/core/repo-files";
@@ -46,14 +46,7 @@ function renameIn(root: string, options: RenameInOptions) {
         return undefined;
       }
     },
-    isUtf8: (path) => {
-      try {
-        new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(join(root, path)));
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    isUtf8: (path) => unsafeDiskRepoFiles.isUtf8File(join(root, path)),
     files: repoFiles(root),
   });
 }

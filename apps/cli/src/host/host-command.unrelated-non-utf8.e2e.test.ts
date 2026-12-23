@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { left, right } from "@zambil/core/either";
 import { contentHash } from "@zambil/host/content-hash";
 import { join } from "node:path";
-import { loadRepo } from "@zambil/core/load-repo";
-import { isUtf8File, readTextOrUndefined } from "./host-command.ts";
+import { loadRepo, unsafeDiskRepoFiles } from "@zambil/core/load-repo";
+import { readTextOrUndefined } from "./host-command.ts";
 import { renameNoteText } from "./rename-note-text.ts";
 import { repoFiles } from "@zambil/core/repo-files";
 import { writeTestRepo } from "@zambil/core/write-test-repo";
@@ -31,7 +31,7 @@ describe("host rename is not refused by an unrelated non-UTF-8 note", () => {
           return reloaded.ok ? right(reloaded.value) : left(reloaded.error.message);
         },
         read: (path) => readTextOrUndefined(join(root, path)),
-        isUtf8: (path) => isUtf8File(join(root, path)),
+        isUtf8: (path) => unsafeDiskRepoFiles.isUtf8File(join(root, path)),
         files: repoFiles(root),
         index: () => Promise.resolve(right("skipped" as const)),
         warn: () => {},
@@ -46,8 +46,8 @@ describe("host rename is not refused by an unrelated non-UTF-8 note", () => {
   test("isUtf8File is false for a Latin-1 file and for a file that cannot be read", async () => {
     const root = await writeTestRepo({ [unrelatedPath]: "placeholder\n" });
     writeFileSync(join(root, unrelatedPath), unrelatedBytes);
-    expect(isUtf8File(join(root, unrelatedPath))).toBe(false);
-    expect(isUtf8File(join(root, "missing.md"))).toBe(false);
+    expect(unsafeDiskRepoFiles.isUtf8File(join(root, unrelatedPath))).toBe(false);
+    expect(unsafeDiskRepoFiles.isUtf8File(join(root, "missing.md"))).toBe(false);
     expect(readTextOrUndefined(join(root, "missing.md"))).toBeUndefined();
   });
 });
