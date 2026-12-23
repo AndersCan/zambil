@@ -187,14 +187,16 @@ describe("zambil install and zambil uninstall", () => {
   });
 
   test("installs into settings that start with a byte order mark", async () => {
-    const { config, repo, settings } = await testMachine();
+    const { config, settings } = await testMachine();
+    const repo = await writeTestRepo({ "welcome.md": notes["welcome.md"] });
     const args = ["--repo", repo, "--offline"];
     const plain = await run(installCommand, { config, args });
     const settingsOfPlain = await readFile(settings, "utf8");
     await writeFile(settings, `\uFEFF${JSON.stringify(userSettings)}`);
     const marked = await run(installCommand, { config, args });
-    expect({ code: marked.code, settings: await readFile(settings, "utf8") }).toEqual({
-      code: plain.code,
+    const settingsOfMarked = await readFile(settings, "utf8");
+    expect({ codes: [plain.code, marked.code], settings: settingsOfMarked }).toEqual({
+      codes: [0, 0],
       settings: settingsOfPlain,
     });
   });
