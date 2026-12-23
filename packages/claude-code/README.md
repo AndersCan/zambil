@@ -74,7 +74,7 @@ A match offers a skill, a script or an agent like every other note. With `z:<nam
 
 A script note gives what the script does, the full path of the script and the command that runs it. zambil never runs the script, and the source of the script never goes into the context.
 
-An expired note is left out of the offers and of the hooks. For an expired note that you name with `z:<name>`, the agent gets the expiry warning in place of the content. A current note that has a `when-expired` note names it as the way to verify its claims. zambil and its hooks never write a note. An expiry warning can offer an update. The agent saves the update only on your request.
+An expired note is left out of the offers and of the hooks. For an expired note that you name with `z:<name>`, the agent gets the expiry warning in place of the content. A current note that has a `when-expired` note names it as the way to verify its claims. zambil and its hooks never write a note. An expiry warning can offer an update. The agent saves the update when you ask, or when the `when-expired` note says how to update the note.
 
 ## How much text one hook adds
 
