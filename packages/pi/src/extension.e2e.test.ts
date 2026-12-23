@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { piExtension } from "./extension.ts";
+import { once } from "node:events";
+import { setTimeout as sleep } from "node:timers/promises";
 import { tmpdir } from "node:os";
 
 type Handler = (event: unknown, ctx: unknown) => Promise<unknown>;
@@ -19,6 +21,12 @@ interface AnswerOptions {
 
 interface HandleOptions {
   context: unknown;
+}
+
+/** How Pi ends: by itself, or by a signal. */
+interface HarnessEnd {
+  end: string;
+  signal?: NodeJS.Signals;
 }
 
 interface PromptOptions {
@@ -100,6 +108,13 @@ async function loadExtension(answers: Answers) {
   return { dir, settingsPath, writeSettings, answer, handle, prompt };
 }
 
+/** Whether a process still runs: `ps` prints no state for one that is gone, and `Z` for one that only waits to be reaped. */
+function isRunning(pid: string): boolean {
+  const shown = spawnSync("ps", ["-o", "stat=", "-p", pid], { encoding: "utf8" });
+  const state = shown.stdout.trim();
+  return state !== "" && !state.startsWith("Z");
+}
+
 describe("the Pi extension, run by Node", () => {
   /**
    * Pi 0.73.1 (dist/core/extensions/runner.js, emitBeforeAgentStart) builds the event as
@@ -142,6 +157,74 @@ describe("the Pi extension, run by Node", () => {
     writeFileSync(file, piExtension({ settingsPath: "/x/zambil.json" }));
     expect(() => execFileSync(process.execPath, ["--check", file])).not.toThrow();
   });
+
+  test("a hook that answers and leaves a process holding stdout adds its note at once", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: "" });
+    const pidFile = join(loaded.dir, "background.pid");
+    const body = `sleep 30 & echo $! > '${pidFile}'\n${wire("Prompt note")}`;
+    loaded.answer("prompt", { body });
+    const started = Date.now();
+    const answered = await loaded.prompt("s-background");
+    const elapsed = Date.now() - started;
+    process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    expect(answered).toEqual(message("Prompt note"));
+    expect(elapsed).toBeLessThan(8000);
+  }, 20000);
+
+  test("a hook that runs past the timeout is stopped with the processes it started", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: "" });
+    const pidFile = join(loaded.dir, "slow.pid");
+    loaded.answer("prompt", { body: `sleep 60 & echo $! > '${pidFile}'; wait` });
+    expect(await loaded.prompt("s-slow")).toBeUndefined();
+    const pid = readFileSync(pidFile, "utf8").trim();
+    expect(isRunning(pid)).toBe(false);
+  }, 40000);
+
+  test("a hook whose answer comes from a process that it left behind adds its note", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: "" });
+    loaded.answer("prompt", { body: `(sleep 1; ${wire("Prompt note")}) &` });
+    expect(await loaded.prompt("s-late")).toEqual(message("Prompt note"));
+  }, 20000);
+
+  test.each<HarnessEnd>([
+    { end: "SIGINT", signal: "SIGINT" },
+    { end: "SIGTERM", signal: "SIGTERM" },
+    { end: "SIGHUP", signal: "SIGHUP" },
+    { end: "exit" },
+  ])(
+    "a hook that still runs is stopped when $end ends Pi",
+    async ({ end, signal }) => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      const pidFile = join(loaded.dir, "hook.pid");
+      loaded.answer("session-start", { body: `echo $$ > '${pidFile}'; exec sleep 60` });
+      const harness = join(loaded.dir, "harness.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import { existsSync } from "node:fs";
+import extension from "./zambil.mjs";
+const context = { sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context);
+  },
+});
+if (process.argv[2] === "exit") {
+  setInterval(() => existsSync(process.argv[3]) && process.exit(0), 20);
+}
+`,
+      );
+      const child = spawn(process.execPath, [harness, end, pidFile], { stdio: "ignore" });
+      const ended = once(child, "exit");
+      while (!existsSync(pidFile) || readFileSync(pidFile, "utf8") === "") await sleep(20);
+      if (signal !== undefined) child.kill(signal);
+      await ended;
+      expect(child.signalCode ?? "exit").toBe(end);
+      const pid = readFileSync(pidFile, "utf8").trim();
+      while (isRunning(pid)) await sleep(20);
+    },
+    8000,
+  );
 
   test("shows the session start notes before the prompt notes, as one hidden message", async () => {
     const loaded = await loadExtension({
@@ -198,6 +281,12 @@ describe("the Pi extension, run by Node", () => {
         context: { sessionManager: { getSessionId: () => "run-9" }, cwd: loaded.dir },
       }),
     ).toBeUndefined();
+  });
+
+  test("reads a settings file that starts with a byte order mark", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: wire("Prompt note") });
+    writeFileSync(loaded.settingsPath, `\uFEFF${readFileSync(loaded.settingsPath, "utf8")}`);
+    expect(await loaded.prompt("s-mark")).toEqual(message("Prompt note"));
   });
 
   test("answers nothing when the settings file is missing", async () => {

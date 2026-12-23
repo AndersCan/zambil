@@ -20,6 +20,8 @@ describe("the OpenCode plugin as a file", () => {
 interface StartOptions {
   /** The hook commands in zambil.json, or "broken" for a settings file that is not JSON. */
   hooks: Record<string, string[]> | "broken";
+  /** What the settings file starts with, before its JSON. */
+  settingsStart?: string;
   /** The parent session of each session id; a session not listed has no parent. */
   parents?: Record<string, string>;
   /** Makes the session lookup throw. */
@@ -57,7 +59,7 @@ async function startPlugin(options: StartOptions) {
   const settingsPath = join(dir, "zambil.json");
   const settings =
     options.hooks === "broken" ? "{ not json" : JSON.stringify({ hooks: options.hooks });
-  writeFileSync(settingsPath, settings);
+  writeFileSync(settingsPath, (options.settingsStart ?? "") + settings);
   const file = join(dir, "zambil.mjs");
   writeFileSync(file, opencodePlugin({ settingsPath }));
   const { ZambilPlugin } = await import(pathToFileURL(file).href);
@@ -241,6 +243,14 @@ describe("the OpenCode plugin at run time", () => {
     expect(notes(plain)).toEqual([]);
   });
 
+  test("a settings file that starts with a byte order mark still runs its hooks", async () => {
+    const command = hookCommand({ context: "Note A", file: tempFile("request.json") });
+    const hooks = await startPlugin({ hooks: { prompt: [command] }, settingsStart: "\uFEFF" });
+    const sent = userMessage({ sessionID: "s12", text: "hi" });
+    await send({ hooks, message: sent });
+    expect(notes(sent)).toEqual(["Note A"]);
+  });
+
   test("a settings file that is not JSON leaves the message unchanged", async () => {
     const hooks = await startPlugin({ hooks: "broken" });
     const plain = userMessage({ sessionID: "s5", text: "hi" });
@@ -289,6 +299,20 @@ describe("the OpenCode plugin at run time", () => {
     },
     40000,
   );
+
+  test("a hook that answers and leaves a process holding stdout adds its note at once", async () => {
+    const pidFile = tempFile("background.pid");
+    const wire = JSON.stringify({ v: 1, context: "Note A" });
+    const command = `${zambilRun}sleep 30 & echo $! > '${pidFile}'; echo '${wire}'`;
+    const hooks = await startPlugin({ hooks: { prompt: [command] } });
+    const sent = userMessage({ sessionID: "s11", text: "hi" });
+    const started = Date.now();
+    await send({ hooks, message: sent });
+    const elapsed = Date.now() - started;
+    process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    expect(notes(sent)).toEqual(["Note A"]);
+    expect(elapsed).toBeLessThan(8000);
+  }, 20000);
 
   test("a context with multi-byte text across output chunks arrives whole", async () => {
     // The 'é' characters are two bytes each, and the odd first 'a' puts a chunk boundary inside one.

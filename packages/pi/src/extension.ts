@@ -1,4 +1,4 @@
-import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
+import { pluginHookSource } from "@zambil/core/plugin-hook-source";
 
 /** The first line of every extension that zambil writes. A file without it is the user's, and zambil never touches it. */
 export const ZAMBIL_EXTENSION_MARKER =
@@ -17,66 +17,9 @@ export interface PiExtensionOptions {
  */
 export function piExtension(options: PiExtensionOptions): string {
   return `${ZAMBIL_EXTENSION_MARKER}
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+${pluginHookSource(options.settingsPath)}
 
-const SETTINGS_PATH = ${JSON.stringify(options.settingsPath)};
-const ZAMBIL_COMMAND = new RegExp(${JSON.stringify(zambilCommandPattern.source)});
-const WIRE_VERSION = 1;
-const TIMEOUT_MS = 10000;
-const MAX_REMEMBERED = 1000;
 const startedSessions = new Set();
-
-function readHooks() {
-  try {
-    const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
-    return (settings && settings.hooks) || {};
-  } catch {
-    return undefined;
-  }
-}
-
-function commandOf(hooks, name) {
-  const commands = hooks[name];
-  return Array.isArray(commands)
-    ? commands.find((command) => typeof command === "string" && ZAMBIL_COMMAND.test(command))
-    : undefined;
-}
-
-function runHook(command, request, cwd) {
-  return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", command], { cwd, stdio: ["pipe", "pipe", "ignore"] });
-    const chunks = [];
-    let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(value);
-    };
-    const timer = setTimeout(() => {
-      child.kill("SIGKILL");
-      finish(undefined);
-    }, TIMEOUT_MS);
-    child.stdin.on("error", () => {});
-    child.stdout.on("data", (chunk) => chunks.push(chunk));
-    child.on("error", () => finish(undefined));
-    child.on("close", (code) => finish(code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined));
-    child.stdin.end(JSON.stringify(request));
-  });
-}
-
-function contextOf(stdout) {
-  if (stdout === undefined) return "";
-  let output;
-  try {
-    output = JSON.parse(stdout);
-  } catch {
-    return "";
-  }
-  const isWire = output && output.v === WIRE_VERSION && typeof output.context === "string";
-  return isWire ? output.context : "";
-}
 
 async function notesFor(hooks, name, request, cwd) {
   const command = commandOf(hooks, name);
