@@ -4,10 +4,13 @@ import type { Wikilink } from "../render/find-wikilinks.ts";
 import type { WikilinkTarget } from "../render/parse-wikilink-target.ts";
 import { findMarkdownLinks } from "../render/find-markdown-links.ts";
 import { findWikilinks } from "../render/find-wikilinks.ts";
+import type { CodeSpan } from "../properties/code-spans.ts";
+import { isInSpan } from "../properties/code-spans.ts";
 
-/** The note that holds the links, and the repo that Markdown link paths are read in. */
+/** The note that holds the links, the repo that Markdown link paths are read in, and the comments of the line, whose links are text. */
 export interface LinksInLineOptions {
   notePath: string;
+  comments?: CodeSpan[] | undefined;
   repo: RenderContext["repo"];
 }
 
@@ -17,7 +20,9 @@ export function linksInLine(source: string, options: LinksInLineOptions): Wikili
   const markdown = findMarkdownLinks(source, options).filter(
     (link) => !wikilinks.some((wiki) => link.start < wiki.end && wiki.start < link.end),
   );
-  return [...wikilinks, ...markdown].sort((first, second) => first.start - second.start);
+  const comments = options.comments ?? [];
+  const links = [...wikilinks, ...markdown].filter((link) => !isInSpan(comments, link.start));
+  return links.sort((first, second) => first.start - second.start);
 }
 
 /** The note that holds a link. */

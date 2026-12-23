@@ -1,4 +1,5 @@
 import { codeSpans, isInSpan } from "../properties/code-spans.ts";
+import type { CodeSpan } from "../properties/code-spans.ts";
 import { join, posix } from "node:path";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { filesOf } from "../repo/load-repo.ts";
@@ -266,18 +267,24 @@ export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): W
   return links;
 }
 
+/** The comments of the line, whose links are text. */
+interface HasFileLinkOptions extends MarkdownLinkOptions {
+  comments?: CodeSpan[] | undefined;
+}
+
 /**
  * Tells whether a line of text has a Markdown link or image to a file by its relative path, such as
  * `[runbook](./runbook.pdf)`, or the definition of one, such as `[a]: ./runbook.pdf`. A link to a note, a URL,
  * an absolute path and an anchor are not one.
  */
-export function hasFileLink(text: string, options: MarkdownLinkOptions): boolean {
+export function hasFileLink(text: string, options: HasFileLinkOptions): boolean {
+  const comments = options.comments ?? [];
   const dests: string[] = [];
   for (const { start, dest } of writtenLinks(text)) {
-    if (!isEscaped(text, { at: start })) dests.push(dest);
+    if (!isEscaped(text, { at: start }) && !isInSpan(comments, start)) dests.push(dest);
   }
   const defined = definitionPattern.exec(text)?.groups?.dest;
-  if (defined !== undefined) dests.push(defined);
+  if (defined !== undefined && !isInSpan(comments, text.indexOf("["))) dests.push(defined);
   return dests.some(
     (dest) => relativeDestination(dest) !== undefined && targetOf(dest, options) === undefined,
   );

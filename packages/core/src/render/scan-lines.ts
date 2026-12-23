@@ -1,11 +1,16 @@
 import type { FencePart } from "../properties/scan-visible-lines.ts";
+import type { CodeSpan } from "../properties/code-spans.ts";
+import { htmlCommentSpans } from "./html-comment-spans.ts";
 import { scanNote } from "../properties/scan-visible-lines.ts";
 
-/** One line of a note as an agent sees it. Links in a `code` line are plain text, as in Obsidian. */
+/**
+ * One line of a note as an agent sees it. Links in a `code` line are plain text, as in Obsidian, and so are links
+ * in the `comments` of a line: the parts of it in an HTML comment.
+ */
 export type MarkdownLine =
-  | { kind: "text"; text: string; isIndentedCode?: true }
+  | { kind: "text"; text: string; isIndentedCode?: true; comments?: CodeSpan[] }
   | { kind: "code"; text: string; fence: FencePart }
-  | { kind: "heading"; text: string; level: number; title: string };
+  | { kind: "heading"; text: string; level: number; title: string; comments?: CodeSpan[] };
 
 const headingPattern = /^ {0,3}(?<marks>#{1,6})[ \t]+(?<title>.*?)(?:[ \t]+#+)?[ \t]*$/;
 
@@ -15,12 +20,15 @@ const headingPattern = /^ {0,3}(?<marks>#{1,6})[ \t]+(?<title>.*?)(?:[ \t]+#+)?[
  */
 export function scanLines(content: string): MarkdownLine[] {
   const { lines, indentedCode } = scanNote(content);
+  const commentSpans = htmlCommentSpans(lines, { indentedCode });
   return lines.map((line, index): MarkdownLine => {
     if (line.kind === "code") return line;
-    if (indentedCode.has(index)) return { ...line, isIndentedCode: true };
     const heading = headingPattern.exec(line.text)?.groups;
-    if (heading === undefined) return { kind: "text", text: line.text };
+    const comments = commentSpans.get(index);
+    const inComment = comments === undefined ? {} : { comments };
+    if (indentedCode.has(index)) return { ...line, isIndentedCode: true, ...inComment };
+    if (heading === undefined) return { kind: "text", text: line.text, ...inComment };
     const level = (heading.marks ?? "").length;
-    return { kind: "heading", text: line.text, level, title: heading.title ?? "" };
+    return { kind: "heading", text: line.text, level, title: heading.title ?? "", ...inComment };
   });
 }

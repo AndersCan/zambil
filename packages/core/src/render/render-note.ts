@@ -191,8 +191,10 @@ function scriptSentence(note: ScriptNote, options: BlockOptions): string {
 function folderSentence(note: Note, options: ShownOptions): string {
   const { repo } = options.context;
   const linksToFile = options.lookup.lines.some((line) => {
-    const isCode = line.kind === "code" || (line.kind === "text" && line.isIndentedCode === true);
-    return !isCode && hasFileLink(line.text, { notePath: note.path, repo });
+    if (line.kind === "code") return false;
+    const isCode = line.kind === "text" && line.isIndentedCode === true;
+    const linkOptions = { notePath: note.path, repo, comments: line.comments };
+    return !isCode && hasFileLink(line.text, linkOptions);
   });
   if (note.kind !== "skill" && !linksToFile) return "";
   const folder = dirname(join(repo.root, note.path));
@@ -323,7 +325,11 @@ function renderContent(note: Note, options: ContentOptions): RenderedContent {
     const source = removeBlockId(line.text);
     let text = "";
     let cursor = 0;
-    const found = linksInLine(source, { notePath: note.path, repo: options.context.repo });
+    const found = linksInLine(source, {
+      notePath: note.path,
+      repo: options.context.repo,
+      comments: line.comments,
+    });
     for (const link of found) {
       text += escapeTags(source.slice(cursor, link.start));
       cursor = link.end;
