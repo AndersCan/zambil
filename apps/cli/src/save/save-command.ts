@@ -123,6 +123,11 @@ async function toRequest(
 ): Promise<Either<string, SaveRequest>> {
   if (planned.mode === "verify") return right(planned);
   const text = await options.input.readAll();
+  if (options.input.isUtf8?.() === false) {
+    return left(
+      "The text on standard input is not valid UTF-8, so zambil cannot save it. Convert it to UTF-8 first.",
+    );
+  }
   if (planned.mode === "create" && text.trim() === "") {
     return left("Give the text of the new note on standard input.");
   }
@@ -369,7 +374,7 @@ export const saveCommand: Command = {
   usage:
     "Usage: zambil save <name> (--expires <date> | --no-expires) [--when-expired <name>] [--folder <path>] [--rewrite] [--allow-similar] [--repo <path>]\n       zambil save <name> --verified --expires <date> [--repo <path>]",
   details: [
-    "The text of the note comes on standard input: Markdown, with optional frontmatter.",
+    "The text of the note comes on standard input: Markdown in UTF-8, with optional frontmatter.",
     "Its properties are set on the note. The other properties of the note stay as they are.",
     "Give the note a description in its frontmatter, so that similarity search can find it.",
     "An agent runs `zambil save-guide` before it writes a note.",

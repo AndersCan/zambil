@@ -17,6 +17,11 @@ export interface CommandOutput {
  */
 export interface CommandInput {
   readAll: () => Promise<string>;
+  /**
+   * Whether the bytes that `readAll` read were valid UTF-8. When not, its text has a replacement character for
+   * each bad byte, so a command must not store it. An input without this function gives text that is valid.
+   */
+  isUtf8?: () => boolean;
 }
 
 /** What a command gets: its arguments after the command name, the startup config, input, output, the clock and, for tests, a memory repo. */
