@@ -43,7 +43,8 @@ function blocksOf(output: string): string[] {
         start = match.index + 2;
       }
     } else if (match[1] === "/") {
-      depth -= 1;
+      // A closing tag with no opening one must not join the blocks after it.
+      depth = Math.max(0, depth - 1);
     } else {
       depth += 1;
     }

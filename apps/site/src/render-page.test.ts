@@ -58,6 +58,12 @@ describe("renderPage", () => {
 });
 
 describe("highlight", () => {
+  test("shows HTML in a note's text as text", () => {
+    expect(highlight('<img src=x onerror="alert(1)"> &lt;zambil-note>')).toBe(
+      "&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp;lt;zambil-note&gt;",
+    );
+  });
+
   test("escapes the output and dims the zambil tags", () => {
     expect(highlight('<zambil-note name="a">x < y</zambil-note>')).toBe(
       '<span class="tag">&lt;zambil-note name=&quot;a&quot;&gt;</span>x &lt; y<span class="tag">&lt;/zambil-note&gt;</span>',
@@ -107,6 +113,12 @@ describe("the blocks of zambil output", () => {
       '<zambil-note name="a" reason="z">x\n\n<zambil-note name="b" reason="match">inner</zambil-note></zambil-note>';
     const offer = '<zambil-offer name="c" reason="match">C</zambil-offer>';
     expect(blocksOfPrompt(`${outer}\n\n${offer}`)).toEqual([outer, offer]);
+  });
+
+  test("a closing tag with no opening one does not join the blocks after it", () => {
+    const stray = "x</zambil-note>";
+    const note = '<zambil-note name="b" reason="z">B</zambil-note>';
+    expect(blocksOfPrompt(`${stray}\n\n${note}`)).toEqual([stray, note]);
   });
 });
 
