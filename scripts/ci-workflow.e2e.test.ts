@@ -8,7 +8,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { load } from "js-yaml";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -25,6 +25,7 @@ function stepsOf(job: unknown): Record<string, unknown>[] {
 const workflow: unknown = load(
   readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"),
 );
+const triggers = isRecord(workflow) && isRecord(workflow.on) ? workflow.on : {};
 const bumpJob = isRecord(workflow) && isRecord(workflow.jobs) ? workflow.jobs.bump : undefined;
 const bumpStep = stepsOf(bumpJob).find((step) => step.name === "Check for a bump file");
 const script = typeof bumpStep?.run === "string" ? bumpStep.run : "";
@@ -252,3 +253,41 @@ test("a pull request that changes the version but deletes only one of two bump f
   const result = runBumpCheck(repo, { bumpyExitCode: 1 });
   expect(result).toEqual({ status: 1, bumpyRan: true });
 });
+
+interface PathsOf {
+  event: "push" | "pull_request";
+}
+
+/** Whether a change to only `file` starts the workflow: the last pattern that matches decides, as GitHub documents. */
+function startsFor(file: string, options: PathsOf): boolean {
+  const trigger = triggers[options.event];
+  const patterns = isRecord(trigger) && Array.isArray(trigger.paths) ? trigger.paths : [];
+  let starts = false;
+  for (const pattern of patterns.map(String)) {
+    const isExcluded = pattern.startsWith("!");
+    const glob = isExcluded ? pattern.slice(1) : pattern;
+    if (matchesGlob(file, glob)) starts = !isExcluded;
+  }
+  return starts;
+}
+
+const startsRun = [
+  ".bumpy/README.md",
+  "AGENTS.md",
+  "README.md",
+  "apps/cli/README.md",
+  "apps/cli/src/main.ts",
+  "apps/docs/src/content/docs/guides/update-and-uninstall.md",
+  "apps/docs/src/content/docs/quick-start.md",
+  "packages/core/fixtures/sample-repo/cache/today.md",
+  "packages/embed/fixtures/prose-repo/coding/for-loops.md",
+];
+const startsNoRun = ["docs/cli.md", "vision.md", "apps/docs/src/content/docs/reference/notes.md"];
+
+test.each(["push", "pull_request"] as const)(
+  "a %s that changes only a Markdown file that a test reads starts the workflow, and one that changes only another page does not",
+  (event) => {
+    expect(startsRun.filter((file) => !startsFor(file, { event }))).toEqual([]);
+    expect(startsNoRun.filter((file) => startsFor(file, { event }))).toEqual([]);
+  },
+);

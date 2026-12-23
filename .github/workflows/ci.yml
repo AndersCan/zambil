@@ -3,29 +3,32 @@ name: ci
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      # Tests and the bump check read these files.
-      - "!README.md"
-      - "!AGENTS.md"
-      - "!apps/cli/README.md"
+    # The last pattern that matches a file decides. The Markdown listed after `!**/*.md` starts a run:
+    # tests read most of it, and the two README files are the pages of the repo and of the npm package.
+    paths: &paths
+      - "**"
+      - "!docs/**"
+      - "!**/*.md"
+      - "README.md"
+      - "AGENTS.md"
+      - "apps/cli/README.md"
+      - "apps/docs/src/content/docs/quick-start.md"
+      - "apps/docs/src/content/docs/guides/update-and-uninstall.md"
+      - "packages/*/fixtures/**"
+      - ".bumpy/*.md"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - "!README.md"
-      - "!AGENTS.md"
-      - "!apps/cli/README.md"
-  # The macOS install check runs nightly, so its coverage does not depend on a pull request label.
+    paths: *paths
+  # The macOS install check and the OpenCode end-to-end proof run nightly, so their coverage does not
+  # depend on a pull request label.
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
 
-# A label change on a pull request gets its own group, so it does not cancel the run of a new commit.
+# A new commit cancels the run of the commit before it on a pull request. A label change gets its own
+# group, so it does not cancel the run of a commit.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event.action }}
+  group: ci-${{ github.ref }}-${{ github.event.action == 'labeled' && 'labeled' || 'run' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -93,7 +96,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
 
   ready:
-    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'labeled' && github.event.pull_request.draft == false)
+    if: github.event_name != 'pull_request' || (github.event.action != 'labeled' && github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
