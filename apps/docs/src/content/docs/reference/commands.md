@@ -31,7 +31,7 @@ The commands are:
 
 ### `zambil load <name>[#heading|#^block]`
 
-`zambil load` prints the content of a note, with its embeds, links and expiry warnings. With `#heading` or `#^block`, it prints only that part. For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. The [note format](/zambil/reference/notes/) describes the text in [Rendering](/zambil/reference/notes/#rendering).
+`zambil load` prints the content of a note, with its embeds, links and expiry warnings. With `#heading` or `#^block`, it prints only that part. A note with its embeds has a [limit of 100,000 characters](/zambil/reference/notes/#rendering). For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. The [note format](/zambil/reference/notes/) describes the text in [Rendering](/zambil/reference/notes/#rendering).
 
 ### `zambil init [folder]`
 

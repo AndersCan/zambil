@@ -361,6 +361,8 @@ Links and embeds work as in Obsidian:
 
 An embed gets a warning in its place when no note has the name, when more than one note has it, or when the note has no such heading or block. It also gets a warning when it embeds itself, directly or through other notes. A link with one of these problems gets the same warning in the `Links:` list.
 
+A note with its embeds has a limit of 100,000 characters. zambil fills in the embeds from top to bottom. An embed that would pass the limit gets a warning in its place, which names the note and the embed and says how to open it. A smaller embed after it can still fit. The limit never cuts the text of the note itself. At most 500 notes can be inside each other. Only the first 5 embeds left out get a warning in their place. The last line of the note gives the number of the others.
+
 Expired notes follow the rules in [Expiry](#expiry):
 
 - An expired note gets a warning in place of its content, in an embed and in `zambil load`. The warning names the `when-expired` note, if the note has one. It says that the agent can skip the note or read it anyway. The caller words how to read it anyway, and `zambil load` says `zambil load <name> --expired`. It says that the agent can offer an update, but saves a change only when the user asks for it, or when a when-expired note saved at the user's request says how to update it.
