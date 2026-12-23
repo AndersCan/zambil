@@ -73,6 +73,43 @@ describe("tidyOutput", () => {
   });
 });
 
+describe("the blocks of zambil output", () => {
+  const empty: Demo = {
+    notes: [],
+    sessionStart: "",
+    prompt: "",
+    promptContext: "",
+    load: { command: "", output: "" },
+  };
+  function blocksOfPrompt(promptContext: string): string[] {
+    return contextBlocks({ ...empty, promptContext }).map((block) => block.text);
+  }
+
+  test("a note that holds an embedded note's block, on its own lines, is one block", () => {
+    const note =
+      '<zambil-note name="a" reason="z">line one\n\n<zambil-note name="b" reason="match">inner</zambil-note></zambil-note>';
+    expect(blocksOfPrompt(note)).toEqual([note]);
+  });
+
+  test("two sibling notes are two blocks", () => {
+    expect(
+      blocksOfPrompt(
+        '<zambil-note name="a" reason="z">A</zambil-note>\n\n<zambil-note name="b" reason="z">B</zambil-note>',
+      ),
+    ).toEqual([
+      '<zambil-note name="a" reason="z">A</zambil-note>',
+      '<zambil-note name="b" reason="z">B</zambil-note>',
+    ]);
+  });
+
+  test("a sibling after a note that holds an embedded one is a second block", () => {
+    const outer =
+      '<zambil-note name="a" reason="z">x\n\n<zambil-note name="b" reason="match">inner</zambil-note></zambil-note>';
+    const offer = '<zambil-offer name="c" reason="match">C</zambil-offer>';
+    expect(blocksOfPrompt(`${outer}\n\n${offer}`)).toEqual([outer, offer]);
+  });
+});
+
 describe("a small demo", () => {
   const small: Demo = {
     notes: [
