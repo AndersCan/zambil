@@ -14,7 +14,7 @@ const SETTINGS_PATH = ${JSON.stringify(settingsPath)};
 const ZAMBIL_COMMAND = new RegExp(${JSON.stringify(zambilCommandPattern.source)});
 const WIRE_VERSION = ${wireVersion};
 const TIMEOUT_MS = 10000;
-const EXIT_GRACE_MS = 250;
+const ENDING_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"];
 const MAX_REMEMBERED = 1000;
 
 function readHooks() {
@@ -33,41 +33,82 @@ function commandOf(hooks, name) {
     : undefined;
 }
 
+const runningHooks = new Set();
+
+function killRunningHooks() {
+  for (const killHook of runningHooks) killHook();
+}
+
+function onHarnessSignal(signal) {
+  killRunningHooks();
+  process.off(signal, onHarnessSignal);
+  // A listener stops the signal from ending the harness. With no other listener, let it do that now.
+  if (process.listenerCount(signal) === 0) process.kill(process.pid, signal);
+}
+
+function unwatchHarness() {
+  process.off("exit", killRunningHooks);
+  for (const signal of ENDING_SIGNALS) process.off(signal, onHarnessSignal);
+}
+
+function watchHarness() {
+  unwatchHarness();
+  process.on("exit", killRunningHooks);
+  for (const signal of ENDING_SIGNALS) process.on(signal, onHarnessSignal);
+}
+
+function isWholeJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function runHook(command, request, cwd) {
   return new Promise((resolve) => {
     const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
     const chunks = [];
-    let settled = false;
-    let exitTimer;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      clearTimeout(exitTimer);
-      resolve(value);
-    };
-    const timer = setTimeout(() => {
+    let hasExited = false;
+    const killHook = () => {
       try {
         process.kill(-child.pid, "SIGKILL");
       } catch {
         // The group has already exited.
       }
-      // A grandchild that left the group may still hold stdout open, so do not wait for close.
+    };
+    const finish = (value) => {
+      clearTimeout(timer);
+      runningHooks.delete(killHook);
+      if (runningHooks.size === 0) unwatchHarness();
+      // A process that the hook left behind may still hold stdout open, so do not wait for close.
       child.stdout.destroy();
+      resolve(value);
+    };
+    const timer = setTimeout(() => {
+      killHook();
       finish(undefined);
     }, TIMEOUT_MS);
+    const finishIfAnswered = () => {
+      const stdout = Buffer.concat(chunks).toString("utf8");
+      if (hasExited && isWholeJson(stdout)) finish(stdout);
+    };
+    // The hook has a process group of its own, so a signal to the group of the harness does not reach it.
+    runningHooks.add(killHook);
+    watchHarness();
     child.stdin.on("error", () => {});
-    child.stdout.on("data", (chunk) => chunks.push(chunk));
-    child.on("error", () => finish(undefined));
-    const answerOf = (code) => (code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined);
-    child.on("exit", (code) => {
-      // A process that the command left in the background may still hold stdout open, so close may never come.
-      exitTimer = setTimeout(() => {
-        child.stdout.destroy();
-        finish(answerOf(code));
-      }, EXIT_GRACE_MS);
+    child.stdout.on("data", (chunk) => {
+      chunks.push(chunk);
+      finishIfAnswered();
     });
-    child.on("close", (code) => finish(answerOf(code)));
+    child.on("error", () => finish(undefined));
+    child.on("exit", (code) => {
+      hasExited = code === 0;
+      if (hasExited) finishIfAnswered();
+      else finish(undefined);
+    });
+    child.on("close", () => finish(undefined));
     child.stdin.end(JSON.stringify(request));
   });
 }
