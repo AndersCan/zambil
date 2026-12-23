@@ -47,4 +47,22 @@ describe("recallBlocks usage", () => {
       { note: "rebase", reason: "named" },
     ]);
   });
+
+  test("a z:<name> whose note and offer are too long still gets its load command within the budget", () => {
+    const root = "/repo";
+    const description = "d".repeat(9300);
+    const body = "b".repeat(4200);
+    const repo = loadRepo(root, {
+      files: memoryRepoFiles(root, {
+        "big.md": `---\ndescription: ${description}\n---\n${body}\n`,
+      }),
+    });
+    if (!repo.ok) throw new Error("no repo");
+    const input = inputOf(hookPayload("UserPromptSubmit", { prompt: "please z:big" }));
+    const context = answerHook(repo.value, { input, now }).result.context ?? "";
+    expect({
+      loads: context.includes("load="),
+      fits: context.length < 9500,
+    }).toEqual({ loads: true, fits: true });
+  });
 });

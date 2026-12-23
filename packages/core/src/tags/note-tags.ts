@@ -47,15 +47,19 @@ export interface NoteOfferOptions {
   load: string;
   /** A sentence to tell the agent before the description, such as to load the note now. */
   request?: string;
+  /** Leaves out the description, for a place with no room for it. */
+  omitDescription?: boolean;
 }
 
 /** The offer of a note: its description and how to load it, never its content. */
 export function noteOffer(note: Note | undefined, options: NoteOfferOptions): string {
-  const { name, reason, load, request } = options;
+  const { name, reason, load, request, omitDescription } = options;
   const open = openTag("zambil-offer", { name, kind: note?.kind, reason, load });
   const lead = request === undefined ? "" : `${escapeTags(request)} `;
-  const description = note === undefined ? "" : escapeTags(oneLineDescription(note));
-  return `${open}${lead}${description}</zambil-offer>`;
+  const isDescribed = note !== undefined && omitDescription !== true;
+  const description = isDescribed ? escapeTags(oneLineDescription(note)) : "";
+  const text = `${lead}${description}`.trimEnd();
+  return `${open}${text}</zambil-offer>`;
 }
 
 /** Where a value comes from: the resolved link target, `<note name or alias as written>#<subpath>`, such as `models#workhorse`. */

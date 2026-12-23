@@ -16,7 +16,7 @@ function inputOf(payload: string): HookInput {
 }
 
 describe("a named note that does not fit the budget", () => {
-  test("is logged as used when its offer reaches the agent", () => {
+  test("is logged as an offer, not a use, when only its offer reaches the agent", () => {
     const long = "word ".repeat(2000);
     const root = "/repo";
     const repo = loadRepo(root, {
@@ -37,7 +37,7 @@ describe("a named note that does not fit the budget", () => {
       offerInContext: true,
       used: [
         { note: "a", reason: "named" },
-        { note: "b", reason: "named" },
+        { note: "b", reason: "offer" },
       ],
     });
   });
