@@ -35,6 +35,15 @@ describe("HTML comments in a note", () => {
     { name: "in the middle of a paragraph", body: "Text <!-- one\n[[plan]] --> text." },
     { name: "two comments on a line", body: "<!-- [[plan]] --> and <!-- [[plan]] -->" },
     { name: "a code block inside", body: "<!--\n```\ncode\n```\n[[plan]]\n-->" },
+    {
+      name: "a line that continues a paragraph, indented by four spaces",
+      body: "Text\n    <!-- one\n[[plan]] -->",
+    },
+    { name: "indented by three spaces", body: "   <!--\n\n![[plan]]\n-->" },
+    { name: "one line in a list item", body: "- <!-- ![[plan]] -->" },
+    { name: "one line in a quote", body: "> <!-- [[plan]] -->" },
+    { name: "right after a list", body: "- a\n<!--\n![[plan]]\n-->" },
+    { name: "indented lines inside", body: "<!--\n\n    ![[plan]]\n-->" },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -70,6 +79,76 @@ describe("HTML comments in a note", () => {
       name: "after an end of the comment in a code block",
       body: "<!--\n```\na --> b\n```\n![[plan]]",
       text: `<!--\n\`\`\`\na --> b\n\`\`\`\n${plan}`,
+    },
+    {
+      name: "a comment mark in indented code",
+      body: "Text.\n\n    <!-- code\n\n![[plan]]\n\nDone -->",
+      text: `Text.\n\n    <!-- code\n\n${plan}\n\nDone -->`,
+    },
+    {
+      name: "a comment mark in code indented by a tab",
+      body: "Text.\n\n\t<!-- code\n\n![[plan]]\n-->",
+      text: `Text.\n\n\t<!-- code\n\n${plan}\n-->`,
+    },
+    {
+      name: "a comment mark in indented code of a list item",
+      body: "- a\n\n      <!-- code\n\n![[plan]]\n-->",
+      text: `- a\n\n      <!-- code\n\n${plan}\n-->`,
+    },
+    {
+      name: "a comment mark in code of a list item, indented by tabs",
+      body: "- a\n\n\t\t<!-- code\n\n![[plan]]\n-->",
+      text: `- a\n\n\t\t<!-- code\n\n${plan}\n-->`,
+    },
+    {
+      name: "past the end of a paragraph that goes on indented",
+      body: "Text\n    <!-- why\n\n![[plan]]\n-->",
+      text: `Text\n    <!-- why\n\n${plan}\n-->`,
+    },
+    {
+      name: "past the end of a list item",
+      body: "- a <!-- why\n\n![[plan]]\n-->",
+      text: `- a <!-- why\n\n${plan}\n-->`,
+    },
+    {
+      name: "in the next list item",
+      body: "- a <!-- why\n- b\n![[plan]]\n-->",
+      text: `- a <!-- why\n- b\n${plan}\n-->`,
+    },
+    {
+      name: "past the end of a quote",
+      body: "> <!-- why\n![[plan]]\n-->",
+      text: `> <!-- why\n${plan}\n-->`,
+    },
+    {
+      name: "past a heading",
+      body: "# A <!-- why\n![[plan]]\n-->",
+      text: `# A <!-- why\n${plan}\n-->`,
+    },
+    {
+      name: "past the paragraph before a heading",
+      body: "a <!-- why\n# H\n![[plan]]\n-->",
+      text: `a <!-- why\n# H\n${plan}\n-->`,
+    },
+    {
+      name: "past a table row",
+      body: "| a <!-- | b |\n![[plan]]\n-->",
+      text: `| a <!-- | b |\n${plan}\n-->`,
+    },
+    {
+      name: "past the end of an HTML block",
+      body: "<details>\n<!-- why\n\n![[plan]]\n-->",
+      text: `<details>\n<!-- why\n\n${plan}\n-->`,
+    },
+    {
+      name: "past a table row with no | at its start",
+      body: "a | b <!-- why\n--- | ---\n![[plan]]\n-->",
+      text: `a | b <!-- why\n--- | ---\n${plan}\n-->`,
+    },
+    {
+      name: "a comment mark in inline code over two lines",
+      body: "`a\nb <!-- c`\n![[plan]]\n-->",
+      text: `\`a\nb <!-- c\`\n${plan}\n-->`,
     },
   ])("$name: the embed is filled in", ({ body, text }) => {
     expect(renderBody(body)).toBe(text);

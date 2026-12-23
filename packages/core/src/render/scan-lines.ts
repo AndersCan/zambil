@@ -20,13 +20,13 @@ const headingPattern = /^ {0,3}(?<marks>#{1,6})[ \t]+(?<title>.*?)(?:[ \t]+#+)?[
  */
 export function scanLines(content: string): MarkdownLine[] {
   const { lines, indentedCode } = scanNote(content);
-  const commentSpans = htmlCommentSpans(lines);
+  const commentSpans = htmlCommentSpans(lines, { indentedCode });
   return lines.map((line, index): MarkdownLine => {
     if (line.kind === "code") return line;
-    if (indentedCode.has(index)) return { ...line, isIndentedCode: true };
     const heading = headingPattern.exec(line.text)?.groups;
     const comments = commentSpans.get(index);
     const inComment = comments === undefined ? {} : { comments };
+    if (indentedCode.has(index)) return { ...line, isIndentedCode: true, ...inComment };
     if (heading === undefined) return { kind: "text", text: line.text, ...inComment };
     const level = (heading.marks ?? "").length;
     return { kind: "heading", text: line.text, level, title: heading.title ?? "", ...inComment };
