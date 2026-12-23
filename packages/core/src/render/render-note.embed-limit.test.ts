@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { maxEmbeddedChars, renderNote } from "./render-note.ts";
+import { maxEmbeddedChars, maxEmbedDepth, maxNamedLeftOut, renderNote } from "./render-note.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 
@@ -41,9 +41,9 @@ describe("the size of a note with its embeds", () => {
     const size = others.join("\n").length;
     expect({
       isNearLimit: size > maxEmbeddedChars * 0.95 && size <= maxEmbeddedChars,
-      areAllLeftOut: warnings.every((line) => line.includes('because with it "host" would pass')),
-      isWarned: warnings.length > 0,
-    }).toEqual({ isNearLimit: true, areAllLeftOut: true, isWarned: true });
+      named: warnings.filter((line) => line.includes('because with it "host" would pass')).length,
+      warnings: warnings.length,
+    }).toEqual({ isNearLimit: true, named: maxNamedLeftOut, warnings: maxNamedLeftOut + 1 });
   });
 
   test("an embed that does not fit gives a warning, and a smaller one after it still comes", () => {
@@ -74,6 +74,45 @@ describe("the size of a note with its embeds", () => {
     ]).toEqual([
       block("host", { text: block("big", { text: fits }) }),
       block("host", { text: leftOut("big") }),
+    ]);
+  });
+
+  test("only the first few embeds left out get a warning, and the last line counts the rest", () => {
+    const embeds = "![[big]]\n".repeat(10_000);
+    const files = {
+      "host.md": `${embeds}End.\n`,
+      "big.md": "a".repeat(maxEmbeddedChars),
+    };
+    const lines = renderHost(files).split("\n");
+    expect(lines.filter((line) => line !== "")).toEqual([
+      '<zambil-note name="host" kind="note">',
+      ...Array.from({ length: maxNamedLeftOut }, () => leftOut("big")),
+      "End.",
+      "Warning: zambil left out 9,995 more embeds, because of the limits for a note with its embeds.",
+      "</zambil-note>",
+    ]);
+  });
+
+  test("embeds of missing notes have the same limit", () => {
+    const text = renderHost({ "host.md": "![[gone]]\n".repeat(10_000) });
+    expect({
+      isBounded: text.length < maxEmbeddedChars * 1.2,
+      isCounted: /Warning: zambil left out [\d,]+ more embeds, .*\n<\/zambil-note>$/.test(text),
+    }).toEqual({ isBounded: true, isCounted: true });
+  });
+
+  test("a chain of notes stops at the depth limit", () => {
+    const files: Record<string, string> = { "host.md": "![[n1]]", "n3000.md": "End." };
+    for (let level = 1; level < 3000; level += 1) {
+      const next = level + 1;
+      files[`n${level}.md`] = `![[n${next}]]`;
+    }
+    const warnings = renderHost(files)
+      .split("\n")
+      .filter((line) => line.startsWith("Warning: "));
+    const name = `n${maxEmbedDepth}`;
+    expect(warnings).toEqual([
+      `Warning: zambil cannot show ![[${name}]], because with it "host" would pass the limit of 500 notes inside each other. Open ${name}.`,
     ]);
   });
 

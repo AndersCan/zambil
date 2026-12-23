@@ -51,15 +51,23 @@ interface TrailEntry {
 /**
  * The most characters that a note grows to through its embeds: almost three times the longest note of the
  * docs, which has 35,000. Without a limit, 20 notes that each embed the next one twice give 125 million.
- * The text of the note itself is never cut, and the warnings for the embeds left out come on top.
+ * The text of the note itself is never cut, and the few warnings for the embeds left out come on top.
  */
 export const maxEmbeddedChars = 100_000;
+
+/** The most notes inside each other, far more than notes have. Without a limit, 2,000 overflow the stack. */
+export const maxEmbedDepth = 500;
+
+/** How many of the embeds left out get their own warning. One line at the end of the note counts the rest. */
+export const maxNamedLeftOut = 5;
 
 /** How many characters the embeds of one rendering can still add, and what is known of each embedded target. */
 interface EmbedRoom {
   /** The target of the whole rendering, for the warning. */
   host: string;
   left: number;
+  /** How many embeds are left out so far. */
+  leftOut: number;
   known: Map<string, EmbedTarget>;
 }
 
@@ -82,6 +90,8 @@ interface BlockOptions {
   context: EmbedContext;
   /** Gives the text that stands in place of an embed. */
   fillEmbed: FillEmbed;
+  /** Gives the last lines of the block, once its embeds are filled in. */
+  foot?: () => string;
 }
 
 type FillEmbed = (link: Wikilink, options: EmbedOptions) => string;
@@ -229,22 +239,42 @@ function embedTarget(link: Wikilink, options: EmbedOptions): EmbedTarget {
   return found;
 }
 
-interface EmbedLeftOutOptions {
+interface LimitWarningOptions {
   target: WikilinkTarget;
   context: EmbedContext;
+  limit: string;
 }
 
-function embedLeftOut(link: Wikilink, options: EmbedLeftOutOptions): string {
+const sizeLimit = `${formatCount(maxEmbeddedChars)} characters for a note with its embeds`;
+const depthLimit = `${formatCount(maxEmbedDepth)} notes inside each other`;
+
+function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+function limitWarning(link: Wikilink, options: LimitWarningOptions): string {
   const { room, wording } = options.context;
   const host = JSON.stringify(room.host);
-  const limit = maxEmbeddedChars.toLocaleString("en-US");
-  const reason = `with it ${host} would pass the limit of ${limit} characters for a note with its embeds`;
+  const reason = `with it ${host} would pass the limit of ${options.limit}`;
   const hint = escapeTags(wording.openNote(options.target.text));
   const warning = cannotShow(link.raw, { reason });
   return `${warning} ${hint}`;
 }
 
-/** The block of an embedded note, or a warning when the note that holds it all would get too long. */
+/** Counts an embed as left out. Only the first few give their warning, so that the warnings have a limit too. */
+function leaveOut(warning: string, room: EmbedRoom): string {
+  room.leftOut += 1;
+  return room.leftOut > maxNamedLeftOut ? "" : warning;
+}
+
+function restLeftOut(room: EmbedRoom): string {
+  const rest = room.leftOut - maxNamedLeftOut;
+  if (rest <= 0) return "";
+  const embeds = rest === 1 ? "1 more embed" : `${formatCount(rest)} more embeds`;
+  return `Warning: zambil left out ${embeds}, because of the limits for a note with its embeds.`;
+}
+
+/** The block of an embedded note, or a warning when the note that holds it all would get too long or too deep. */
 function renderEmbed(link: Wikilink, options: EmbedOptions): string {
   const { note, context } = options;
   const { room } = context;
@@ -252,7 +282,11 @@ function renderEmbed(link: Wikilink, options: EmbedOptions): string {
   const { lookup, size } = embedTarget(link, options);
   const block = { target, context, subject: link.raw };
   if (lookup.kind === "found" && !isInTrail(lookup.note, block)) {
-    if (size > room.left) return embedLeftOut(link, block);
+    const isTooDeep = context.trail.length >= maxEmbedDepth;
+    if (isTooDeep || size > room.left) {
+      const limit = isTooDeep ? depthLimit : sizeLimit;
+      return leaveOut(limitWarning(link, { ...block, limit }), room);
+    }
     room.left -= size;
     return shownBlock(lookup.note, { ...block, lookup, fillEmbed: renderEmbed });
   }
@@ -261,8 +295,8 @@ function renderEmbed(link: Wikilink, options: EmbedOptions): string {
     room.left -= warning.length;
     return warning;
   }
-  const leftOut = embedLeftOut(link, block);
-  return leftOut.length < warning.length ? leftOut : warning;
+  const tooLong = limitWarning(link, { ...block, limit: sizeLimit });
+  return leaveOut(tooLong.length < warning.length ? tooLong : warning, room);
 }
 
 interface ContentOptions {
@@ -349,7 +383,8 @@ function shownBlock(note: Note, options: ShownOptions): string {
     fillEmbed: options.fillEmbed,
   });
   const links = linksSection(content.links, inner);
-  return wrap(note, { ...inner, parts: [escapeTags(joinLines(head)), content.text, links] });
+  const foot = options.foot?.() ?? "";
+  return wrap(note, { ...inner, parts: [escapeTags(joinLines(head)), content.text, links, foot] });
 }
 
 interface TrailOptions {
@@ -408,14 +443,22 @@ export function renderNote(
 ): RenderedNote {
   const target = parseTargetInRepo(options.target, repo);
   const { now, wording, reason } = options;
-  const room: EmbedRoom = { host: target.text, left: maxEmbeddedChars, known: new Map() };
+  const room: EmbedRoom = {
+    host: target.text,
+    left: maxEmbeddedChars,
+    leftOut: 0,
+    known: new Map(),
+  };
   const context = { repo, now, wording, reason, trail: [], values: new Map(), room };
   const expired = options.expired ?? "warn";
   const lookup = findTarget(target, { repo, now: options.now, expired, suggest: "closest" });
   const subject = JSON.stringify(target.text);
   const block = { target, context, subject };
   room.left -= sizeWithoutEmbeds(lookup, block);
-  const text = renderLookup(lookup, { ...block, fillEmbed: renderEmbed });
+  function foot(): string {
+    return restLeftOut(room);
+  }
+  const text = renderLookup(lookup, { ...block, fillEmbed: renderEmbed, foot });
   switch (lookup.kind) {
     case "found":
       return { status: "shown", text };
