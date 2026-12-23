@@ -5,6 +5,7 @@ import { left, right, wrap } from "@zambil/core/either";
 import type { Either } from "@zambil/core/either";
 import type { UsageEntry } from "@zambil/core/usage-entry";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
+import { describeError } from "@zambil/core/describe-error";
 
 /** A log past this size keeps only its newest half, so that it never grows without end. */
 export const usageLogMaxBytes = 1_048_576;
@@ -84,10 +85,6 @@ export interface AppendUsageOptions extends UsageLogOptions {
   entries: readonly UsageEntry[];
 }
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 /** The newest whole lines of `text` that fit in half of `usageLogMaxBytes`, oldest first. */
 function newestHalf(text: string): string {
   const lines = text.split("\n").filter((line) => line !== "");
@@ -110,12 +107,12 @@ async function trimLog(path: string, files: UsageLogFiles): Promise<Either<strin
   const size = await wrap(files.size(path));
   if (!size.ok || size.value <= usageLogMaxBytes) return right(undefined);
   const text = await wrap(files.read(path));
-  if (!text.ok) return left(describe(text.error));
+  if (!text.ok) return left(describeError(text.error));
   const next = `${path}.next`;
   const written = await wrap(files.write(next, { text: newestHalf(text.value) }));
-  if (!written.ok) return left(describe(written.error));
+  if (!written.ok) return left(describeError(written.error));
   const renamed = await wrap(files.rename(next, { to: path }));
-  return renamed.ok ? right(undefined) : left(describe(renamed.error));
+  return renamed.ok ? right(undefined) : left(describeError(renamed.error));
 }
 
 /**
@@ -130,9 +127,9 @@ export async function appendUsage(
   if (entries.length === 0) return right(undefined);
   const files = options.files ?? unsafeDiskFiles;
   const created = await wrap(files.makeFolder(dirname(path)));
-  if (!created.ok) return left(describe(created.error));
+  if (!created.ok) return left(describeError(created.error));
   const appended = await wrap(files.append(path, { text: formatUsageLines(entries) }));
-  if (!appended.ok) return left(describe(appended.error));
+  if (!appended.ok) return left(describeError(appended.error));
   return trimLog(path, files);
 }
 

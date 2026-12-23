@@ -14,6 +14,7 @@ import { resolve } from "node:path";
 import { unsafeRemoveFile } from "../rename/unsafe-remove-file.ts";
 import { unsafeFolderState } from "../write/unsafe-folder-state.ts";
 import { writeNoteFile } from "../write/write-note-file.ts";
+import { describeError } from "../describe-error.ts";
 
 /** Why the repo root could not be read: nothing is at the path, a file is there, or reading it failed. */
 export type LoadRepoErrorKind = "missing-root" | "not-a-folder" | "unreadable-root";
@@ -39,10 +40,6 @@ export const unsafeDiskRepoFiles: RepoFiles = {
 /** Where a loaded repo reads its files. A repo built without them reads the real disk. */
 export function filesOf(repo: Pick<ConfigurationRepo, "files">): RepoFiles {
   return repo.files ?? unsafeDiskRepoFiles;
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function rootErrorKind(error: unknown): LoadRepoErrorKind {

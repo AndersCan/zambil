@@ -11,6 +11,7 @@ const parserFolders = ["../note/", "../properties/", "../expiry/", "../scope/"];
 /** Helpers outside those folders that the note parser imports, relative to this folder. */
 export const parserSharedFiles = [
   "../as-record.ts",
+  "../describe-error.ts",
   "../either.ts",
   "../is-never.ts",
   "../repo/configuration-repo.ts",

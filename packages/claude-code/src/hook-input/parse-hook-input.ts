@@ -3,6 +3,7 @@ import { left, right } from "@zambil/core/either";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
 import { nameOf } from "../hook-names/hook-names.ts";
+import { describeError } from "@zambil/core/describe-error";
 function unsafeParseJson(text: string): unknown {
   return JSON.parse(text);
 }
@@ -11,7 +12,7 @@ function parseJson(text: string): Either<string, unknown> {
   try {
     return right(unsafeParseJson(text));
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = describeError(error);
     return left(`the input is not JSON: ${message}`);
   }
 }

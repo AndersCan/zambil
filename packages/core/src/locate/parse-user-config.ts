@@ -1,6 +1,7 @@
 import { left, right } from "../either.ts";
 import { asRecord } from "../as-record.ts";
 import type { Either } from "../either.ts";
+import { describeError } from "../describe-error.ts";
 
 /** The user config file, `config.json` in the zambil config folder. */
 export interface UserConfig {
@@ -18,7 +19,7 @@ export function parseUserConfig(text: string): Either<string, UserConfig> {
   try {
     parsed = unsafeParseJson(text);
   } catch (error: unknown) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = describeError(error);
     return left(`it is not valid JSON: ${reason}`);
   }
   const repo = asRecord(parsed)?.repo;

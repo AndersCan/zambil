@@ -14,6 +14,7 @@ import { searchTextsOf } from "@zambil/core/search-texts";
 import type { ShownNotes } from "../session/shown-notes.ts";
 import { targetVersion } from "../context/render-block.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
+import { describeError } from "@zambil/core/describe-error";
 /**
  * The prompt as typed, the clock that decides which notes are expired, where the cache folder is, the
  * notes that the context already holds, by name key, and where the agent works.
@@ -124,10 +125,6 @@ export function searchableNotes(repo: SearchRepo, options: SearchableNotesOption
   });
 }
 
-function describe(reason: unknown): string {
-  return reason instanceof Error ? reason.message : String(reason);
-}
-
 function failed(message: string): Either<SimilarNotesError, never> {
   return left({ kind: "failed", message });
 }
@@ -153,11 +150,11 @@ export async function findSimilarNotes(
   if (!hasSearchText) return none;
   const loadEmbedder = options.loadEmbedder ?? unsafeLoadEmbedder;
   const loaded = await wrap(loadEmbedder());
-  if (!loaded.ok) return failed(`cannot load the embedder: ${describe(loaded.error)}`);
+  if (!loaded.ok) return failed(`cannot load the embedder: ${describeError(loaded.error)}`);
   const opened = await wrap(
     loaded.value.openNoteSearch(options.environment, { report: () => {}, download: "never" }),
   );
-  if (!opened.ok) return failed(`the embedder failed: ${describe(opened.error)}`);
+  if (!opened.ok) return failed(`the embedder failed: ${describeError(opened.error)}`);
   const noteSearch = opened.value;
   if (!noteSearch.ok) return left({ kind: "no-model", message: noteSearch.error });
   const { prompt, now } = options;
@@ -169,7 +166,7 @@ export async function findSimilarNotes(
   });
   const searchOptions = { text: prompt, now, unindexedLimit };
   const searched = await wrap(noteSearch.value.search({ ...repo, notes }, searchOptions));
-  if (!searched.ok) return failed(`the search failed: ${describe(searched.error)}`);
+  if (!searched.ok) return failed(`the search failed: ${describeError(searched.error)}`);
   const result = searched.value;
   if (!result.ok) return failed(result.error);
   return right({ matches: result.value.matches, skipped: result.value.skipped });

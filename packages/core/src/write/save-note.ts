@@ -21,6 +21,7 @@ import type { PropertyEdit } from "./edit-frontmatter.ts";
 import type { SaveTarget } from "./find-save-target.ts";
 import { splitFrontmatter } from "../properties/split-frontmatter.ts";
 import { splitYamlBlocks } from "./edit-frontmatter.ts";
+import { describeError } from "../describe-error.ts";
 
 /** `create` writes a new note, `rewrite` changes an existing one, `replace` writes the whole file of one, `verify` gives it a new `expires` date only. */
 export type SaveMode = "create" | "rewrite" | "replace" | "verify";
@@ -93,10 +94,6 @@ const delimiterLine = /^---[ \t]*\r?(?:\n|$)/;
 
 function invalid(message: string): Either<SaveRefusal, never> {
   return left({ reason: "invalid", message });
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function expiresEdit(text: string, options: ChangeOptions): Either<SaveRefusal, PropertyEdit> {

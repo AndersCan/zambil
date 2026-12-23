@@ -13,6 +13,7 @@
     "./check-widgets": "./src/widgets/check-widgets.ts",
     "./closest-match": "./src/suggest/closest-match.ts",
     "./configuration-repo": "./src/repo/configuration-repo.ts",
+    "./describe-error": "./src/describe-error.ts",
     "./either": "./src/either.ts",
     "./find-note": "./src/repo/find-note.ts",
     "./find-note-links": "./src/links/find-note-links.ts",

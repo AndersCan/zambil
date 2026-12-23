@@ -8,6 +8,7 @@ import type { NoteFilesIo } from "../repo/repo-file-access.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import { parseNote } from "../note/parse-note.ts";
 import { parserKey } from "./parser-key.ts";
+import { describeError } from "../describe-error.ts";
 
 /** The absolute repo root, and the zambil cache folder, or `undefined` to parse every file. */
 export interface ParseNoteFilesOptions {
@@ -29,10 +30,6 @@ export interface ParsedNoteFiles {
  * unchanged.
  */
 const settleMs = 2000;
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
 
 interface ParseFileOptions {
   root: string;

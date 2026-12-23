@@ -7,6 +7,7 @@ import type { Note } from "@zambil/core/note";
 import { planRename } from "@zambil/core/plan-rename";
 import type { RenameFiles } from "@zambil/core/apply-rename";
 import type { SaveRefused } from "@zambil/host/host-types";
+import { describeError } from "@zambil/core/describe-error";
 
 /** The note to rename, its new name, and the `contentHash` of its file when the rename form was loaded. */
 export interface RenameNoteRequest {
@@ -38,10 +39,6 @@ function findCurrentNote(options: FindCurrentNoteOptions): Note | undefined {
   return options.repo.notes.find(
     (candidate) => candidate.name === options.note.name && candidate.path === options.note.path,
   );
-}
-
-function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 interface WarnIndexFailureOptions {

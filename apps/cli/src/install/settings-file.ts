@@ -3,6 +3,7 @@ import { readOptionalText, replaceText } from "./text-file.ts";
 import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
 import type { HarnessSettings as Settings } from "@zambil/core/harness";
+import { describeError } from "@zambil/core/describe-error";
 function unsafeParseJson(text: string): unknown {
   // Some Windows editors start a file with a byte order mark, which JSON does not allow.
   return JSON.parse(text.replace(/^\uFEFF/, ""));
@@ -13,7 +14,7 @@ function parseSettings(text: string): Either<string, Settings> {
   try {
     parsed = unsafeParseJson(text);
   } catch (error: unknown) {
-    const reason = error instanceof Error ? error.message : String(error);
+    const reason = describeError(error);
     return left(`it is not valid JSON: ${reason}`);
   }
   const settings = asRecord(parsed);
