@@ -67,6 +67,22 @@ export function indexOfFragment(text: string): number {
   return -1;
 }
 
+/** The parts of a destination that is a relative path, before and after its `#`, as written. */
+interface RelativeDestination {
+  path: string;
+  fragment: string;
+}
+
+/** The relative path of a destination, or `undefined` for a URL, an absolute path, a home path, a query or a fragment alone. */
+function relativeDestination(dest: string): RelativeDestination | undefined {
+  const inner = dest.startsWith("<") && dest.endsWith(">") ? dest.slice(1, -1) : dest;
+  const hash = indexOfFragment(inner);
+  const path = hash === -1 ? inner : inner.slice(0, hash);
+  const startsElsewhere = schemePattern.test(path) || /^(?:\/|\?|~\/)/.test(path);
+  if (path === "" || startsElsewhere) return undefined;
+  return { path, fragment: hash === -1 ? "" : inner.slice(hash + 1) };
+}
+
 /**
  * The note that a local Markdown destination points to, as a link target, or `undefined` when it is not a
  * link to a note. Only a relative path that ends in `.md` counts. A path that is a note resolves to that
@@ -74,14 +90,10 @@ export function indexOfFragment(text: string): number {
  * never reads it. A path with no note at all resolves by its name, as an Obsidian link does.
  */
 function targetOf(dest: string, options: MarkdownLinkOptions): WikilinkTarget | undefined {
-  const inner = dest.startsWith("<") && dest.endsWith(">") ? dest.slice(1, -1) : dest;
-  const hash = indexOfFragment(inner);
-  const pathPart = hash === -1 ? inner : inner.slice(0, hash);
-  const fragmentPart = hash === -1 ? "" : inner.slice(hash + 1);
-  const isLocal = pathPart !== "" && !schemePattern.test(pathPart) && !pathPart.startsWith("/");
-  if (!isLocal || pathPart.startsWith("//")) return undefined;
-  const path = unescapeAndDecode(pathPart);
-  const fragment = decode(fragmentPart);
+  const relative = relativeDestination(dest);
+  if (relative === undefined) return undefined;
+  const path = unescapeAndDecode(relative.path);
+  const fragment = decode(relative.fragment);
   if (!path.toLowerCase().endsWith(".md")) return undefined;
   const candidate = posix.normalize(posix.join(posix.dirname(options.notePath), path));
   if (candidate === ".." || candidate.startsWith("../")) return undefined;
@@ -201,16 +213,20 @@ function parseDestination(
   return { dest: text.slice(from, destEnd), end: destEnd + tail[0].length };
 }
 
-/**
- * Finds the Markdown links to notes in one line of text, as links and embeds of the same kind as
- * `[[name]]`. A link in an inline code span is plain text. Links with a scheme, other file types and
- * files that are not notes are left out.
- */
-export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): Wikilink[] {
+/** A Markdown link or embed in a line, with its destination as written. */
+interface WrittenLink {
+  kind: Wikilink["kind"];
+  start: number;
+  end: number;
+  dest: string;
+}
+
+/** The Markdown links in one line of text, wherever they point. A link in an inline code span is plain text. */
+function writtenLinks(text: string): WrittenLink[] {
   if (!text.includes("](")) return [];
   const spans = codeSpans(text);
   const index = indexDestinations(text);
-  const links: Wikilink[] = [];
+  const links: WrittenLink[] = [];
   const head = new RegExp(linkHeadPattern.source, "g");
   for (let match = head.exec(text); match !== null; match = head.exec(text)) {
     const start = match.index;
@@ -223,10 +239,34 @@ export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): W
     // A code span that opens in the label and closes after the `](` is code, so there is no link.
     const labelEnd = start + match[0].length - 2;
     if (isInSpan(spans, start) || isInSpan(spans, labelEnd)) continue;
-    const target = targetOf(parsed.dest, options);
-    if (target === undefined) continue;
     const kind = match.groups?.bang === "!" ? "embed" : "link";
-    links.push({ kind, raw: text.slice(start, parsed.end), start, end: parsed.end, target });
+    links.push({ kind, start, end: parsed.end, dest: parsed.dest });
   }
   return links;
+}
+
+/**
+ * Finds the Markdown links to notes in one line of text, as links and embeds of the same kind as
+ * `[[name]]`. A link in an inline code span is plain text. Links with a scheme, other file types and
+ * files that are not notes are left out.
+ */
+export function findMarkdownLinks(text: string, options: MarkdownLinkOptions): Wikilink[] {
+  const links: Wikilink[] = [];
+  for (const { kind, start, end, dest } of writtenLinks(text)) {
+    const target = targetOf(dest, options);
+    if (target === undefined) continue;
+    links.push({ kind, raw: text.slice(start, end), start, end, target });
+  }
+  return links;
+}
+
+/**
+ * Tells whether a line of text has a Markdown link or image to a file by its relative path, such as
+ * `[runbook](./runbook.pdf)`. A link to a note, a URL, an absolute path and an anchor are not one.
+ */
+export function hasFileLink(text: string, options: MarkdownLinkOptions): boolean {
+  return writtenLinks(text).some(({ start, dest }) => {
+    const isRelative = !isEscaped(text, { at: start }) && relativeDestination(dest) !== undefined;
+    return isRelative && targetOf(dest, options) === undefined;
+  });
 }

@@ -10,6 +10,7 @@ import type { RenderWording } from "./render-wording.ts";
 import type { ConfigurationRepo } from "../repo/configuration-repo.ts";
 import { expiredPhrase } from "./describe-expiry.ts";
 import { findTarget } from "./find-target.ts";
+import { hasFileLink } from "./find-markdown-links.ts";
 import { inNote, linksInLine } from "../links/links-in-line.ts";
 import { formatMoment } from "./describe-expiry.ts";
 import { filesOf } from "../repo/load-repo.ts";
@@ -150,20 +151,21 @@ function scriptSentence(note: ScriptNote, options: BlockOptions): string {
   return `The script is ${path}. Run it with \`${command}\`.`;
 }
 
-function kindLine(note: Note, options: BlockOptions): string {
-  switch (note.kind) {
-    case "note":
-    case "agent":
-      return "";
-    case "skill": {
-      const folder = dirname(join(options.context.repo.root, note.path));
-      return `Paths in it are relative to ${folder}.`;
-    }
-    case "script":
-      return scriptSentence(note, options);
-    default:
-      return isNever(note);
-  }
+/** The folder that the paths in a note start from: for a skill, and for a note that links to a file by such a path. */
+function folderSentence(note: Note, options: ShownOptions): string {
+  const { repo } = options.context;
+  const linksToFile = options.lookup.lines.some((line) => {
+    const isCode = line.kind === "code" || (line.kind === "text" && line.isIndentedCode === true);
+    return !isCode && hasFileLink(line.text, { notePath: note.path, repo });
+  });
+  if (note.kind !== "skill" && !linksToFile) return "";
+  const folder = dirname(join(repo.root, note.path));
+  return `Paths in it are relative to ${folder}.`;
+}
+
+function kindLine(note: Note, options: ShownOptions): string {
+  const folder = folderSentence(note, options);
+  return note.kind === "script" ? joinLines([scriptSentence(note, options), folder]) : folder;
 }
 
 interface EmbedOptions {
