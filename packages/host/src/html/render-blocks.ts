@@ -13,6 +13,8 @@ import { splitFrontmatter } from "@zambil/core/split-frontmatter";
 interface RenderBlocksOptions {
   links: LinkResolver;
   nested?: boolean;
+  /** How many quotes and callouts enclose these blocks. */
+  depth?: number;
 }
 
 interface RenderHeadingOptions {
@@ -25,6 +27,9 @@ type CodeBlock = Extract<Block, { kind: "code" }>;
 type CalloutBlock = Extract<Block, { kind: "callout" }>;
 
 const widgetPrefix = "zambil-";
+
+/** How many quotes and callouts may nest; a body inside that many is kept as one escaped paragraph. */
+const maxNestingDepth = 100;
 
 /**
  * HTML for blocks, joined with `\n`. Every text field is escaped or rendered inline, so no note content
@@ -110,5 +115,12 @@ function renderCallout(block: CalloutBlock, options: RenderBlocksOptions): strin
 }
 
 function renderBody(body: string, options: RenderBlocksOptions): string {
-  return renderBlocks(splitBlocks(scanVisibleLines(body)), { links: options.links, nested: true });
+  const depth = options.depth ?? 0;
+  const lines = scanVisibleLines(body);
+  if (depth >= maxNestingDepth) {
+    const texts = lines.map((line) => line.text);
+    const text = texts.join("\n");
+    return `<p>${escapeHtml(text)}</p>`;
+  }
+  return renderBlocks(splitBlocks(lines), { links: options.links, nested: true, depth: depth + 1 });
 }

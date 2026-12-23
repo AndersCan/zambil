@@ -63,6 +63,7 @@ interface StartOnOptions {
   simulate?: SimulateSession;
   playgroundDeadlineMs?: number;
   usage?: UsageSource;
+  readNote?: StartHostOptions["readNote"];
 }
 
 function startOn(files: RepoFiles, options: StartOnOptions = {}): Promise<RunningHost> {
@@ -80,6 +81,7 @@ function startOn(files: RepoFiles, options: StartOnOptions = {}): Promise<Runnin
     simulate: options.simulate,
     playgroundDeadlineMs: options.playgroundDeadlineMs,
     usage: options.usage,
+    readNote: options.readNote,
     watchNotes: noWatchNotes,
     reload: () => {
       const reloaded = loadRepo(repoRoot, { files });
@@ -358,6 +360,32 @@ test("a save that throws is answered 500 with the Internal Server Error text, an
     expect(answer).toStrictEqual({
       status: 500,
       contentType: "text/plain; charset=utf-8",
+      body: "Internal Server Error",
+    });
+    const after = await fetch(host.url);
+    expect(after.status).toBe(200);
+  } finally {
+    await host.close();
+  }
+});
+
+test("a page build that throws is answered 500 with the Internal Server Error text, and the host keeps serving", async () => {
+  const fileText = noteText("Refresh today.");
+  const files = memoryRepoFiles(repoRoot, { "cache/refresh-today.md": fileText });
+  let readsFail = false;
+  const host = await startOn(files, {
+    readNote: () => {
+      if (readsFail) throw new Error("disk gone");
+      return fileText;
+    },
+  });
+  try {
+    const notePage = new URL(`/path/${encodeURIComponent("cache/refresh-today.md")}`, host.url);
+    readsFail = true;
+    const answer = await fetch(notePage);
+    readsFail = false;
+    expect({ status: answer.status, body: await answer.text() }).toStrictEqual({
+      status: 500,
       body: "Internal Server Error",
     });
     const after = await fetch(host.url);

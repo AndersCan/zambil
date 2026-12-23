@@ -16,11 +16,12 @@ interface RenderInlineOptions {
  * at the `)` that balances its parentheses.
  */
 export function renderInline(text: string, options: RenderInlineOptions): string {
+  const memo = indexText(text);
   let html = "";
   let plain = "";
   let index = 0;
   while (index !== text.length) {
-    const construct = matchConstruct({ text, index, links: options.links });
+    const construct = matchConstruct({ text, index, links: options.links, memo });
     if (construct === undefined) {
       const width = text.charAt(index) === "`" ? runLength(text, { index, character: "`" }) : 1;
       plain += text.slice(index, index + width);
@@ -38,6 +39,18 @@ interface ScanPosition {
   text: string;
   index: number;
   links: LinkResolver;
+  memo: TextIndex;
+}
+
+/**
+ * What one renderInline call learns about its whole text, computed once in a linear pass so that no
+ * construct rescans the rest of the text. `nextCloser[i]` is the first index at or after `i` of a `$`
+ * that closes math, or -1. `nextBelow[i]` is the first index `j > i` where the parenthesis balance
+ * counted from `i` drops below zero, or -1; the `)` before it closes the url that starts at `i`.
+ */
+interface TextIndex {
+  nextCloser: Int32Array;
+  nextBelow: Int32Array;
 }
 
 interface Construct {
@@ -49,6 +62,50 @@ const TAG_NAME = /^[\p{L}0-9_/-]+/u;
 const ALL_DIGITS = /^[0-9]+$/;
 const DIGIT = /^[0-9]$/;
 const WHITESPACE = /^\s$/;
+
+function indexText(text: string): TextIndex {
+  const length = text.length;
+  const nextCloser = new Int32Array(length + 1).fill(-1);
+  for (let cursor = length - 1; cursor >= 0; cursor--) {
+    nextCloser[cursor] = isMathCloser({ text, index: cursor })
+      ? cursor
+      : (nextCloser[cursor + 1] ?? -1);
+  }
+  const balance = new Int32Array(length + 1);
+  for (let cursor = 0; cursor < length; cursor++) {
+    const character = text.charAt(cursor);
+    const step = character === "(" ? 1 : character === ")" ? -1 : 0;
+    balance[cursor + 1] = (balance[cursor] ?? 0) + step;
+  }
+  return { nextCloser, nextBelow: nextLower(balance) };
+}
+
+function isMathCloser(place: Pick<ScanPosition, "text" | "index">): boolean {
+  const { text, index } = place;
+  if (text.charAt(index) !== "$") {
+    return false;
+  }
+  const before = text.charAt(index - 1);
+  const after = text.charAt(index + 1);
+  const isBlockedCloser = before === " " || before === "$";
+  const isBlockedAfter = after === "$" || DIGIT.test(after);
+  return !isBlockedCloser && !isBlockedAfter;
+}
+
+/** For each index, the first later index with a smaller balance, or -1. One pass with a stack of the candidates. */
+function nextLower(balances: Int32Array): Int32Array {
+  const next = new Int32Array(balances.length).fill(-1);
+  const candidates: number[] = [];
+  for (let index = balances.length - 1; index >= 0; index--) {
+    const balance = balances[index] ?? 0;
+    while (candidates.length > 0 && (balances[candidates.at(-1) ?? 0] ?? 0) >= balance) {
+      candidates.pop();
+    }
+    next[index] = candidates.at(-1) ?? -1;
+    candidates.push(index);
+  }
+  return next;
+}
 
 function renderPlain(raw: string): string {
   return raw === "" ? "" : renderEmphasis(escapeHtml(raw));
@@ -109,22 +166,13 @@ function matchMath(scan: ScanPosition): Construct | undefined {
   if (text.charAt(contentStart) === " ") {
     return undefined;
   }
-  for (
-    let cursor = text.indexOf("$", contentStart + 1);
-    cursor !== -1;
-    cursor = text.indexOf("$", cursor + 1)
-  ) {
-    const before = text.charAt(cursor - 1);
-    const after = text.charAt(cursor + 1);
-    const isBlockedCloser = before === " " || before === "$";
-    const isBlockedAfter = after === "$" || DIGIT.test(after);
-    if (isBlockedCloser || isBlockedAfter) {
-      continue;
-    }
-    const content = escapeHtml(text.slice(contentStart, cursor));
-    return { end: cursor + 1, html: `<span class="math">${content}</span>` };
+  const from = contentStart + 1;
+  const cursor = from < text.length ? (scan.memo.nextCloser[from] ?? -1) : -1;
+  if (cursor === -1) {
+    return undefined;
   }
-  return undefined;
+  const content = escapeHtml(text.slice(contentStart, cursor));
+  return { end: cursor + 1, html: `<span class="math">${content}</span>` };
 }
 
 function matchWikilink(scan: ScanPosition): Construct | undefined {
@@ -155,7 +203,7 @@ function matchMarkdownLink(scan: ScanPosition): Construct | undefined {
     return undefined;
   }
   const urlStart = labelEnd + 2;
-  const urlEnd = findUrlEnd(text, { start: urlStart });
+  const urlEnd = findUrlEnd(scan.memo, { start: urlStart });
   if (urlEnd === -1) {
     return undefined;
   }
@@ -168,25 +216,10 @@ interface FindUrlEndOptions {
   start: number;
 }
 
-function findUrlEnd(text: string, options: FindUrlEndOptions): number {
-  let depth = 0;
-  for (const [offset, character] of text.slice(options.start).split("").entries()) {
-    const cursor = options.start + offset;
-    switch (character) {
-      case "(":
-        depth += 1;
-        break;
-      case ")":
-        if (depth === 0) {
-          return cursor;
-        }
-        depth -= 1;
-        break;
-      default:
-        break;
-    }
-  }
-  return -1;
+/** The `)` that balances the parentheses from `start` on, or -1. */
+function findUrlEnd(memo: TextIndex, options: FindUrlEndOptions): number {
+  const below = memo.nextBelow[options.start] ?? -1;
+  return below === -1 ? -1 : below - 1;
 }
 
 function matchTag(scan: ScanPosition): Construct | undefined {
