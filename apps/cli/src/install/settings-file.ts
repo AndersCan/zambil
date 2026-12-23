@@ -4,7 +4,8 @@ import { asRecord } from "@zambil/core/as-record";
 import type { Either } from "@zambil/core/either";
 import type { HarnessSettings as Settings } from "@zambil/core/harness";
 function unsafeParseJson(text: string): unknown {
-  return JSON.parse(text);
+  // Some Windows editors start a file with a byte order mark, which JSON does not allow.
+  return JSON.parse(text.replace(/^\uFEFF/, ""));
 }
 
 function parseSettings(text: string): Either<string, Settings> {
