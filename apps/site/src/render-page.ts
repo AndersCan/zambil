@@ -13,7 +13,7 @@ export interface ContextBlock {
 const REASON = /reason="([^"]+)"/;
 const NAME = /name="([^"]+)"/;
 
-export function escapeHtml(text: string): string {
+function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -27,9 +27,30 @@ function routeOf(reason: string | undefined): Route {
   return KNOWN_ROUTES.find((route) => route === reason) ?? "none";
 }
 
-/** Splits zambil output into its top-level `<zambil-…>` blocks. */
+/**
+ * Splits zambil output into its top-level `<zambil-…>` blocks. A blank line ends a block only outside
+ * every tag, because a note's body can hold the blocks of embedded notes. Attribute values escape `>`
+ * and note text escapes `<zambil-`, so each tag found here is real.
+ */
 function blocksOf(output: string): string[] {
-  return output.split(/\n\n(?=<zambil-)/).filter((block) => block.trim() !== "");
+  const blocks: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (const match of output.matchAll(/<(\/?)zambil-[^>]*>|\n\n(?=<zambil-)/g)) {
+    if (match[0].startsWith("\n")) {
+      if (depth === 0) {
+        blocks.push(output.slice(start, match.index));
+        start = match.index + 2;
+      }
+    } else if (match[1] === "/") {
+      // A closing tag with no opening one must not join the blocks after it.
+      depth = Math.max(0, depth - 1);
+    } else {
+      depth += 1;
+    }
+  }
+  blocks.push(output.slice(start));
+  return blocks.filter((block) => block.trim() !== "");
 }
 
 /** The route of each note: how it first reached the agent in the recorded session. */
@@ -85,7 +106,7 @@ const ROUTE_LABELS: Record<Route, string> = {
   none: "not needed",
 };
 
-export function noteCard(note: DemoNote, route: Route): string {
+function noteCard(note: DemoNote, route: Route): string {
   const { description, properties, body } = partsOf(note);
   const chipList = properties.map(
     (property) => `<code class="prop">${escapeHtml(property)}</code>`,

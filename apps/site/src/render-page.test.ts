@@ -58,6 +58,12 @@ describe("renderPage", () => {
 });
 
 describe("highlight", () => {
+  test("shows HTML in a note's text as text", () => {
+    expect(highlight('<img src=x onerror="alert(1)"> &lt;zambil-note>')).toBe(
+      "&lt;img src=x onerror=&quot;alert(1)&quot;&gt; &amp;lt;zambil-note&gt;",
+    );
+  });
+
   test("escapes the output and dims the zambil tags", () => {
     expect(highlight('<zambil-note name="a">x < y</zambil-note>')).toBe(
       '<span class="tag">&lt;zambil-note name=&quot;a&quot;&gt;</span>x &lt; y<span class="tag">&lt;/zambil-note&gt;</span>',
@@ -70,6 +76,49 @@ describe("tidyOutput", () => {
     expect(tidyOutput("load --repo /tmp/x1\n\nTook 88 ms.", { repo: "/tmp/x1" })).toBe(
       "load --repo ~/zambil-notes",
     );
+  });
+});
+
+describe("the blocks of zambil output", () => {
+  const empty: Demo = {
+    notes: [],
+    sessionStart: "",
+    prompt: "",
+    promptContext: "",
+    load: { command: "", output: "" },
+  };
+  function blocksOfPrompt(promptContext: string): string[] {
+    return contextBlocks({ ...empty, promptContext }).map((block) => block.text);
+  }
+
+  test("a note that holds an embedded note's block, on its own lines, is one block", () => {
+    const note =
+      '<zambil-note name="a" reason="z">line one\n\n<zambil-note name="b" reason="match">inner</zambil-note></zambil-note>';
+    expect(blocksOfPrompt(note)).toEqual([note]);
+  });
+
+  test("two sibling notes are two blocks", () => {
+    expect(
+      blocksOfPrompt(
+        '<zambil-note name="a" reason="z">A</zambil-note>\n\n<zambil-note name="b" reason="z">B</zambil-note>',
+      ),
+    ).toEqual([
+      '<zambil-note name="a" reason="z">A</zambil-note>',
+      '<zambil-note name="b" reason="z">B</zambil-note>',
+    ]);
+  });
+
+  test("a sibling after a note that holds an embedded one is a second block", () => {
+    const outer =
+      '<zambil-note name="a" reason="z">x\n\n<zambil-note name="b" reason="match">inner</zambil-note></zambil-note>';
+    const offer = '<zambil-offer name="c" reason="match">C</zambil-offer>';
+    expect(blocksOfPrompt(`${outer}\n\n${offer}`)).toEqual([outer, offer]);
+  });
+
+  test("a closing tag with no opening one does not join the blocks after it", () => {
+    const stray = "x</zambil-note>";
+    const note = '<zambil-note name="b" reason="z">B</zambil-note>';
+    expect(blocksOfPrompt(`${stray}\n\n${note}`)).toEqual([stray, note]);
   });
 });
 
