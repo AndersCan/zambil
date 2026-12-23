@@ -1,4 +1,4 @@
-import { zambilCommandPattern } from "@zambil/core/zambil-command-pattern";
+import { pluginHookSource } from "@zambil/core/plugin-hook-source";
 
 /** The first line of every plugin that zambil writes. A file without it is the user's, and zambil never touches it. */
 export const ZAMBIL_PLUGIN_MARKER =
@@ -16,14 +16,8 @@ export interface OpencodePluginOptions {
  */
 export function opencodePlugin(options: OpencodePluginOptions): string {
   return `${ZAMBIL_PLUGIN_MARKER}
-import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+${pluginHookSource(options.settingsPath)}
 
-const SETTINGS_PATH = ${JSON.stringify(options.settingsPath)};
-const ZAMBIL_COMMAND = new RegExp(${JSON.stringify(zambilCommandPattern.source)});
-const WIRE_VERSION = 1;
-const TIMEOUT_MS = 10000;
-const MAX_REMEMBERED = 1000;
 const parentIds = new Map();
 const seenSessions = new Set();
 const handledMessages = new Set();
@@ -33,22 +27,6 @@ function evictOldest(collection) {
   if (collection.size >= MAX_REMEMBERED) collection.delete(collection.keys().next().value);
 }
 
-function readHooks() {
-  try {
-    const settings = JSON.parse(readFileSync(SETTINGS_PATH, "utf8"));
-    return (settings && settings.hooks) || {};
-  } catch {
-    return undefined;
-  }
-}
-
-function commandOf(hooks, name) {
-  const commands = hooks[name];
-  return Array.isArray(commands)
-    ? commands.find((command) => typeof command === "string" && ZAMBIL_COMMAND.test(command))
-    : undefined;
-}
-
 async function parentOf(client, sessionID) {
   if (!parentIds.has(sessionID)) {
     const result = await client.session.get({ path: { id: sessionID } });
@@ -56,47 +34,6 @@ async function parentOf(client, sessionID) {
     parentIds.set(sessionID, (result.data && result.data.parentID) ?? null);
   }
   return parentIds.get(sessionID);
-}
-
-function runHook(command, request, cwd) {
-  return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
-    const chunks = [];
-    let settled = false;
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      resolve(value);
-    };
-    const timer = setTimeout(() => {
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {
-        // The group has already exited.
-      }
-      // A grandchild that left the group may still hold stdout open, so do not wait for close.
-      child.stdout.destroy();
-      finish(undefined);
-    }, TIMEOUT_MS);
-    child.stdin.on("error", () => {});
-    child.stdout.on("data", (chunk) => chunks.push(chunk));
-    child.on("error", () => finish(undefined));
-    child.on("close", (code) => finish(code === 0 ? Buffer.concat(chunks).toString("utf8") : undefined));
-    child.stdin.end(JSON.stringify(request));
-  });
-}
-
-function contextOf(stdout) {
-  if (stdout === undefined) return "";
-  let output;
-  try {
-    output = JSON.parse(stdout);
-  } catch {
-    return "";
-  }
-  const isWire = output && output.v === WIRE_VERSION && typeof output.context === "string";
-  return isWire ? output.context : "";
 }
 
 function notePart(text, input, output) {

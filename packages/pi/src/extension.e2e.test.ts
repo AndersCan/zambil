@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { piExtension } from "./extension.ts";
@@ -100,6 +100,13 @@ async function loadExtension(answers: Answers) {
   return { dir, settingsPath, writeSettings, answer, handle, prompt };
 }
 
+/** Whether a process still runs: `ps` prints no state for one that is gone, and `Z` for one that only waits to be reaped. */
+function isRunning(pid: string): boolean {
+  const shown = spawnSync("ps", ["-o", "stat=", "-p", pid], { encoding: "utf8" });
+  const state = shown.stdout.trim();
+  return state !== "" && !state.startsWith("Z");
+}
+
 describe("the Pi extension, run by Node", () => {
   /**
    * Pi 0.73.1 (dist/core/extensions/runner.js, emitBeforeAgentStart) builds the event as
@@ -142,6 +149,28 @@ describe("the Pi extension, run by Node", () => {
     writeFileSync(file, piExtension({ settingsPath: "/x/zambil.json" }));
     expect(() => execFileSync(process.execPath, ["--check", file])).not.toThrow();
   });
+
+  test("a hook that answers and leaves a process holding stdout adds its note at once", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: "" });
+    const pidFile = join(loaded.dir, "background.pid");
+    const body = `sleep 30 & echo $! > '${pidFile}'\n${wire("Prompt note")}`;
+    loaded.answer("prompt", { body });
+    const started = Date.now();
+    const answered = await loaded.prompt("s-background");
+    const elapsed = Date.now() - started;
+    process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    expect(answered).toEqual(message("Prompt note"));
+    expect(elapsed).toBeLessThan(8000);
+  }, 20000);
+
+  test("a hook that runs past the timeout is stopped with the processes it started", async () => {
+    const loaded = await loadExtension({ "session-start": wire(""), prompt: "" });
+    const pidFile = join(loaded.dir, "slow.pid");
+    loaded.answer("prompt", { body: `sleep 60 & echo $! > '${pidFile}'; wait` });
+    expect(await loaded.prompt("s-slow")).toBeUndefined();
+    const pid = readFileSync(pidFile, "utf8").trim();
+    expect(isRunning(pid)).toBe(false);
+  }, 40000);
 
   test("shows the session start notes before the prompt notes, as one hidden message", async () => {
     const loaded = await loadExtension({

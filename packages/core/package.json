@@ -39,6 +39,7 @@
     "./parse-questions": "./src/widgets/parse-questions.ts",
     "./parse-wikilink-target": "./src/render/parse-wikilink-target.ts",
     "./plan-rename": "./src/rename/plan-rename.ts",
+    "./plugin-hook-source": "./src/plugin-source/plugin-hook-source.ts",
     "./plugin-wire": "./src/plugin-wire.ts",
     "./project-place": "./src/scope/project-place.ts",
     "./question": "./src/widgets/question.ts",

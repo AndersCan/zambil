@@ -290,6 +290,20 @@ describe("the OpenCode plugin at run time", () => {
     40000,
   );
 
+  test("a hook that answers and leaves a process holding stdout adds its note at once", async () => {
+    const pidFile = tempFile("background.pid");
+    const wire = JSON.stringify({ v: 1, context: "Note A" });
+    const command = `${zambilRun}sleep 30 & echo $! > '${pidFile}'; echo '${wire}'`;
+    const hooks = await startPlugin({ hooks: { prompt: [command] } });
+    const sent = userMessage({ sessionID: "s11", text: "hi" });
+    const started = Date.now();
+    await send({ hooks, message: sent });
+    const elapsed = Date.now() - started;
+    process.kill(Number(readFileSync(pidFile, "utf8")), "SIGKILL");
+    expect(notes(sent)).toEqual(["Note A"]);
+    expect(elapsed).toBeLessThan(8000);
+  }, 20000);
+
   test("a context with multi-byte text across output chunks arrives whole", async () => {
     // The 'é' characters are two bytes each, and the odd first 'a' puts a chunk boundary inside one.
     const context = "a" + "é".repeat(50000);
