@@ -122,6 +122,32 @@ describe("watchUsage", () => {
     expect(readings).toEqual([[entry("new")]]);
   });
 
+  test("reports no line twice after its folder could not be read", async () => {
+    const log = fakeLog(line("old"));
+    const readings: UsageEntry[][] = [];
+    let isFailing = false;
+    function refuse(): Promise<never> {
+      const denied = Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      return Promise.reject(denied);
+    }
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: (path) => (isFailing ? refuse() : log.files.size(path)),
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => readings.push([...entries]),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = true;
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    log.set(line("old") + line("new"));
+    await vi.advanceTimersByTimeAsync(300);
+    stop();
+    expect(readings).toEqual([[entry("new")]]);
+  });
+
   test("does not read a log whose size stays the same, missing or not", async () => {
     let reads = 0;
     const files: WatchUsageFiles = {

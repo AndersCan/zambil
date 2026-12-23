@@ -76,6 +76,11 @@ function resumeAt(bytes: Uint8Array, mark: Mark): number {
   return wholeEnd(bytes);
 }
 
+/** Whether the log can be there although its size cannot be read, for example in a folder without permission. */
+function isUnreadable(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code !== "ENOENT";
+}
+
 /**
  * Looks at the size of the log every `intervalMs` and calls `onEntries` with the whole lines added since
  * the last look. Lines that were there when the watch started are not reported, and neither is a line
@@ -87,9 +92,11 @@ export function watchUsage(path: string, options: WatchUsageOptions): () => void
   let mark: Mark | undefined;
   let isBusy = false;
 
-  async function currentSize(): Promise<number> {
+  /** 0 for a missing log, and `undefined` for one that cannot be read now. */
+  async function currentSize(): Promise<number | undefined> {
     const size = await wrap(files.size(path));
-    return size.ok ? size.value : 0;
+    if (size.ok) return size.value;
+    return isUnreadable(size.error) ? undefined : 0;
   }
 
   async function currentBytes(): Promise<Uint8Array | undefined> {
@@ -99,6 +106,7 @@ export function watchUsage(path: string, options: WatchUsageOptions): () => void
 
   async function look(): Promise<void> {
     const size = await currentSize();
+    if (size === undefined) return;
     if (mark !== undefined && size === mark.end) return;
     const read = await currentBytes();
     // The log is there and the read failed: keep the mark, or the next look reports the old lines again.
