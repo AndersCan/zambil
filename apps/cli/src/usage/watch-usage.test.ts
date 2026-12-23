@@ -99,6 +99,29 @@ describe("watchUsage", () => {
     expect(seen).toEqual([[entry("c")], [entry("d")], [entry("w")]]);
   });
 
+  test("reports no line twice after a read that failed", async () => {
+    const log = fakeLog(line("old"));
+    const readings: UsageEntry[][] = [];
+    let isFailing = false;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: log.files.size,
+        readBytes: (path) =>
+          isFailing ? Promise.reject(new Error("EMFILE")) : log.files.readBytes(path),
+      },
+      onEntries: (entries) => readings.push([...entries]),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = true;
+    log.set(line("old") + line("new"));
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    await vi.advanceTimersByTimeAsync(300);
+    stop();
+    expect(readings).toEqual([[entry("new")]]);
+  });
+
   test("does not read a log whose size stays the same, missing or not", async () => {
     let reads = 0;
     const files: WatchUsageFiles = {

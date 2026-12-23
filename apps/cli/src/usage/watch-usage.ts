@@ -92,15 +92,18 @@ export function watchUsage(path: string, options: WatchUsageOptions): () => void
     return size.ok ? size.value : 0;
   }
 
-  async function currentBytes(): Promise<Uint8Array> {
+  async function currentBytes(): Promise<Uint8Array | undefined> {
     const bytes = await wrap(files.readBytes(path));
-    return bytes.ok ? bytes.value : new Uint8Array();
+    return bytes.ok ? bytes.value : undefined;
   }
 
   async function look(): Promise<void> {
     const size = await currentSize();
     if (mark !== undefined && size === mark.end) return;
-    const bytes = await currentBytes();
+    const read = await currentBytes();
+    // The log is there and the read failed: keep the mark, or the next look reports the old lines again.
+    if (read === undefined && size > 0) return;
+    const bytes = read ?? new Uint8Array();
     const end = wholeEnd(bytes);
     if (mark === undefined) {
       mark = markAt(bytes, { end });
