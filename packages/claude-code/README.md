@@ -92,6 +92,7 @@ zambil keeps one small file for each context in `$XDG_CACHE_HOME/zambil/sessions
 - A note that did not fit, and became an offer at the end, is not in the file. It can come in full at a later hook.
 - `session-start` starts the list again, for each `source`: `startup`, `resume`, `clear` and `compact`. After `clear` or `compact`, the context lost the notes. After `resume`, zambil adds them again, because a repeat costs less than a lost note. `subagent-start` starts the list of its subagent.
 - `session-start` also removes the files that no hook changed for 7 days.
+- Two hooks that run at the same moment in one context can each add the same note, and a note can come again at a later hook. zambil installs one hook for each event, so this needs a second zambil hook in your settings, or one session open in two terminals. A repeat costs less than a lost note, so the hooks do not wait for each other.
 - A hook input without `session_id` gets no file, so the hook adds every note that applies. So does an id with a character other than a letter, a digit, `_` or `-`.
 - A rewind (`/rewind`, or Esc twice) sends no hook. A note that a prompt after the rewind point added or offered is not in the context any more, but the file still lists it. It stays out until a clear, a compact or a new session. To get it back now, name it with `z:<name>`.
 
