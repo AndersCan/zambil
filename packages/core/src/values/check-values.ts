@@ -40,7 +40,11 @@ function linkProblems(options: LinkProblemsOptions): NoteProblem[] {
   const seen = new Set<string>();
   for (const line of lines) {
     if (line.kind === "code") continue;
-    const links = linksInLine(removeBlockId(line.text), { notePath: note.path, repo: check.repo });
+    const links = linksInLine(removeBlockId(line.text), {
+      notePath: note.path,
+      repo: check.repo,
+      comments: line.comments,
+    });
     for (const link of links) {
       if (link.kind === "embed") continue;
       const target = inNote(link.target, { note });

@@ -32,6 +32,9 @@ describe("the folder of a note that links to a file", () => {
     { name: "a definition with a title", body: '[a b]: <my file.pdf> "Title"' },
     { name: "a definition in a list item", body: "- [p][a]\n\n  [a]: a.pdf 'Title'" },
     { name: "a definition as a list item", body: "[p][a]\n\n- [a]: a.pdf" },
+    // CommonMark allows a definition in a list item, and a task item needs a space after the `]`.
+    { name: "a definition with the name x in a list item", body: "[p][x]\n\n- [x]: a.pdf" },
+    { name: "a link after a comment", body: "<!-- why --> [p](a.pdf)" },
     { name: "a file under a heading", body: "# Files\n\n- [p](a.sh)" },
   ])("$name: the block says where its paths start", ({ body }) => {
     const text = render(
@@ -59,6 +62,9 @@ describe("the folder of a note that links to a file", () => {
     { name: "a task", body: "- [ ] task: a.pdf" },
     { name: "a footnote", body: "Text.[^a]\n\n[^a]: a.pdf" },
     { name: "a paragraph that looks like a definition", body: "[user]: Photos stay locked." },
+    { name: "a comment", body: "<!-- [p](a.pdf) -->" },
+    { name: "a comment over some lines", body: "<!--\n[p](a.pdf)\n\n[a]: a.pdf\n-->\nText." },
+    { name: "a done task", body: "- [x] a.pdf" },
     { name: "a path that is no link", body: "Read ./runbook.pdf" },
   ])("$name: the block has no folder", ({ body }) => {
     const text = render(
