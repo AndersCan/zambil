@@ -73,7 +73,7 @@ pnpm run ready          # run before you push
 pnpm --filter @zambil/docs dev   # start the docs site
 ```
 
-[`AGENTS.md`](https://github.com/AndersCan/zambil/blob/main/AGENTS.md) tells you how to set up, test and change the repo. [`vision.md`](https://github.com/AndersCan/zambil/blob/main/vision.md) describes the goals of zambil.
+[`AGENTS.md`](https://github.com/AndersCan/zambil/blob/main/AGENTS.md) tells you how to set up, test and change the repo. [`vision.md`](https://github.com/AndersCan/zambil/blob/main/vision.md) describes the goals of zambil. [`docs/ROADMAP.md`](https://github.com/AndersCan/zambil/blob/main/docs/ROADMAP.md) lists what comes next.
 
 ## Releasing
 
