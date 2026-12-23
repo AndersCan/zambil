@@ -118,8 +118,9 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
 
   const result = {
     version: /^zambil \d+\.\d+\.\d+\n$/.test(version),
-    zAddsStarterNote: hook.includes("zambil-welcome"),
-    searchRuns: search.length > 0,
+    // The warning for a missing note has the name too, but not the kind.
+    zAddsStarterNote: hook.includes(String.raw`name=\"zambil-welcome\" kind=\"note\"`),
+    searchFindsStarterNote: search.includes("zambil-welcome"),
     // Without a key for the bundled parser, zambil keeps no note cache, and every hook gets slower.
     keepsNoteCache: existsSync(join(home, ".cache", "zambil", "notes")),
     // The browser editor is bundled beside main.js, so it must not import a bare package name.
@@ -131,7 +132,7 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
     {
       version: true,
       zAddsStarterNote: true,
-      searchRuns: true,
+      searchFindsStarterNote: true,
       keepsNoteCache: true,
       editorBundle: true,
       doctor: "Nothing to fix.",
