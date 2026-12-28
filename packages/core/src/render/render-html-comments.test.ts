@@ -44,6 +44,12 @@ describe("HTML comments in a note", () => {
     { name: "one line in a quote", body: "> <!-- [[plan]] -->" },
     { name: "right after a list", body: "- a\n<!--\n![[plan]]\n-->" },
     { name: "indented lines inside", body: "<!--\n\n    ![[plan]]\n-->" },
+    { name: "a stray backtick before it", body: "Use ` to quote <!-- ![[plan]] -->" },
+    {
+      name: "a backtick run closed on the line before",
+      body: "Use ` here`\nand <!-- ![[plan]] -->",
+    },
+    { name: "a backtick run of two, not closed", body: "Use `` a ` <!-- ![[plan]] -->" },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -149,6 +155,16 @@ describe("HTML comments in a note", () => {
       name: "a comment mark in inline code over two lines",
       body: "`a\nb <!-- c`\n![[plan]]\n-->",
       text: `\`a\nb <!-- c\`\n${plan}\n-->`,
+    },
+    {
+      name: "a backtick run after the comment mark closes it",
+      body: "Use ` a <!-- b ` ![[plan]] -->",
+      text: `Use \` a <!-- b \`\n${plan}\n-->`,
+    },
+    {
+      name: "a backtick run after the comment mark on the next line closes it",
+      body: "Use ` a`\nb <!-- c ` ![[plan]] -->",
+      text: `Use \` a\`\nb <!-- c \`\n${plan}\n-->`,
     },
   ])("$name: the embed is filled in", ({ body, text }) => {
     expect(renderBody(body)).toBe(text);
