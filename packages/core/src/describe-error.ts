@@ -1,4 +1,14 @@
 /** The message of an error, or the text of any other thrown value. */
 export function describeError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  try {
+    if (error instanceof Error) return error.message;
+    return String(error);
+  } catch {
+    // An object with no string form, such as a null prototype, or a revoked proxy.
+    try {
+      return Object.prototype.toString.call(error);
+    } catch {
+      return "unknown error";
+    }
+  }
 }
