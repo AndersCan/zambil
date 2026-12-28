@@ -16,13 +16,25 @@ const remoteSection = /^\[\s*remote\s+"(?<name>[^"]+)"\s*\]/i;
 const anySection = /^\[[^\]]*\]/;
 const keyValue = /^(?<key>[a-z][a-z0-9-]*)\s*=\s*(?<value>.*)$/i;
 
+interface ConfigValueOptions {
+  /** Whether the line starts inside double quotes. */
+  quoted: boolean;
+}
+
+interface ConfigValueLine {
+  text: string;
+  quoted: boolean;
+  continues: boolean;
+}
+
 /**
- * The value of an entry as git reads it: text in double quotes keeps `#` and `;`, an unquoted `#` or
- * `;` starts a comment that ends the value, and a backslash takes the next character literally.
+ * One line of an entry's value as git reads it: text in double quotes keeps `#` and `;`, an unquoted `#`
+ * or `;` starts a comment that ends the value, and a backslash takes the next character literally.
+ * A backslash that ends the line, unescaped and outside a comment, continues the value on the next line.
  */
-function configValue(raw: string): string {
+function configValue(raw: string, options: ConfigValueOptions): ConfigValueLine {
   let text = "";
-  let quoted = false;
+  let inQuotes = options.quoted;
   for (let i = 0; i < raw.length; i++) {
     const char = raw[i];
     const next = raw[i + 1];
@@ -33,15 +45,16 @@ function configValue(raw: string): string {
       text += raw[i];
       continue;
     }
+    if (char === "\\" && i === raw.length - 1) return { text, quoted: inQuotes, continues: true };
     if (char === '"') {
-      quoted = !quoted;
+      inQuotes = !inQuotes;
       continue;
     }
     const startsComment = char === "#" || char === ";";
-    if (!quoted && startsComment) break;
+    if (!inQuotes && startsComment) break;
     text += char;
   }
-  return text.trim();
+  return { text: text.trim(), quoted: inQuotes, continues: false };
 }
 
 /**
@@ -63,13 +76,15 @@ function remoteId(url: string): string | undefined {
 
 /**
  * The first `url` of each remote in the text of a git config file, in the order the file names them.
- * A section header may share its line with an entry, as git reads `[remote "origin"] url = x`.
+ * A section header may share its line with an entry, as git reads `[remote "origin"] url = x`, and a
+ * url whose line ends in a backslash goes on to the next line.
  */
 function remoteUrls(config: string): Map<string, string> {
   const urls = new Map<string, string>();
+  const lines = config.split(/\r?\n/);
   let remote: string | undefined;
-  for (const line of config.split(/\r?\n/)) {
-    let rest = line.trimStart();
+  for (let index = 0; index < lines.length; index++) {
+    let rest = (lines[index] ?? "").trimStart();
     if (rest.startsWith("[")) {
       const header = remoteSection.exec(rest) ?? anySection.exec(rest);
       if (header === null) continue;
@@ -79,8 +94,15 @@ function remoteUrls(config: string): Map<string, string> {
     const entry = keyValue.exec(rest)?.groups;
     if (remote === undefined || entry === undefined) continue;
     const isUrl = entry.key?.toLowerCase() === "url";
-    if (!isUrl || urls.has(remote)) continue;
-    urls.set(remote, configValue(entry.value ?? ""));
+    if (!isUrl) continue;
+    let line = configValue(entry.value ?? "", { quoted: false });
+    let urlText = line.text;
+    while (line.continues && index + 1 < lines.length) {
+      index++;
+      line = configValue(lines[index] ?? "", { quoted: line.quoted });
+      urlText += line.text;
+    }
+    if (!urls.has(remote)) urls.set(remote, urlText.trim());
   }
   return urls;
 }
