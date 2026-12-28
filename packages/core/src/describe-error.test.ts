@@ -13,4 +13,10 @@ describe("describeError", () => {
   test("gives a text for a value that String cannot convert", () => {
     expect(describeError(Object.create(null))).toBe("[object Object]");
   });
+
+  test("gives a text for a revoked proxy, which throws on any access", () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(describeError(proxy)).toBe("unknown error");
+  });
 });
