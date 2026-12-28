@@ -66,6 +66,10 @@ describe("HTML comments in a note", () => {
       name: "a backtick run pair on the line before does not close a run after the mark",
       body: "Use ` a`\nb <!-- c ` ![[plan]] -->",
     },
+    {
+      name: "a complete code span on the line before, a stray backtick after the mark",
+      body: "`a`\nb <!-- c ` ![[plan]] -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
