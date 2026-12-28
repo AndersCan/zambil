@@ -263,5 +263,17 @@ describe("simulateSession", () => {
       });
       expect(turns[0]?.notes).toStrictEqual([{ name: "C# notes", form: "content" }]);
     });
+
+    test("z:[[C# notes#Steps]] lists C# notes, whose name holds a #", async () => {
+      const repo = repoOf({ "C# notes.md": "## Steps\nRun the notes.\n" });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[C# notes#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "C# notes", form: "content" }]);
+    });
   });
 });

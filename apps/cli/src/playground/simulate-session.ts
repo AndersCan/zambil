@@ -92,6 +92,20 @@ function spellingOf(key: string, names: Map<string, string>): string {
 /** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
 const sectionPrefix = "z:";
 
+/**
+ * The note a section link names. A note name can hold a `#` (`C# notes`), so the whole target is tried first,
+ * then each part before a `#`, longest first. A target that names no note gives `undefined`.
+ */
+function sectionNameOf(target: string, names: Map<string, string>): string | undefined {
+  const candidates = [target];
+  for (const hash of target.matchAll(/#/g)) candidates.unshift(target.slice(0, hash.index).trim());
+  for (const candidate of candidates) {
+    const name = names.get(candidate);
+    if (name !== undefined) return name;
+  }
+  return names.get(parseWikilinkTarget(target).name);
+}
+
 /** The note that a key of the shown notes stands for. A name that no note has gives `undefined`: its block is a warning. */
 function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undefined {
   if (key.startsWith(offerPrefix)) {
@@ -99,7 +113,7 @@ function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undef
   }
   if (key.startsWith(sectionPrefix)) {
     const target = key.slice(sectionPrefix.length);
-    const name = names.get(target) ?? names.get(parseWikilinkTarget(target).name);
+    const name = sectionNameOf(target, names);
     return name === undefined ? undefined : { name, form: "content" };
   }
   return { name: spellingOf(key, names), form: "content" };
