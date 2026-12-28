@@ -5,6 +5,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { HookInput } from "@zambil/core/harness";
 import { isNever } from "@zambil/core/is-never";
 import { nameKey } from "@zambil/core/index-names";
+import { parseWikilinkTarget } from "@zambil/core/parse-wikilink-target";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import { offerKey } from "../hook-engine/session/shown-notes.ts";
@@ -91,6 +92,21 @@ function spellingOf(key: string, names: Map<string, string>): string {
 /** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
 const sectionPrefix = "z:";
 
+/**
+ * The note a section link names. A note name can hold a `#` (`C# notes`), so the whole target is tried first,
+ * then each part before a `#`, longest first. A target that names no note gives `undefined`.
+ */
+function sectionNameOf(target: string, names: Map<string, string>): string | undefined {
+  const prefixes: string[] = [];
+  for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
+  const candidates = [target.trim(), ...prefixes];
+  for (const candidate of candidates) {
+    const name = names.get(candidate);
+    if (name !== undefined) return name;
+  }
+  return names.get(parseWikilinkTarget(target).name);
+}
+
 /** The note that a key of the shown notes stands for. A name that no note has gives `undefined`: its block is a warning. */
 function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undefined {
   if (key.startsWith(offerPrefix)) {
@@ -98,8 +114,7 @@ function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undef
   }
   if (key.startsWith(sectionPrefix)) {
     const target = key.slice(sectionPrefix.length);
-    const [note = target] = target.split("#");
-    const name = names.get(target) ?? names.get(note);
+    const name = sectionNameOf(target, names);
     return name === undefined ? undefined : { name, form: "content" };
   }
   return { name: spellingOf(key, names), form: "content" };

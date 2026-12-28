@@ -172,8 +172,17 @@ describe("simulateHandler (contract)", () => {
     }).toStrictEqual({
       count: 1,
       repo,
-      options: { prompt, now, environment, place, inContext: undefined },
+      options: { prompt, now, environment, place, inContext: undefined, bareReadsRepo: false },
     });
+  });
+
+  test("bareReadsRepo is true when the environment's repo is the repo's absolute path", async () => {
+    const recorder = emptyRecorder();
+    const repo = loadedRepo();
+    const absolute = { ...environment, repo: "/repo" };
+    const session = simulateHandler({ ...handlerWith(recorder, {}), environment: absolute });
+    await session(repo, { steps: [{ kind: "prompt", prompt }], folder: undefined });
+    expect(recorder.similar[0]?.options.bareReadsRepo).toBe(true);
   });
 
   test("without a place, the findSimilarNotes options have no place property", async () => {
