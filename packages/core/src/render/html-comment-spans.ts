@@ -43,7 +43,8 @@ function nextLines(lines: readonly VisibleLine[], indentedCode: ReadonlySet<numb
     if (ends !== undefined) next.paragraphEnd.set(at, ends);
     // A blank line or a code block ends the run of lines that a backtick can pair with.
     const endsBlock = line.kind === "code" || line.text.trim() === "";
-    const own = endsBlock || indentedCode.has(at) ? new Set<number>() : tickLengths(line.text);
+    const own =
+      endsBlock || indentedCode.has(at) ? new Set<number>() : tickLengths(withoutCode(line.text));
     next.ticks.set(at, endsBlock ? own : new Set([...own, ...(next.ticks.get(at + 1) ?? [])]));
   }
   return next;
@@ -175,7 +176,9 @@ export function htmlCommentSpans(
       found.push({ start, end: from });
       start = openable.indexOf(opening, from);
     }
-    if (!options.indentedCode.has(index)) openTicks = new Set([...openTicks, ...tickLengths(text)]);
+    if (!options.indentedCode.has(index)) {
+      openTicks = new Set([...openTicks, ...tickLengths(openable)]);
+    }
     if (tagPattern.test(text)) isInHtml = true;
     if (found.length > 0) spans.set(index, found);
   }

@@ -50,6 +50,22 @@ describe("HTML comments in a note", () => {
       body: "Use ` here`\nand <!-- ![[plan]] -->",
     },
     { name: "a backtick run of two, not closed", body: "Use `` a ` <!-- ![[plan]] -->" },
+    {
+      name: "a backtick run closed on a later line, after a code line",
+      body: "Use ` a\n```\ncode\n```\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run closed on a later line, after a blank line",
+      body: "Use ` a\n\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run closed on a later line, after an indented line",
+      body: "Use ` a\n\n    code\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run pair on the line before does not close a run after the mark",
+      body: "Use ` a`\nb <!-- c ` ![[plan]] -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -163,8 +179,18 @@ describe("HTML comments in a note", () => {
     },
     {
       name: "a backtick run after the comment mark on the next line closes it",
-      body: "Use ` a`\nb <!-- c ` ![[plan]] -->",
-      text: `Use \` a\`\nb <!-- c \`\n${plan}\n-->`,
+      body: "Use ` a\nb <!-- c ` ![[plan]] -->",
+      text: `Use \` a\nb <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a code span on the line before, then a comment mark in code",
+      body: "`` `a` here ``\n`x <!-- y ` ![[plan]] -->`",
+      text: `\`\` \`a\` here \`\`\n\`x <!-- y \`\n${plan}\n-->\``,
+    },
+    {
+      name: "a backtick run after the comment mark on a later line, not on the mark's line",
+      body: "Use ` a <!-- b\nc ` ![[plan]] -->",
+      text: `Use \` a <!-- b\nc \`\n${plan}\n-->`,
     },
   ])("$name: the embed is filled in", ({ body, text }) => {
     expect(renderBody(body)).toBe(text);
