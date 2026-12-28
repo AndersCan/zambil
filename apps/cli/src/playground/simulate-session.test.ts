@@ -224,4 +224,44 @@ describe("simulateSession", () => {
     });
     expect(turns[0]?.notes).toEqual([{ name: "Deploy", form: "content" }]);
   });
+
+  describe("a section link with a space before the #", () => {
+    function deployRepo(): ConfigurationRepo {
+      return repoOf({
+        "ops/Deploy.md":
+          "---\ndescription: How to deploy.\naliases: [ship]\n---\n## Steps\nRun the deploy.\n",
+      });
+    }
+
+    for (const target of ["Deploy #Steps", "ops/Deploy.md #Steps", "Ship #Steps"]) {
+      test(`z:[[${target}]] lists the note and gives its section`, async () => {
+        const turns = await simulateSession(deployRepo(), {
+          environment,
+          steps: [{ kind: "prompt", prompt: `Do z:[[${target}]] now` }],
+          now,
+          place: undefined,
+          findSimilar: noSimilar,
+        });
+        expect({
+          notes: turns[0]?.notes,
+          hasSection: turns[0]?.context.includes("Run the deploy.") === true,
+        }).toStrictEqual({
+          notes: [{ name: "Deploy", form: "content" }],
+          hasSection: true,
+        });
+      });
+    }
+
+    test("z:[[C# notes]] is still listed as C# notes", async () => {
+      const repo = repoOf({ "C# notes.md": "Body text.\n" });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[C# notes]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "C# notes", form: "content" }]);
+    });
+  });
 });

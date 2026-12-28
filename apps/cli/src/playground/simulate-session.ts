@@ -5,6 +5,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { HookInput } from "@zambil/core/harness";
 import { isNever } from "@zambil/core/is-never";
 import { nameKey } from "@zambil/core/index-names";
+import { parseWikilinkTarget } from "@zambil/core/parse-wikilink-target";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
 import { offerKey } from "../hook-engine/session/shown-notes.ts";
@@ -98,8 +99,7 @@ function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undef
   }
   if (key.startsWith(sectionPrefix)) {
     const target = key.slice(sectionPrefix.length);
-    const [note = target] = target.split("#");
-    const name = names.get(target) ?? names.get(note);
+    const name = names.get(target) ?? names.get(parseWikilinkTarget(target).name);
     return name === undefined ? undefined : { name, form: "content" };
   }
   return { name: spellingOf(key, names), form: "content" };

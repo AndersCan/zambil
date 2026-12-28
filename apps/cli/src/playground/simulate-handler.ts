@@ -10,6 +10,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { Either } from "@zambil/core/either";
 import { isAbsolute } from "node:path";
 import type { ProjectPlace } from "@zambil/core/project-place";
+import { bareReadsRepo } from "../hook/bare-reads-repo.ts";
 import { simulateSession } from "./simulate-session.ts";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 
@@ -78,6 +79,7 @@ function similarSearch(search: SimilarSearch): FindSimilar {
       now: search.now,
       environment: search.deps.environment,
       inContext: options.inContext,
+      bareReadsRepo: bareReadsRepo(search.repo.root, search.deps.environment),
     };
     if (search.place !== undefined) similarOptions.place = search.place;
     const found = { hint: search.deps.indexHint };
