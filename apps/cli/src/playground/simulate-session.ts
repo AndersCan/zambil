@@ -97,8 +97,9 @@ const sectionPrefix = "z:";
  * then each part before a `#`, longest first. A target that names no note gives `undefined`.
  */
 function sectionNameOf(target: string, names: Map<string, string>): string | undefined {
-  const candidates = [target];
-  for (const hash of target.matchAll(/#/g)) candidates.unshift(target.slice(0, hash.index).trim());
+  const prefixes: string[] = [];
+  for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
+  const candidates = [target.trim(), ...prefixes];
   for (const candidate of candidates) {
     const name = names.get(candidate);
     if (name !== undefined) return name;
