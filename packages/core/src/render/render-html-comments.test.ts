@@ -44,6 +44,32 @@ describe("HTML comments in a note", () => {
     { name: "one line in a quote", body: "> <!-- [[plan]] -->" },
     { name: "right after a list", body: "- a\n<!--\n![[plan]]\n-->" },
     { name: "indented lines inside", body: "<!--\n\n    ![[plan]]\n-->" },
+    { name: "a stray backtick before it", body: "Use ` to quote <!-- ![[plan]] -->" },
+    {
+      name: "a backtick run closed on the line before",
+      body: "Use ` here`\nand <!-- ![[plan]] -->",
+    },
+    { name: "a backtick run of two, not closed", body: "Use `` a ` <!-- ![[plan]] -->" },
+    {
+      name: "a backtick run closed on a later line, after a code line",
+      body: "Use ` a\n```\ncode\n```\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run closed on a later line, after a blank line",
+      body: "Use ` a\n\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run closed on a later line, after an indented line",
+      body: "Use ` a\n\n    code\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a backtick run pair on the line before does not close a run after the mark",
+      body: "Use ` a`\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a complete code span on the line before, a stray backtick after the mark",
+      body: "`a`\nb <!-- c ` ![[plan]] -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -149,6 +175,26 @@ describe("HTML comments in a note", () => {
       name: "a comment mark in inline code over two lines",
       body: "`a\nb <!-- c`\n![[plan]]\n-->",
       text: `\`a\nb <!-- c\`\n${plan}\n-->`,
+    },
+    {
+      name: "a backtick run after the comment mark closes it",
+      body: "Use ` a <!-- b ` ![[plan]] -->",
+      text: `Use \` a <!-- b \`\n${plan}\n-->`,
+    },
+    {
+      name: "a backtick run after the comment mark on the next line closes it",
+      body: "Use ` a\nb <!-- c ` ![[plan]] -->",
+      text: `Use \` a\nb <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a code span on the line before, then a comment mark in code",
+      body: "`` `a` here ``\n`x <!-- y ` ![[plan]] -->`",
+      text: `\`\` \`a\` here \`\`\n\`x <!-- y \`\n${plan}\n-->\``,
+    },
+    {
+      name: "a backtick run after the comment mark on a later line, not on the mark's line",
+      body: "Use ` a <!-- b\nc ` ![[plan]] -->",
+      text: `Use \` a <!-- b\nc \`\n${plan}\n-->`,
     },
   ])("$name: the embed is filled in", ({ body, text }) => {
     expect(renderBody(body)).toBe(text);
