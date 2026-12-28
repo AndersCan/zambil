@@ -226,6 +226,28 @@ describe("watchUsage", () => {
     expect(seen).toEqual([[entry("late")]]);
   });
 
+  test("reports only the lines written after the start when the log was missing at the start and unreadable after", async () => {
+    const log = fakeLog(undefined);
+    const seen: (readonly UsageEntry[])[] = [];
+    let isFailing = false;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: (path) => (isFailing ? refuse() : log.files.size(path)),
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => seen.push(entries),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    isFailing = true;
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    log.set(line("early", { at: "2026-12-11T08:00:00.000Z" }) + line("late"));
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    expect(seen).toEqual([[entry("late")]]);
+  });
+
   test("does not read a log whose size stays the same, missing or not", async () => {
     let reads = 0;
     const files: WatchUsageFiles = {

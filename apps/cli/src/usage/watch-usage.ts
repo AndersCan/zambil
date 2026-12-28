@@ -84,7 +84,8 @@ function isUnreadable(error: unknown): boolean {
 /**
  * Looks at the size of the log every `intervalMs` and calls `onEntries` with the whole lines added since
  * the last look. Lines from before the watch started are not reported, nor is a line still being written.
- * After an unreadable look, the log is read from its start and only lines from the watch's start on are reported.
+ * After an unreadable look, when the mark is gone or the log was missing at the last look, the log is read from its start
+ * and only lines from the watch's start on are reported.
  * Returns the function that stops the watch.
  */
 export function watchUsage(path: string, options: WatchUsageOptions): () => void {
@@ -130,7 +131,8 @@ export function watchUsage(path: string, options: WatchUsageOptions): () => void
     }
     const resumed = mark === undefined ? undefined : resumeAt(bytes, mark);
     // No place to go on from after a missed read: read the whole log, and keep only the lines of this run.
-    const isFromStart = resumed === undefined && wasMissed;
+    // A mark at 0 is a log that was missing at the last look: after a missed read it holds no place either.
+    const isFromStart = wasMissed && (resumed === undefined || mark?.end === 0);
     const start = resumed ?? (isFromStart ? 0 : end);
     mark = markAt(bytes, { end: Math.max(start, end) });
     const text = new TextDecoder().decode(bytes.subarray(start, mark.end));
