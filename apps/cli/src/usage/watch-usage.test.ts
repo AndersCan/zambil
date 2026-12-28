@@ -25,17 +25,29 @@ function fakeLog(initial: string | undefined): FakeLog {
   };
 }
 
-function line(note: string): string {
-  return `${JSON.stringify({ at: "2026-12-11T10:00:00.000Z", repo: "/r", note, reason: "load" })}\n`;
+interface LineOptions {
+  at?: string;
 }
 
-function entry(note: string): UsageEntry {
-  return { at: "2026-12-11T10:00:00.000Z", repo: "/r", note, reason: "load" };
+function line(note: string, options: LineOptions = {}): string {
+  const at = options.at ?? "2026-12-11T10:00:00.000Z";
+  const json = JSON.stringify({ at, repo: "/r", note, reason: "load" });
+  return `${json}\n`;
 }
 
+function entry(note: string, options: LineOptions = {}): UsageEntry {
+  return { at: options.at ?? "2026-12-11T10:00:00.000Z", repo: "/r", note, reason: "load" };
+}
+
+/** The watch starts at 09:00, so a line written at 10:00 is new and one at 08:00 is old. */
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-11T09:00:00.000Z"));
 });
+
+function refuse(): Promise<never> {
+  return Promise.reject(Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }));
+}
 
 afterEach(() => {
   vi.useRealTimers();
@@ -146,6 +158,94 @@ describe("watchUsage", () => {
     await vi.advanceTimersByTimeAsync(300);
     stop();
     expect(readings).toEqual([[entry("new")]]);
+  });
+
+  test("reports the lines added after a trim made while the reads failed", async () => {
+    const log = fakeLog(line("old"));
+    const seen: (readonly UsageEntry[])[] = [];
+    let isFailing = false;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: log.files.size,
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => seen.push(entries),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    isFailing = true;
+    log.set(line("n1"));
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    await vi.advanceTimersByTimeAsync(100);
+    log.set(line("n1") + line("n2"));
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    expect(seen).toEqual([[entry("n1")], [entry("n2")]]);
+  });
+
+  test("reports a trimmed log of the old size, which the size check would skip, after its folder could not be read", async () => {
+    const log = fakeLog(line("aaaa"));
+    const seen: (readonly UsageEntry[])[] = [];
+    let isFailing = false;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: (path) => (isFailing ? refuse() : log.files.size(path)),
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => seen.push(entries),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    isFailing = true;
+    log.set(line("bbbb"));
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    expect(seen).toEqual([[entry("bbbb")]]);
+  });
+
+  test("reports only the lines written after the start when the log was unreadable at the start", async () => {
+    const log = fakeLog(undefined);
+    const seen: (readonly UsageEntry[])[] = [];
+    let isFailing = true;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: (path) => (isFailing ? refuse() : log.files.size(path)),
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => seen.push(entries),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    log.set(line("early", { at: "2026-12-11T08:00:00.000Z" }) + line("late"));
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    expect(seen).toEqual([[entry("late")]]);
+  });
+
+  test("reports only the lines written after the start when the log was missing at the start and unreadable after", async () => {
+    const log = fakeLog(undefined);
+    const seen: (readonly UsageEntry[])[] = [];
+    let isFailing = false;
+    const stop = watchUsage("/c/usage.jsonl", {
+      intervalMs: 100,
+      files: {
+        size: (path) => (isFailing ? refuse() : log.files.size(path)),
+        readBytes: (path) => (isFailing ? refuse() : log.files.readBytes(path)),
+      },
+      onEntries: (entries) => seen.push(entries),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    isFailing = true;
+    await vi.advanceTimersByTimeAsync(100);
+    isFailing = false;
+    log.set(line("early", { at: "2026-12-11T08:00:00.000Z" }) + line("late"));
+    await vi.advanceTimersByTimeAsync(100);
+    stop();
+    expect(seen).toEqual([[entry("late")]]);
   });
 
   test("does not read a log whose size stays the same, missing or not", async () => {
