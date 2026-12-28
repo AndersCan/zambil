@@ -56,6 +56,27 @@ describe("remoteId", () => {
     ]).toEqual(['acme/web"shop', "acme/web\\shop"]);
   });
 
+  test("joins a url split over lines by a trailing backslash", () => {
+    expect([
+      remoteIdOfConfig('[remote "origin"]\n\turl = git@github.com:acme/web\\\nshop.git\n'),
+      remoteIdOfConfig('[remote "origin"]\r\n\turl = git@github.com:acme/web\\\r\nshop.git\r\n'),
+      remoteIdOfConfig('[remote "origin"]\n\turl = "git@github.com:acme/web\\\nshop.git"\n'),
+    ]).toEqual(["acme/webshop", "acme/webshop", "acme/webshop"]);
+  });
+
+  test("does not join a url line whose backslash is escaped or in a comment", () => {
+    expect([
+      remoteIdOfConfig('[remote "origin"]\n\turl = git@github.com:acme/webshop\\\\\n\tfetch = x\n'),
+      remoteIdOfConfig('[remote "origin"]\n\turl = git@github.com:acme/webshop.git # note \\\n'),
+    ]).toEqual(["acme/webshop\\", "acme/webshop"]);
+  });
+
+  test("a comment line that ends in a backslash does not swallow the url after it", () => {
+    expect(
+      remoteIdOfConfig('[remote "origin"]\n# note \\\n\turl = git@github.com:acme/webshop.git\n'),
+    ).toBe("acme/webshop");
+  });
+
   test("skips a section header that is not closed", () => {
     expect(remoteIdOfConfig('[remote "origin\n\turl = git@github.com:acme/webshop.git\n')).toBe(
       undefined,
