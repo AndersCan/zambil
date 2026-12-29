@@ -12,6 +12,11 @@ const ownBlockPattern = /^\s*(?:>|#{1,6}(?:\s|$))|\|/;
 const tagPattern = /^\s*<\/?[a-z]/i;
 /** A line that ends the paragraph before it: a thematic break, a setext underline or an HTML tag. */
 const breakPattern = /^\s*(?:(?:[-*_=][ \t]*)+$|<)/;
+const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+/** An item with text, indented 0-3 spaces, marked `-`, `+`, `*` or number 1. */
+const bulletOrOnePattern = /^ {0,3}(?:[-+*]|1[.)])[ \t]+\S/;
+/** An unindented item with another number. */
+const otherNumberPattern = /^(?!1[.)])\d{1,9}[.)][ \t]+\S/;
 
 /** For each line, the first line from there on that has the end of a comment, the first that is not in the same paragraph, and the backtick run lengths from there on. */
 interface NextLines {
@@ -32,7 +37,41 @@ function tickLengths(text: string): Set<number> {
   return new Set([...text.matchAll(/`+/g)].map((run) => run[0].length));
 }
 
-function nextLines(lines: readonly VisibleLine[], indentedCode: ReadonlySet<number>): NextLines {
+/**
+ * The indexes of the lines where a backtick cannot pair with one above: the first line, a heading, a line after a
+ * blank, code or heading line, an item with text marked `-`, `+`, `*` or 1, and an unindented item with another number
+ * if the first rule holds or an item is above it with no blank, code or heading line between.
+ */
+function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
+  const starts = new Set<number>();
+  let afterBreak = true;
+  let itemOpen = false;
+  for (const [index, line] of lines.entries()) {
+    if (line.kind === "code" || line.text.trim() === "") {
+      afterBreak = true;
+      itemOpen = false;
+      continue;
+    }
+    const { text } = line;
+    const isHeading = headingPattern.test(text);
+    const isBulletOrOne = bulletOrOnePattern.test(text);
+    const isNumberAfterItem = otherNumberPattern.test(text) && itemOpen;
+    const isStart = isHeading || afterBreak || isBulletOrOne || isNumberAfterItem;
+    if (isStart) starts.add(index);
+    afterBreak = isHeading;
+    if (isHeading) itemOpen = false;
+    else if (listItemPattern.test(text)) itemOpen = true;
+  }
+  return starts;
+}
+
+interface NextLinesOptions {
+  indentedCode: ReadonlySet<number>;
+  starts: ReadonlySet<number>;
+}
+
+function nextLines(lines: readonly VisibleLine[], options: NextLinesOptions): NextLines {
+  const { indentedCode, starts } = options;
   const next: NextLines = { closing: new Map(), paragraphEnd: new Map(), ticks: new Map() };
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at];
@@ -45,7 +84,8 @@ function nextLines(lines: readonly VisibleLine[], indentedCode: ReadonlySet<numb
     const endsBlock = line.kind === "code" || line.text.trim() === "";
     const own =
       endsBlock || indentedCode.has(at) ? new Set<number>() : tickLengths(withoutCode(line.text));
-    next.ticks.set(at, endsBlock ? own : new Set([...own, ...(next.ticks.get(at + 1) ?? [])]));
+    const below = starts.has(at + 1) ? undefined : next.ticks.get(at + 1);
+    next.ticks.set(at, endsBlock ? own : new Set([...own, ...(below ?? [])]));
   }
   return next;
 }
@@ -123,7 +163,8 @@ export function htmlCommentSpans(
 ): Map<number, CodeSpan[]> {
   const spans = new Map<number, CodeSpan[]>();
   if (!lines.some((line) => line.kind === "text" && line.text.includes(opening))) return spans;
-  const next = nextLines(lines, options.indentedCode);
+  const starts = inlineStarts(lines);
+  const next = nextLines(lines, { indentedCode: options.indentedCode, starts });
   const inList = linesInLists(lines);
   // The line that ends the comment that is open at the start of a line.
   let openUntil: number | undefined;
@@ -142,6 +183,7 @@ export function htmlCommentSpans(
       openTicks = new Set();
       isInHtml = false;
     }
+    if (starts.has(index)) openTicks = new Set();
     const found: CodeSpan[] = [];
     let from = 0;
     if (openUntil !== undefined) {
@@ -156,7 +198,7 @@ export function htmlCommentSpans(
       const before = new Set([...openTicks, ...tickLengths(openable.slice(0, start))]);
       const after = new Set([
         ...tickLengths(openable.slice(start + opening.length)),
-        ...(next.ticks.get(index + 1) ?? []),
+        ...(starts.has(index + 1) ? [] : (next.ticks.get(index + 1) ?? [])),
       ]);
       const isAfterTick = [...before].some((length) => after.has(length));
       if (isAfterTick && !startsBlock(text, { start })) break;
