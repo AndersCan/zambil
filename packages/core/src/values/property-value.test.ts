@@ -43,6 +43,15 @@ describe("findPropertyValue", () => {
     expect(readProperty("[x](models.md#workhorse)")).toEqual({ kind: "value", text: "opus" });
   });
 
+  test("a list of two items, or a list of one list of two names, is other", () => {
+    expect(readProperty(["[[models#workhorse]]", "x"])).toEqual({ kind: "other" });
+    expect(readProperty([["models#workhorse", "x"]])).toEqual({ kind: "other" });
+  });
+
+  test("plain text with no link is other", () => {
+    expect(readProperty("opus")).toEqual({ kind: "other" });
+  });
+
   test("a misspelled heading is a problem with the reason", () => {
     expect(readProperty("[[models#workhrse]]")).toEqual({
       kind: "problem",
@@ -95,6 +104,15 @@ describe("findPropertyValue", () => {
     expect(readProperty([["plain#H"]])).toEqual({ kind: "other" });
   });
 
+  test("a link to a file with no file in the repo is other", () => {
+    expect(readProperty("[[paper.pdf#Intro]]")).toEqual({ kind: "other" });
+  });
+
+  test("an expired note that is not a values note is other", () => {
+    const files = { "gone.md": "---\ndescription: Gone.\nexpires: 2020-01-01\n---\n## k\nv\n" };
+    expect(readProperty("[[gone#k]]", { files })).toEqual({ kind: "other" });
+  });
+
   test("a link to a whole note, or a heading of a plain note, is other", () => {
     expect(readProperty("[[models]]")).toEqual({ kind: "other" });
     expect(readProperty("[[models#G]]")).toEqual({ kind: "other" });
@@ -142,6 +160,14 @@ describe("findPropertyValue", () => {
     expect(readProperty("[[models#a\tb]]")).toEqual({
       kind: "problem",
       message: '`model`: [[models#a\\tb]] points to no value: [[models]] has no heading "a\\tb"',
+    });
+  });
+
+  test("a DEL character in a link comes out as an escape in the message", () => {
+    expect(readProperty("[[models#a\u007fb]]")).toEqual({
+      kind: "problem",
+      message:
+        '`model`: [[models#a\\u007fb]] points to no value: [[models]] has no heading "a\\u007fb"',
     });
   });
 });
