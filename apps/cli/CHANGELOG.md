@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.10.0
+
+<sub>2026-12-29</sub>
+
+- _(minor)_
+  `zambil check` warns about a value link in a note's properties that leads nowhere, such as a misspelled key, or that has no quotes. A property such as `model: "[[models#workhorse]]"` gets its value from the values note, as text does.
+- _(minor)_
+  `zambil properties <name>` prints a note's properties as JSON, with each value link filled in, such as `"model": "haiku"` for `model: "[[models#workhorse]]"`.
+- _(patch)_ Update the js-yaml dependency to 5.6.0.
+- _(patch)_ A remote URL ending in `.GIT` in any case now gives the same owner/name ID as `.git`.
+- _(patch)_ Keep the CRLF line endings of a note when a verify or a save changes its frontmatter.
+- _(patch)_ The package is now released under the MIT license.
+- _(patch)_
+  `zambil preview` now passes the project place lookup on to the preview, so a scoped note is matched from the place of the folder, the same as in `zambil hook`.
+- _(patch)_
+  The playground leaves `--repo` out of the commands it prints when a bare command finds the repo, the same as `zambil hook`.
+- _(patch)_
+  Leave links, embeds and tags as plain text in a fenced code block that is indented under a list item, and in a code span with more than one backtick.
+- _(patch)_
+  Read remote URLs from git config the way git does: comments after a URL, a remote section header followed by its url on the same line, and a .git suffix followed by extra slashes no longer change the repo ID.
+- _(patch)_ The notes host no longer stops or hangs on a note with very deep quotes or very many `$` or `[` signs.
+- _(patch)_
+  Refuse to save, verify or edit a note whose file is not valid UTF-8, because the change would replace its other characters.
+- _(patch)_
+  Keep the line ending of every line that a save, a verify or an edit in the notes host does not change, also in a note with both CRLF and LF. A changed line keeps the ending of the line it replaces, and an added line takes the ending of the line above it.
+- _(patch)_
+  Find and remove zambil's hook when the path of the zambil program has an apostrophe, and keep a settings file that is a symbolic link to a file that does not exist yet.
+- _(patch)_
+  A named note too long for the context is still offered with its load command, without its description when the description does not fit.
+- _(patch)_
+  Stop every process of a hook that runs too long in Pi. In Pi and OpenCode, stop a hook that still runs when the agent ends. In Pi and OpenCode, no longer drop the notes of a hook that leaves a process running in the background. Read a `zambil.json` that starts with a byte order mark, as some Windows editors write it. Run `zambil install` again to update the extension or plugin file.
+- _(patch)_ Read a settings file or a zambil `config.json` that starts with a byte order mark, as some Windows editors write it.
+- _(patch)_
+  The page of `zambil host` no longer counts old note uses again after one failed read of the usage log. The help of `zambil stats` now says that the log keeps its newest half once it passes 1 MiB.
+- _(patch)_
+  The playground no longer lists a `z:<name>` that no note has among the notes the agent got. The turn still shows its warning.
+- _(patch)_
+  A note with a relative link to a file, such as `[runbook](./runbook.pdf)`, now says which folder its paths start from. An open session gets such a note one more time.
+- _(patch)_
+  A note no longer grows without end through its embeds. When a note with its embeds would pass 100,000 characters, a warning stands in place of the first 5 embeds that do not fit, and says how to open them. The last line counts the others. Twenty notes that each embed the next one twice took 15 seconds to load, and gave 125 million characters.
+- _(patch)_
+  `zambil save` refuses text on standard input that is not valid UTF-8. Before, it saved the note with a replacement character in place of each bad byte.
+- _(patch)_
+  `zambil stats --watch` no longer prints old lines again after the folder of the usage log could not be read for a moment.
+- _(patch)_
+  A link or an embed in an HTML comment, such as `<!-- ![[plan]] -->`, now stays as written. Before, zambil filled in the embed and listed the link.
+- _(patch)_ A git remote URL split over two lines with a trailing backslash now gives the right project ID.
+- _(patch)_ The host page counts the uses logged while the usage log could not be read, once it can be read again.
+- _(patch)_
+  zambil no longer fails to report a thrown value that has no text form, such as an object with no prototype. It shows `[object Object]` for it instead.
+- _(patch)_
+  A note linked with a space before the `#` part, such as `z:[[Deploy #Steps]]` or `z:[[Deploy.md #Steps]]`, is now listed in the playground and reaches the agent.
+- _(patch)_ A stray backtick no longer hides an HTML comment in a note, so an embed in the comment is left as written.
+- _(patch)_ A hook command that Node cannot start no longer drops the notes of the other hooks.
+- _(patch)_ A fence indented by a tab under a list item is now code, and a line of just `#` ends a section for an embed.
+- _(patch)_ A host page with many `[` characters in one note renders in a fraction of the time.
+- _(patch)_ An error whose message is not text no longer gives a non-text description.
+- _(patch)_ A git config line that continues a value of another key no longer gives a wrong repo ID.
+- _(patch)_
+  A hook that reads the terminal works in Pi. In OpenCode it cannot: zambil stops such a hook at once, and the prompt goes on without its notes.
+- _(patch)_ The playground lists no note for a name that two notes use, so the agent is not shown a note the hook could not pick.
+- _(patch)_ A stray backtick in a heading or list item no longer hides a comment in a note.
+- _(patch)_ A repo whose git config has `[remote.origin]` now gets its `owner/name` ID.
+- _(patch)_ A Pi hook that reads the terminal gets the line typed at it, and Pi's screen comes back afterwards.
+- _(patch)_ A comment in a quote is no longer hidden when a stray backtick stands in the paragraph above it.
+- _(patch)_ The playground lists the note that a section link adds when a longer name of it is ambiguous, as the hook does.
+- _(patch)_ A link without quotes whose heading has a comma now gets the warning to put it in quotes.
+
 ## 0.9.0
 
 <sub>2026-12-17</sub>

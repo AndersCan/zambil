@@ -11,7 +11,7 @@ What we do next, and what we leave out. [`vision.md`](../vision.md) says what za
 - **Partly met:** every harness works the same (5). Pi has no `subagent-start` hook, and `zambil check` warns about it. No test runs the real Pi.
 - **Built, but not used yet:** notes expire and say how to verify them (6).
 
-npm has version 0.9.0. Later changes on `main` wait for the next release.
+npm has version 0.10.0. Later changes on `main` wait for the next release.
 
 ## Vision
 
