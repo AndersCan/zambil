@@ -100,9 +100,12 @@ function sectionNameOf(target: string, options: TurnContext): string | undefined
 /** The note named before the first `#` of a section link, when the hook shows its section. */
 function firstPartNameIfShown(target: string, options: TurnContext): string | undefined {
   const { repo, now, wording } = options;
-  if (!isTargetShown(repo, { target, now, wording })) return undefined;
   const lookup = findNote(repo, { name: parseWikilinkTarget(target).name });
-  return lookup.kind === "found" ? lookup.note.name : undefined;
+  if (lookup.kind !== "found") return undefined;
+  const hash = target.indexOf("#");
+  const subpath = hash === -1 ? "" : target.slice(hash);
+  const shown = isTargetShown(repo, { target: `${lookup.note.name}${subpath}`, now, wording });
+  return shown ? lookup.note.name : undefined;
 }
 
 /** The clock and wording that the hook renders a section link with. */
