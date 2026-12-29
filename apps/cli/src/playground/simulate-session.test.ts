@@ -210,6 +210,104 @@ describe("simulateSession", () => {
     );
   });
 
+  test("a name that two notes use is not listed as a note the agent got", async () => {
+    const repo = repoOf({
+      "deploy.md": "---\ndescription: How to deploy.\n---\nRun the deploy.\n",
+      "other.md": "---\ndescription: Another note.\naliases: [deploy]\n---\nBody.\n",
+    });
+    const turns = await simulateSession(repo, {
+      environment,
+      steps: [{ kind: "prompt", prompt: "z:deploy" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]).toEqual({
+      step: { kind: "prompt", prompt: "z:deploy" },
+      context: [
+        '<zambil-note name="deploy" reason="z">',
+        'Warning: zambil cannot show "deploy", because 2 notes use the name "deploy": deploy.md, other.md. To find a note by a part of its name, run `zambil list <part of the name> --repo /repo`.',
+        "</zambil-note>",
+      ].join("\n"),
+      notes: [],
+      matches: [],
+      problem: undefined,
+    });
+  });
+
+  describe("a name that two notes use", () => {
+    function ambiguousRepo(): ConfigurationRepo {
+      return repoOf({
+        "deploy.md": "---\ndescription: How to deploy.\n---\n## Steps\nRun the deploy.\n",
+        "other.md": "---\ndescription: Another note.\naliases: [deploy]\n---\nBody.\n",
+        "notes.md": "---\ndescription: Another note.\n---\nBody.\n",
+      });
+    }
+
+    test("a section link to it lists no note", async () => {
+      const turns = await simulateSession(ambiguousRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[deploy#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+
+    test("a section link to a name that is not ambiguous still lists its note", async () => {
+      const turns = await simulateSession(ambiguousRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:other now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "other", form: "content" }]);
+    });
+
+    test("a section link whose part before a # is ambiguous lists no note, not the shorter name", async () => {
+      const repo = repoOf({
+        "C.md": "---\ndescription: The C note.\n---\n## Steps\nBody.\n",
+        "C# notes.md": "---\ndescription: Notes on C#.\n---\n## Steps\nBody.\n",
+        "other.md": "---\ndescription: Another note.\naliases: [C# notes]\n---\nBody.\n",
+      });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[C# notes#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+
+    test("an offer of one of the notes lists no note", async () => {
+      const repo = ambiguousRepo();
+      const deploy = repo.notes.find((note) => note.name === "deploy");
+      if (deploy === undefined) throw new Error("deploy is missing");
+      const findSimilar: FindSimilar = () =>
+        Promise.resolve({
+          matches: [
+            {
+              note: deploy,
+              score: 0.9,
+              matched: { kind: "description" as const, text: "How to deploy." },
+            },
+          ],
+          problem: undefined,
+        });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "deploy" }],
+        now,
+        place: undefined,
+        findSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+  });
+
   test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
     const repo = repoOf({
       "Deploy.md":
