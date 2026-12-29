@@ -87,7 +87,7 @@ views:
 
 In a vault with other notes, the tables list those too. Obsidian shows the first view at first. To open another, click its name at the top left, such as `By hook`, and choose the view from the list.
 
-The `Expired` view compares `expires` with the current time in Obsidian, so a value that is not a date, such as `expires: soon`, is not in it. zambil counts a note as expired from its `expires` moment, and also when its `expires` value cannot be read. `zambil check` gives the answer that zambil uses, so use the view to find notes and the check to be sure.
+The `Expired` view compares `expires` with the current time in Obsidian, so it lists the notes whose date has passed. A value that is not a date, such as `expires: soon`, is not in it, though the `Expires` view still shows it. zambil counts a note as expired from its `expires` moment, and also when its `expires` value cannot be read. `zambil check` gives the answer that zambil uses, so use the view to find notes and the check to be sure.
 
 ## A template for new notes
 
@@ -114,5 +114,7 @@ hooks: []
 ```
 
 Write the properties in Source mode, because the Properties panel can overwrite a template variable that has no quotation marks.
+
+Obsidian keeps this setting in `.obsidian/templates.json` in the vault, so you can also write `{"folder": "Templates"}` there.
 
 These steps follow the Templates help page of Obsidian. zambil does not read the template, and it does not use the Templates settings.
