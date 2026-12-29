@@ -99,6 +99,23 @@ describe("findPropertyValue", () => {
     });
   });
 
+  test("an unquoted link whose heading has a comma is a problem, even when its value exists", () => {
+    const files = {
+      "prices.md": "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n12\n",
+    };
+    expect(readProperty([["prices#price", "USD"]], { files })).toEqual({
+      kind: "problem",
+      message: '`model` must be text; put a link in quotes: "[[prices#price, USD]]"',
+    });
+  });
+
+  test("a quoted link whose heading has a comma gives the value", () => {
+    const files = {
+      "prices.md": "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n12\n",
+    };
+    expect(readProperty("[[prices#price, USD]]", { files })).toEqual({ kind: "value", text: "12" });
+  });
+
   test("an unquoted link to a note or a plain note is other", () => {
     expect(readProperty([["models"]])).toEqual({ kind: "other" });
     expect(readProperty([["plain#H"]])).toEqual({ kind: "other" });

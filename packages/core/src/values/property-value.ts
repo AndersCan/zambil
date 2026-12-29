@@ -34,15 +34,17 @@ interface ProblemOptions {
   reason: string;
 }
 
-/** A property that is a link without quotes: YAML reads `[[name#heading]]` as a list of a list. */
-function unquotedLinkText(property: unknown): string | undefined {
+/**
+ * A property that is a link without quotes: YAML reads `[[name#heading]]` as a list of a list, and
+ * splits the link at each comma, so `[[name#price, USD]]` is a list of two names. `parts` counts them.
+ */
+function unquotedLink(property: unknown): { text: string; parts: number } | undefined {
   if (!Array.isArray(property) || property.length !== 1) return undefined;
   const [inner] = property;
-  if (!Array.isArray(inner)) return undefined;
-  const [name] = inner;
-  const isOneName = inner.length === 1 && typeof name === "string";
-  if (!isOneName) return undefined;
-  return `[[${name}]]`;
+  if (!Array.isArray(inner) || inner.length === 0) return undefined;
+  if (!inner.every((part) => typeof part === "string")) return undefined;
+  const names = inner.join(", ");
+  return { text: `[[${names}]]`, parts: inner.length };
 }
 
 /** The target of the one link that takes the whole text, or undefined. */
@@ -97,17 +99,17 @@ function headingResult(target: WikilinkTarget, options: PropertyValueOptions): P
 export function findPropertyValue(property: unknown, options: PropertyValueOptions): PropertyValue {
   const { key } = options;
   if (key === "when-expired") return { kind: "other" };
-  const unquoted = unquotedLinkText(property);
-  const text = unquoted ?? (typeof property === "string" ? property.trim() : undefined);
+  const unquoted = unquotedLink(property);
+  const text = unquoted?.text ?? (typeof property === "string" ? property.trim() : undefined);
   if (text === undefined) return { kind: "other" };
   const target = wholeLinkTarget(text, options);
   if (target === undefined || target.subpath.kind !== "heading") return { kind: "other" };
   const result = headingResult(target, options);
-  const isUnquoted = unquoted !== undefined;
-  const isLinkWithValue = result.kind !== "other";
-  if (isUnquoted && isLinkWithValue) {
-    const message = `\`${key}\` must be text; put a link in quotes: "[[${target.text}]]"`;
-    return { kind: "problem", message: escapeControls(message) };
-  }
-  return result;
+  if (unquoted === undefined) return result;
+  // A split link is a link only when its heading has a value; a single name also warns on a problem.
+  const isSingleName = unquoted.parts === 1;
+  const warns = result.kind === "value" || (isSingleName && result.kind === "problem");
+  if (!warns) return { kind: "other" };
+  const message = `\`${key}\` must be text; put a link in quotes: "[[${target.text}]]"`;
+  return { kind: "problem", message: escapeControls(message) };
 }
