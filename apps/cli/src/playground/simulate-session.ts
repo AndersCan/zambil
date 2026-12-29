@@ -50,7 +50,7 @@ interface HookRun {
 interface TurnOptions {
   step: PlaygroundStep;
   answer: HookAnswer;
-  names: Map<string, string>;
+  names: NoteNames;
   similar: SimilarFound | undefined;
 }
 
@@ -70,23 +70,36 @@ function runHook(repo: ConfigurationRepo, run: HookRun): HookAnswer {
   return answerHook(repo, hook);
 }
 
-/** Every note's filename and alias, by `nameKey`, to the note's filename. A filename wins over an alias. */
-function noteNames(repo: ConfigurationRepo): Map<string, string> {
-  const names = new Map<string, string>();
+/**
+ * Every note's filename and alias, by `nameKey`, to the note's filename. A filename wins over an alias.
+ * A name that more than one note uses is `ambiguous`: the hook warns about it, so no note is shown for it.
+ */
+interface NoteNames {
+  spellings: Map<string, string>;
+  ambiguous: Set<string>;
+}
+
+function noteNames(repo: ConfigurationRepo): NoteNames {
+  const spellings = new Map<string, string>();
   for (const note of repo.notes) {
-    names.set(nameKey(note.name), note.name);
+    spellings.set(nameKey(note.name), note.name);
   }
   for (const note of repo.notes) {
     for (const alias of note.aliases) {
       const key = nameKey(alias);
-      if (!names.has(key)) names.set(key, note.name);
+      if (!spellings.has(key)) spellings.set(key, note.name);
     }
   }
-  return names;
+  const ambiguous = new Set<string>();
+  for (const [key, entries] of repo.names) {
+    if (entries.length > 1) ambiguous.add(key);
+  }
+  for (const key of ambiguous) spellings.delete(key);
+  return { spellings, ambiguous };
 }
 
-function spellingOf(key: string, names: Map<string, string>): string {
-  return names.get(key) ?? key;
+function spellingOf(key: string, names: NoteNames): string {
+  return names.spellings.get(key) ?? key;
 }
 
 /** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
@@ -96,27 +109,30 @@ const sectionPrefix = "z:";
  * The note a section link names. A note name can hold a `#` (`C# notes`), so the whole target is tried first,
  * then each part before a `#`, longest first. A target that names no note gives `undefined`.
  */
-function sectionNameOf(target: string, names: Map<string, string>): string | undefined {
+function sectionNameOf(target: string, names: NoteNames): string | undefined {
   const prefixes: string[] = [];
   for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
   const candidates = [target.trim(), ...prefixes];
   for (const candidate of candidates) {
-    const name = names.get(candidate);
+    const name = names.spellings.get(candidate);
     if (name !== undefined) return name;
   }
-  return names.get(parseWikilinkTarget(target).name);
+  return names.spellings.get(parseWikilinkTarget(target).name);
 }
 
 /** The note that a key of the shown notes stands for. A name that no note has gives `undefined`: its block is a warning. */
-function noteOf(key: string, names: Map<string, string>): PlaygroundNote | undefined {
+function noteOf(key: string, names: NoteNames): PlaygroundNote | undefined {
   if (key.startsWith(offerPrefix)) {
-    return { name: spellingOf(key.slice(offerPrefix.length), names), form: "offer" };
+    const offered = key.slice(offerPrefix.length);
+    if (names.ambiguous.has(offered)) return undefined;
+    return { name: spellingOf(offered, names), form: "offer" };
   }
   if (key.startsWith(sectionPrefix)) {
     const target = key.slice(sectionPrefix.length);
     const name = sectionNameOf(target, names);
     return name === undefined ? undefined : { name, form: "content" };
   }
+  if (names.ambiguous.has(key)) return undefined;
   return { name: spellingOf(key, names), form: "content" };
 }
 

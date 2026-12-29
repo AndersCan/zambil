@@ -210,6 +210,31 @@ describe("simulateSession", () => {
     );
   });
 
+  test("a name that two notes use is not listed as a note the agent got", async () => {
+    const repo = repoOf({
+      "deploy.md": "---\ndescription: How to deploy.\n---\nRun the deploy.\n",
+      "other.md": "---\ndescription: Another note.\naliases: [deploy]\n---\nBody.\n",
+    });
+    const turns = await simulateSession(repo, {
+      environment,
+      steps: [{ kind: "prompt", prompt: "z:deploy" }],
+      now,
+      place: undefined,
+      findSimilar: noSimilar,
+    });
+    expect(turns[0]).toEqual({
+      step: { kind: "prompt", prompt: "z:deploy" },
+      context: [
+        '<zambil-note name="deploy" reason="z">',
+        'Warning: zambil cannot show "deploy", because 2 notes use the name "deploy": deploy.md, other.md. To find a note by a part of its name, run `zambil list <part of the name> --repo /repo`.',
+        "</zambil-note>",
+      ].join("\n"),
+      notes: [],
+      matches: [],
+      problem: undefined,
+    });
+  });
+
   test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
     const repo = repoOf({
       "Deploy.md":
