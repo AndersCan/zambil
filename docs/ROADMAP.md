@@ -4,13 +4,12 @@ What we do next, and what we leave out. [`vision.md`](../vision.md) says what za
 
 ## Status
 
-**Finish the last items, then zambil is done and maintained.** Three of the seven visions are met. Four fall short.
+**Finish the last items, then zambil is done and maintained.** Four of the seven visions are met. Three fall short.
 
-- **Met:** the agent loads what it needs (2), `z:<name>` (3), and notes that opt in to a moment (4).
+- **Met:** the agent loads what it needs (2), `z:<name>` (3), notes that opt in to a moment (4), and the repo opens in Obsidian (7).
 - **Works, but noisy:** similar notes (1). Notes that are only meant to be loaded by name are still offered, and they make most of the noise.
 - **Partly met:** every harness works the same (5). Pi has no `subagent-start` hook, and `zambil check` warns about it. No test runs the real Pi.
 - **Built, but not used yet:** notes expire and say how to verify them (6).
-- **Needs a new check:** the repo opens in Obsidian (7). The searches in the guide were last checked with old hook names.
 
 npm has version 0.9.0. Later changes on `main` wait for the next release.
 
@@ -32,9 +31,7 @@ This is a short form of [`vision.md`](../vision.md).
 
 ## Next
 
-3. **The Obsidian guide is true today (S).** Try the hook searches and the table view of the [guide](https://anderscan.github.io/zambil/guides/obsidian/) in a current Obsidian, and fix what is wrong.
-
-   _Done when:_ the guide names the version that we checked, without the "check them again" warning.
+Nothing.
 
 ## Later
 
