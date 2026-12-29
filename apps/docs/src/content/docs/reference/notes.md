@@ -419,6 +419,15 @@ A value link is not listed in `Links:`.
 
 A property takes one whole link, in quotes, for example `model: "[[models#workhorse]]"`. Its value is the text of the link's heading. A property with a link without quotes, such as `model: [[models#workhorse]]`, is a warning, because YAML reads the link as a list.
 
+`zambil properties team` prints the properties of `team.md` as JSON, with `model` filled in:
+
+```json
+{
+  "description": "Team.",
+  "model": "haiku"
+}
+```
+
 The rules:
 
 - A key is a heading with no sub-heading under it.

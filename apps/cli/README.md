@@ -65,6 +65,7 @@ If `z:` does nothing, run `zambil doctor`. It checks the whole setup and prints 
 | `zambil doctor`                      | Check the whole setup and print the command that fixes each problem.                            |
 | `zambil list [<text>] [--tag <tag>]` | List the notes with their kind, path and description.                                           |
 | `zambil load <name>`                 | Print the content of a note, skill or agent, or how to run a script.                            |
+| `zambil properties <name>`           | Print the properties of a note as JSON, with each value link filled in.                         |
 | `zambil save <name>`                 | Create or rewrite a note, or record that its claims still hold.                                 |
 | `zambil check`                       | Report invalid notes and hook names that zambil never answers.                                  |
 | `zambil search <text>`               | Find the notes whose description, a trigger, a name or an alias is similar to a text.           |
