@@ -12,6 +12,9 @@ import { offerKey } from "../hook-engine/session/shown-notes.ts";
 import type { ProjectPlace } from "@zambil/core/project-place";
 import type { ShownNotes } from "../hook-engine/session/shown-notes.ts";
 import { bareReadsRepo } from "../hook/bare-reads-repo.ts";
+import { agentWording } from "../hook-engine/context/agent-wording.ts";
+import { isTargetShown } from "../hook-engine/context/render-block.ts";
+import type { RenderWording } from "@zambil/core/render-wording";
 import type { UserEnvironment } from "@zambil/core/locate-repo";
 
 /** The notes that the context already holds, and where the agent works. */
@@ -51,6 +54,8 @@ interface TurnOptions {
   step: PlaygroundStep;
   answer: HookAnswer;
   repo: ConfigurationRepo;
+  now: Date;
+  wording: RenderWording;
   similar: SimilarFound | undefined;
 }
 
@@ -75,23 +80,41 @@ const sectionPrefix = "z:";
 
 /**
  * The note a section link names. A note name can hold a `#` (`C# notes`), so the whole target is tried first,
- * then each part before a `#`, longest first. A name that more than one note uses stops the search: the hook
- * warns about it, so the link names no note. A target that names no note gives `undefined`.
+ * then each part before a `#`, longest first. A longer name that more than one note uses stops the search at
+ * the note named before the first `#`, but only when the hook shows that note's section; otherwise the hook
+ * warns, and the link names no note. A target that names no note gives `undefined`.
  */
-function sectionNameOf(target: string, repo: ConfigurationRepo): string | undefined {
+function sectionNameOf(target: string, options: TurnContext): string | undefined {
+  const { repo } = options;
   const prefixes: string[] = [];
   for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
   const candidates = [target.trim(), ...prefixes, parseWikilinkTarget(target).name];
   for (const candidate of candidates) {
     const lookup = findNote(repo, { name: candidate });
-    if (lookup.kind === "ambiguous") return undefined;
+    if (lookup.kind === "ambiguous") return firstPartNameIfShown(target, options);
     if (lookup.kind === "found") return lookup.note.name;
   }
   return undefined;
 }
 
+/** The note named before the first `#` of a section link, when the hook shows its section. */
+function firstPartNameIfShown(target: string, options: TurnContext): string | undefined {
+  const { repo, now, wording } = options;
+  if (!isTargetShown(repo, { target, now, wording })) return undefined;
+  const lookup = findNote(repo, { name: parseWikilinkTarget(target).name });
+  return lookup.kind === "found" ? lookup.note.name : undefined;
+}
+
+/** The clock and wording that the hook renders a section link with. */
+interface TurnContext {
+  repo: ConfigurationRepo;
+  now: Date;
+  wording: RenderWording;
+}
+
 /** The note that a key of the shown notes stands for. A name that more than one note uses gives `undefined`: its block is a warning. */
-function noteOf(key: string, repo: ConfigurationRepo): PlaygroundNote | undefined {
+function noteOf(key: string, options: TurnContext): PlaygroundNote | undefined {
+  const { repo } = options;
   if (key.startsWith(offerPrefix)) {
     const offered = key.slice(offerPrefix.length);
     const lookup = findNote(repo, { name: offered });
@@ -99,7 +122,7 @@ function noteOf(key: string, repo: ConfigurationRepo): PlaygroundNote | undefine
     return { name: lookup.kind === "found" ? lookup.note.name : offered, form: "offer" };
   }
   if (key.startsWith(sectionPrefix)) {
-    const name = sectionNameOf(key.slice(sectionPrefix.length), repo);
+    const name = sectionNameOf(key.slice(sectionPrefix.length), options);
     return name === undefined ? undefined : { name, form: "content" };
   }
   const lookup = findNote(repo, { name: key });
@@ -108,10 +131,10 @@ function noteOf(key: string, repo: ConfigurationRepo): PlaygroundNote | undefine
 }
 
 function turnOf(options: TurnOptions): PlaygroundTurn {
-  const { step, answer, repo, similar } = options;
+  const { step, answer, similar } = options;
   const notes: PlaygroundNote[] = [];
   for (const key of Object.keys(answer.shown)) {
-    const note = noteOf(key, repo);
+    const note = noteOf(key, options);
     if (note !== undefined) notes.push(note);
   }
   return {
@@ -135,6 +158,8 @@ export async function simulateSession(
   options: SimulateSessionOptions,
 ): Promise<PlaygroundTurn[]> {
   const common = { now: options.now, place: options.place, environment: options.environment };
+  const wording = agentWording({ root: repo.root });
+  const context = { repo, now: options.now, wording };
   const turns: PlaygroundTurn[] = [];
   let main: ShownNotes = {};
   for (const step of options.steps) {
@@ -148,7 +173,7 @@ export async function simulateSession(
           shown: main,
         });
         main = { ...main, ...answer.shown };
-        turns.push(turnOf({ step, answer, repo, similar: undefined }));
+        turns.push(turnOf({ step, answer, ...context, similar: undefined }));
         break;
       }
       case "subagent-start": {
@@ -157,7 +182,7 @@ export async function simulateSession(
           input: { kind: "plain", hook: "subagent-start" },
           shown: {},
         });
-        turns.push(turnOf({ step, answer, repo, similar: undefined }));
+        turns.push(turnOf({ step, answer, ...context, similar: undefined }));
         break;
       }
       case "prompt": {
@@ -172,7 +197,7 @@ export async function simulateSession(
           similarNotes: similar.matches.map((match) => match.note),
         });
         main = { ...main, ...answer.shown };
-        turns.push(turnOf({ step, answer, repo, similar }));
+        turns.push(turnOf({ step, answer, ...context, similar }));
         break;
       }
       default:
