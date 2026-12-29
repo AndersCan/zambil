@@ -267,6 +267,234 @@ extension({
     30000,
   );
 
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook that reads /dev/tty gets the typed line",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: `read -r typed </dev/tty; echo '{"v":1,"context":"got:'"$typed"'"}'`,
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: false, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "typed-line\n",
+        timeout: 20000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      const answer = JSON.stringify(message("got:typed-line"));
+      expect(logged).toEqual([`LOG answer ${answer}`]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "the screen of Pi stops while a hook reads the terminal, then starts again",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: `read -r typed </dev/tty; echo '{"v":1,"context":"got:'"$typed"'"}'`,
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: true, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "typed-line\n",
+        timeout: 20000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      const answer = JSON.stringify(message("got:typed-line"));
+      expect(logged).toEqual(["LOG stop", "LOG start", `LOG answer ${answer}`]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook that reads /dev/tty and gets no line is stopped at the time limit, and the screen of Pi comes back",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: "read -r typed </dev/tty; exec sleep 30",
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: true, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "",
+        timeout: 25000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      expect(logged).toEqual(["LOG stop", "LOG start", "LOG answer undefined"]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook that reads the terminal is stopped when stdin is not a terminal, and gets no screen change",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: `read -r typed </dev/tty; echo '{"v":1,"context":"got:'"$typed"'"}'`,
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: true, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      // The pty is the controlling terminal, but stdin is /dev/null, so the lender is not offered.
+      const run = spawnSync(
+        "script",
+        ["-qec", `${process.execPath} ${harness} < /dev/null`, "/dev/null"],
+        {
+          cwd: loaded.dir,
+          encoding: "utf8",
+          input: "typed-line\n",
+          timeout: 20000,
+        },
+      );
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      expect(logged).toEqual(["LOG answer undefined"]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook that reads the terminal past the time limit, while Pi is still lending the screen, restarts the screen once",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: "read -r typed </dev/tty; exec sleep 30",
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+// The screen is handed over only after the time limit has passed, so the hook finishes first.
+const ui = { custom: (factory) => setTimeout(() => factory(tui, {}, {}, () => {}), 10500) };
+const context = { hasUI: true, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "",
+        timeout: 25000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      expect(logged).toEqual(["LOG answer undefined", "LOG stop", "LOG start"]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "the screen of Pi comes back only after a stopped hook has exited",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      const pidFile = join(loaded.dir, "hook.pid");
+      loaded.answer("prompt", {
+        body: `echo $$ > ${pidFile}; read -r typed </dev/tty; exec sleep 30`,
+      });
+      const harness = join(loaded.dir, "terminal-read.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import { readFileSync } from "node:fs";
+import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const alive = () => {
+  try {
+    process.kill(Number(readFileSync(${JSON.stringify(pidFile)}, "utf8")), 0);
+    return "alive";
+  } catch {
+    return "dead";
+  }
+};
+const tui = { stop: () => log("stop"), start: () => log("start " + alive()), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: true, ui, sessionManager: { getSessionId: () => "s" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "",
+        timeout: 25000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      expect(logged).toEqual(["LOG stop", "LOG start dead", "LOG answer undefined"]);
+    },
+    30000,
+  );
+
   test("shows the session start notes before the prompt notes, as one hidden message", async () => {
     const loaded = await loadExtension({
       "session-start": wire("Start note"),

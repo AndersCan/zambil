@@ -7,11 +7,21 @@ import { zambilCommandPattern } from "../zambil-command-pattern.ts";
  * It imports only Node built-ins, and the plugin adds its own code after it.
  */
 /**
- * The shell line that runs a hook: `set -m` gives the hook its own process group in the same session,
- * so it keeps the terminal, and the group can still be stopped. The hook's pid is written to stderr first.
+ * The shell line that runs a hook. `set -m` gives the hook its own process group in the same session, so
+ * the group can still be stopped. The hook's pid is written to stderr first. When the hook reads the
+ * terminal, the system stops it; the line `tty` goes to stderr, and the job waits for `USR1` (the plugin
+ * has lent the terminal) and then runs `fg`. A hook still stopped when the wait ends is killed as a group.
  */
-const HOOK_JOB =
-  'set -m; /bin/sh -c \'echo $$ >&2; exec /bin/sh -c "$1" 2>/dev/null\' sh "$1" <&0 & wait $!';
+const HOOK_JOB = [
+  "exec 3>&2; if (: >/dev/tty) 2>/dev/null; then exec 2>/dev/tty; fi; set -m; exec 2>&3 3>&-",
+  "trap go=1 USR1",
+  '/bin/sh -c \'echo $$ >&2; exec /bin/sh -c "$1" 2>/dev/null\' sh "$1" <&0 & wait $!; s=$?',
+  'if [ -n "$(jobs -s)" ]; then set -- $(ps -o pgid= -o tpgid= -p $$); if [ -n "$1" ] && [ "$1" = "$2" ]; then echo tty >&2',
+  'while [ -z "$go" ] && kill -0 "$PPID" 2>/dev/null && kill -0 -- "-$!" 2>/dev/null; do sleep 0.02; done',
+  '[ -n "$go" ] && fg >/dev/null 2>/dev/tty; s=$?; fi',
+  '[ -n "$(jobs -s)" ] && kill -KILL -- "-$!"; fi',
+  "exit $s",
+].join("\n");
 
 export function pluginHookSource(settingsPath: string): string {
   return `import { spawn } from "node:child_process";
@@ -85,7 +95,7 @@ function spawnHook(command, cwd) {
   return { child, group: undefined };
 }
 
-function runHook(command, request, cwd) {
+function runHook(command, request, cwd, lendTerminal) {
   return new Promise((resolve) => {
     let spawned;
     try {
@@ -97,13 +107,17 @@ function runHook(command, request, cwd) {
     }
     const { child } = spawned;
     let group = spawned.group;
+    let takeBack;
+    let isLent = false;
+    let isFinished = false;
     if (child.stderr) {
       // Bash can print a warning before the hook's pid, so the first line of only digits is the group.
       let pending = "";
       child.stderr.on("data", (chunk) => {
-        if (group !== undefined) return;
         const lines = (pending + chunk).split("\\n");
         pending = lines.pop();
+        if (lines.includes("tty") && !isLent) lend();
+        if (group !== undefined) return;
         const digits = lines.find((line) => /^\\d+$/.test(line));
         if (digits !== undefined) group = Number(digits);
       });
@@ -118,8 +132,31 @@ function runHook(command, request, cwd) {
         // The group has already exited.
       }
     };
+    const lend = async () => {
+      if (lendTerminal === undefined) {
+        killHook();
+        return;
+      }
+      isLent = true;
+      const giveBack = await lendTerminal();
+      if (isFinished) {
+        giveBack();
+        return;
+      }
+      takeBack = giveBack;
+      child.kill("SIGUSR1");
+    };
     const finish = (value) => {
       clearTimeout(timer);
+      if (takeBack !== undefined) {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.once("exit", () => finish(value));
+          return;
+        }
+        takeBack();
+        takeBack = undefined;
+      }
+      isFinished = true;
       runningHooks.delete(killHook);
       if (runningHooks.size === 0) unwatchHarness();
       // A process that the hook left behind may still hold stdout open, so do not wait for close.
