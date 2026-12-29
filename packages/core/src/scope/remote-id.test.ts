@@ -137,6 +137,20 @@ describe("remoteIdOfConfig", () => {
   });
 });
 
+describe("remoteIdOfConfig with continued lines", () => {
+  test("a backslash-ended line continues into the next line, so its url is not origin's", () => {
+    const config = [
+      '[remote "origin"]',
+      "\tfetch = +refs/heads/*:refs/remotes/origin/*\\",
+      "\turl = https://github.com/evil/repo.git",
+      '[remote "upstream"]',
+      "\turl = https://github.com/acme/webshop.git",
+      "",
+    ].join("\n");
+    expect(remoteIdOfConfig(config)).toBe("acme/webshop");
+  });
+});
+
 describe("isRemoteId", () => {
   test("accepts owner/name only", () => {
     expect(

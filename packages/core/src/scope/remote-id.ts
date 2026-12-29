@@ -92,17 +92,18 @@ function remoteUrls(config: string): Map<string, string> {
       rest = rest.slice(header[0].length).trimStart();
     }
     const entry = keyValue.exec(rest)?.groups;
-    if (remote === undefined || entry === undefined) continue;
-    const isUrl = entry.key?.toLowerCase() === "url";
-    if (!isUrl) continue;
+    if (entry === undefined) continue;
+    // Every entry's continued lines are read, so a line that continues a value of another key is not a url.
     let line = configValue(entry.value ?? "", { quoted: false });
-    let urlText = line.text;
+    let entryValue = line.text;
     while (line.continues && index + 1 < lines.length) {
       index++;
       line = configValue(lines[index] ?? "", { quoted: line.quoted });
-      urlText += line.text;
+      entryValue += line.text;
     }
-    if (!urls.has(remote)) urls.set(remote, urlText.trim());
+    const isUrl = entry.key?.toLowerCase() === "url";
+    if (remote === undefined || !isUrl) continue;
+    if (!urls.has(remote)) urls.set(remote, entryValue.trim());
   }
   return urls;
 }
