@@ -78,3 +78,21 @@ describe("values notes", () => {
     });
   });
 });
+
+describe("value links in properties", () => {
+  test("check warns about a misspelled key in a property, and exits 0", async () => {
+    const root = await writeTestRepo({
+      "models.md": "---\ndescription: Models.\nvalues: true\n---\n## workhorse\nhaiku\n",
+      "team.md": '---\ndescription: Team.\nmodel: "[[models#nope]]"\n---\nSpawn a team.\n',
+    });
+    const result = await run(checkCommand, { args: ["--repo", root] });
+    expect(result).toEqual({
+      code: 0,
+      printed: [
+        'team.md: warning: `model`: [[models#nope]] points to no value: [[models]] has no heading "nope"',
+        "0 errors and 1 warning in 2 notes.",
+        "",
+      ].join("\n"),
+    });
+  });
+});
