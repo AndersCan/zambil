@@ -45,3 +45,31 @@ describe("scanVisibleLines fences under a list item", () => {
     });
   });
 });
+
+describe("scanVisibleLines tab-indented fences", () => {
+  test("a fence indented by a tab under a list item is code, so its embed is not shown", () => {
+    expect(scanVisibleLines("1. step\n\n\t```\n\t![[secret]]\n\t```\n")).toEqual([
+      { kind: "text", text: "1. step" },
+      { kind: "text", text: "" },
+      { kind: "code", text: "\t```", fence: "open" },
+      { kind: "code", text: "\t![[secret]]", fence: "inside" },
+      { kind: "code", text: "\t```", fence: "close" },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("a tab-indented fence after a tab-indented paragraph under a list item is code", () => {
+    expect(
+      scanVisibleLines("1. step\n\tmore\n\n\t```\n\t![[secret]]\n\t```\n").map((line) => line.kind),
+    ).toEqual(["text", "text", "text", "code", "code", "code", "text"]);
+  });
+
+  test("a tab-indented fence outside a list stays text", () => {
+    expect(scanVisibleLines("\t```\n\t![[secret]]\n\t```\n").map((line) => line.kind)).toEqual([
+      "text",
+      "text",
+      "text",
+      "text",
+    ]);
+  });
+});

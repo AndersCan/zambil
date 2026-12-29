@@ -82,3 +82,17 @@ describe("selectSection", () => {
     ]).toEqual([undefined, undefined, undefined]);
   });
 });
+
+describe("selectSection with a lone #", () => {
+  test("a line of just # is an empty heading, so ![[note#A]] stops at it", () => {
+    const lines = selectSection(
+      scanLines("# A\ntext\n#\nmore\n# B\n"),
+      parseWikilinkTarget("note#A").subpath,
+    );
+    expect(lines?.map((line) => line.text)).toEqual(["# A", "text"]);
+  });
+
+  test("#tag is still text, not a heading", () => {
+    expect(scanLines("#tag\n").map((line) => line.kind)).toEqual(["text", "text"]);
+  });
+});

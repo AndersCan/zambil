@@ -12,7 +12,7 @@ export type MarkdownLine =
   | { kind: "code"; text: string; fence: FencePart }
   | { kind: "heading"; text: string; level: number; title: string; comments?: CodeSpan[] };
 
-const headingPattern = /^ {0,3}(?<marks>#{1,6})[ \t]+(?<title>.*?)(?:[ \t]+#+)?[ \t]*$/;
+const headingPattern = /^ {0,3}(?<marks>#{1,6})(?:[ \t]+(?<title>.*?))?(?:[ \t]+#+)?[ \t]*$/;
 
 /**
  * Splits the text of a note into lines and marks the fenced code blocks and the ATX headings. Obsidian
