@@ -14,10 +14,11 @@ const plain = "---\ndescription: Plain.\n---\n## H\ntext\n";
 interface ReadPropertyOptions {
   key?: string;
   files?: Record<string, string>;
+  notePath?: string;
 }
 
 function readProperty(property: unknown, options: ReadPropertyOptions = {}): PropertyValue {
-  const { key = "model", files = {} } = options;
+  const { key = "model", files = {}, notePath = "team.md" } = options;
   const allFiles = {
     "models.md": models,
     "old.md": oldNote,
@@ -27,8 +28,8 @@ function readProperty(property: unknown, options: ReadPropertyOptions = {}): Pro
   };
   const loaded = loadRepo(root, { files: memoryRepoFiles(root, allFiles) });
   if (!loaded.ok) throw new Error("the memory repo did not load");
-  const note = loaded.value.notes.find((candidate) => candidate.path === "team.md");
-  if (note === undefined) throw new Error("team.md was not loaded");
+  const note = loaded.value.notes.find((candidate) => candidate.path === notePath);
+  if (note === undefined) throw new Error(`${notePath} was not loaded`);
   return findPropertyValue(property, { key, note, repo: loaded.value, now, cache: new Map() });
 }
 
@@ -125,6 +126,13 @@ describe("findPropertyValue", () => {
   test("a link to the heading of the values note itself resolves", () => {
     const files = { "models.md": `${models}## alias\n[[#workhorse]]\n` };
     expect(readProperty("[[models#workhorse]]", { files })).toEqual({
+      kind: "value",
+      text: "opus",
+    });
+  });
+
+  test("a link to a heading of the values note itself, read from that note, resolves", () => {
+    expect(readProperty("[[#workhorse]]", { notePath: "models.md" })).toEqual({
       kind: "value",
       text: "opus",
     });
