@@ -21,10 +21,27 @@ ${pluginHookSource(options.settingsPath)}
 
 const startedSessions = new Set();
 
-async function notesFor(hooks, name, request, cwd) {
+function lender(ctx) {
+  if (!ctx.hasUI) return async () => () => {};
+  if (!process.stdin.isTTY) return undefined;
+  return () =>
+    new Promise((resolve) => {
+      ctx.ui.custom((tui, _theme, _keys, done) => {
+        tui.stop();
+        resolve(() => {
+          tui.start();
+          tui.requestRender(true);
+          done();
+        });
+        return { render: () => [], invalidate: () => {} };
+      });
+    });
+}
+
+async function notesFor(hooks, name, request, cwd, lendTerminal) {
   const command = commandOf(hooks, name);
   if (command === undefined) return { text: "", answered: true };
-  const stdout = await runHook(command, request, cwd);
+  const stdout = await runHook(command, request, cwd, lendTerminal);
   return { text: contextOf(stdout), answered: stdout !== undefined };
 }
 
@@ -38,7 +55,7 @@ export default function zambil(pi) {
       const cwd = ctx.cwd;
       const texts = [];
       if (!startedSessions.has(sessionId)) {
-        const start = await notesFor(hooks, "session-start", { v: WIRE_VERSION, hook: "session-start", sessionId, source: "startup", cwd }, cwd);
+        const start = await notesFor(hooks, "session-start", { v: WIRE_VERSION, hook: "session-start", sessionId, source: "startup", cwd }, cwd, lender(ctx));
         texts.push(start.text);
         // A session counts as started only once its start hook has answered, so a failed start is run again.
         if (start.answered) {
@@ -46,7 +63,7 @@ export default function zambil(pi) {
           startedSessions.add(sessionId);
         }
       }
-      const prompt = await notesFor(hooks, "prompt", { v: WIRE_VERSION, hook: "prompt", sessionId, prompt: event.prompt, cwd }, cwd);
+      const prompt = await notesFor(hooks, "prompt", { v: WIRE_VERSION, hook: "prompt", sessionId, prompt: event.prompt, cwd }, cwd, lender(ctx));
       texts.push(prompt.text);
       const content = texts.filter((text) => text !== "").join("\\n\\n");
       if (content === "") return undefined;
