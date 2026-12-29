@@ -172,6 +172,14 @@ describe("renderInline on adversarial input", () => {
     expect(output).toStrictEqual(input);
   });
 
+  test("many open brackets with no closing bracket finish quickly and return the input text", () => {
+    const input = "[".repeat(400000);
+    const started = performance.now();
+    const output = renderInline(input, unresolved);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(output).toStrictEqual(input);
+  });
+
   test("a dollar pair around a dollar sign renders the math span", () => {
     expect(renderInline("$1 and $x$", unresolved)).toStrictEqual(
       '<span class="math">1 and $x</span>',

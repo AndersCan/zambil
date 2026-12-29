@@ -47,10 +47,13 @@ interface ScanPosition {
  * construct rescans the rest of the text. `nextCloser[i]` is the first index at or after `i` of a `$`
  * that closes math, or -1. `nextBelow[i]` is the first index `j > i` where the parenthesis balance
  * counted from `i` drops below zero, or -1; the `)` before it closes the url that starts at `i`.
+ * `nextBracket[i]` and `nextDoubleBracket[i]` are the first `]` and `]]` at or after `i`, or -1.
  */
 interface TextIndex {
   nextCloser: Int32Array;
   nextBelow: Int32Array;
+  nextBracket: Int32Array;
+  nextDoubleBracket: Int32Array;
 }
 
 interface Construct {
@@ -77,7 +80,15 @@ function indexText(text: string): TextIndex {
     const step = character === "(" ? 1 : character === ")" ? -1 : 0;
     balance[cursor + 1] = (balance[cursor] ?? 0) + step;
   }
-  return { nextCloser, nextBelow: nextLower(balance) };
+  const nextBracket = new Int32Array(length + 1).fill(-1);
+  const nextDoubleBracket = new Int32Array(length + 1).fill(-1);
+  for (let cursor = length - 1; cursor >= 0; cursor--) {
+    nextBracket[cursor] = text.charAt(cursor) === "]" ? cursor : (nextBracket[cursor + 1] ?? -1);
+    nextDoubleBracket[cursor] = text.startsWith("]]", cursor)
+      ? cursor
+      : (nextDoubleBracket[cursor + 1] ?? -1);
+  }
+  return { nextCloser, nextBelow: nextLower(balance), nextBracket, nextDoubleBracket };
 }
 
 function isMathCloser(place: Pick<ScanPosition, "text" | "index">): boolean {
@@ -182,7 +193,7 @@ function matchWikilink(scan: ScanPosition): Construct | undefined {
     return undefined;
   }
   const innerStart = index + (embed ? 3 : 2);
-  const close = text.indexOf("]]", innerStart);
+  const close = scan.memo.nextDoubleBracket[innerStart] ?? -1;
   if (close === -1) {
     return undefined;
   }
@@ -198,7 +209,7 @@ function matchMarkdownLink(scan: ScanPosition): Construct | undefined {
     return undefined;
   }
   const labelStart = bracket + 1;
-  const labelEnd = text.indexOf("]", labelStart);
+  const labelEnd = scan.memo.nextBracket[labelStart] ?? -1;
   if (labelEnd === -1 || text.charAt(labelEnd + 1) !== "(") {
     return undefined;
   }
