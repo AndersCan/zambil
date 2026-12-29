@@ -2,7 +2,7 @@
 title: Use an Obsidian vault
 ---
 
-Obsidian is a Markdown editor that works on a folder of notes, a vault. The notes folder of zambil can be a vault, or a folder in a vault.
+Obsidian is a Markdown editor that works on a folder of notes, a vault. The notes folder of zambil can be a vault, or a folder in a vault. The searches, tables, links and template steps on this page were checked in Obsidian 1.16.2.
 
 ## Connect a vault
 
@@ -34,12 +34,10 @@ To find every note on a hook, search for the `hooks` property in the search of O
 | ----------------------- | ---------------------------------------------------------------- |
 | `[hooks:session-start]` | Each note whose `hooks` holds `session-start`.                   |
 | `[hooks:/^prompt$/]`    | Each note whose `hooks` holds exactly `prompt`.                  |
-| `[hooks]`               | Each note that names a hook.                                     |
+| `[hooks]`               | Each note that has the `hooks` property, even `hooks: []`.       |
 | `tag:#ops`              | Each note with the tag `ops`, in the frontmatter or in the text. |
 
-Obsidian ignores case in a search, and it also finds part of a name. So `[hooks:subagent]` also finds `subagent-start`. The exact search with `/^prompt$/` works only for a list, so write `hooks: [prompt]`, not `hooks: prompt`. Obsidian shows a list as a list property. It shows the short form as text.
-
-The searches above were last checked in Obsidian 1.15.1 with the names that zambil had before its own hook names; check them again in your Obsidian.
+Obsidian ignores case in a search, and it also finds part of a name. So `[hooks:subagent]` also finds `subagent-start`. The exact search with `/^prompt$/` finds the list `hooks: [prompt]` and also the text `hooks: prompt`. Obsidian shows a list as a list property. It shows the short form as text.
 
 ## Links and names
 
@@ -75,7 +73,7 @@ views:
     order:
       - file.name
       - expires
-      - note["when-expired"]
+      - note.when-expired
   - type: table
     name: Expired
     filters:
@@ -84,10 +82,12 @@ views:
     order:
       - file.name
       - expires
-      - note["when-expired"]
+      - note.when-expired
 ```
 
-The `Expired` view compares `expires` with the current time in Obsidian. zambil counts a note as expired from its `expires` moment, and also when its `expires` value cannot be read. `zambil check` gives the answer that zambil uses, so use the view to find notes and the check to be sure.
+In a vault with other notes, the tables list those too. Obsidian shows the first view at first. To open another, click its name at the top left, such as `By hook`, and choose the view from the list.
+
+The `Expired` view compares `expires` with the current time in Obsidian, so it lists the notes whose date has passed. A value that is not a date, such as `expires: soon`, is not in it, though the `Expires` view still shows it. zambil counts a note as expired from its `expires` moment, and also when its `expires` value cannot be read. `zambil check` gives the answer that zambil uses, so use the view to find notes and the check to be sure.
 
 ## A template for new notes
 
@@ -114,5 +114,7 @@ hooks: []
 ```
 
 Write the properties in Source mode, because the Properties panel can overwrite a template variable that has no quotation marks.
+
+Obsidian keeps this setting in `.obsidian/templates.json` in the vault, so you can also write `{"folder": "Templates"}` there.
 
 These steps follow the Templates help page of Obsidian. zambil does not read the template, and it does not use the Templates settings.
