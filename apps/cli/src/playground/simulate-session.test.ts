@@ -235,6 +235,63 @@ describe("simulateSession", () => {
     });
   });
 
+  describe("a name that two notes use", () => {
+    function ambiguousRepo(): ConfigurationRepo {
+      return repoOf({
+        "deploy.md": "---\ndescription: How to deploy.\n---\n## Steps\nRun the deploy.\n",
+        "other.md": "---\ndescription: Another note.\naliases: [deploy]\n---\nBody.\n",
+        "notes.md": "---\ndescription: Another note.\n---\nBody.\n",
+      });
+    }
+
+    test("a section link to it lists no note", async () => {
+      const turns = await simulateSession(ambiguousRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[deploy#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+
+    test("a section link to a name that is not ambiguous still lists its note", async () => {
+      const turns = await simulateSession(ambiguousRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:notes now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "notes", form: "content" }]);
+    });
+
+    test("an offer of one of the notes lists no note", async () => {
+      const repo = ambiguousRepo();
+      const deploy = repo.notes.find((note) => note.name === "deploy");
+      if (deploy === undefined) throw new Error("deploy is missing");
+      const findSimilar: FindSimilar = () =>
+        Promise.resolve({
+          matches: [
+            {
+              note: deploy,
+              score: 0.9,
+              matched: { kind: "description" as const, text: "How to deploy." },
+            },
+          ],
+          problem: undefined,
+        });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "deploy" }],
+        now,
+        place: undefined,
+        findSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+  });
+
   test("a section recalled by the note's alias is named by the note, not by the alias", async () => {
     const repo = repoOf({
       "Deploy.md":
