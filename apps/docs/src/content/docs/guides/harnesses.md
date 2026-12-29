@@ -21,6 +21,8 @@ zambil install --harness opencode
 
 It writes the plugin `plugins/zambil.ts` and the hooks in `zambil.json`, in the OpenCode config folder: `OPENCODE_CONFIG_DIR`, else `$XDG_CONFIG_HOME/opencode`, else `~/.config/opencode`. It never overwrites a plugin that zambil did not write. Start a new OpenCode session, then type `z:zambil-welcome` in a prompt as in [Quick start](/zambil/quick-start/). `zambil doctor` checks the OpenCode hooks and the plugin.
 
+A hook cannot read from the terminal in OpenCode, because a plugin cannot pause its screen. zambil stops such a hook after 10 seconds and the prompt goes on without its notes. For a hook that reads from the terminal, use [Pi](#use-pi).
+
 ## Use Pi
 
 For Pi, use `--harness pi` in the same way:
