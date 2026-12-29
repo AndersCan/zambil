@@ -83,6 +83,10 @@ describe("HTML comments in a note", () => {
       body: "1. a `\n2. b <!-- c ` ![[plan]] -->",
     },
     {
+      name: "a stray backtick in an item, not paired with a `1.` item after it",
+      body: "- a `\n1. b <!-- c ` ![[plan]] -->",
+    },
+    {
       name: "a stray backtick in a `+` item, not paired with the next item",
       body: "- a `\n+ b <!-- c ` ![[plan]] -->",
     },
