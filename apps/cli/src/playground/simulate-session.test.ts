@@ -266,9 +266,25 @@ describe("simulateSession", () => {
       expect(turns[0]?.notes).toStrictEqual([{ name: "other", form: "content" }]);
     });
 
-    test("a section link whose part before a # is ambiguous lists no note, not the shorter name", async () => {
+    test("a section link whose longer name is ambiguous lists the note before the first #, which the hook adds", async () => {
       const repo = repoOf({
-        "C.md": "---\ndescription: The C note.\n---\n## Steps\nBody.\n",
+        "C.md": "---\ndescription: The C note.\n---\n# notes\n## Steps\nBody.\n",
+        "C# notes.md": "---\ndescription: Notes on C#.\n---\n## Steps\nBody.\n",
+        "other.md": "---\ndescription: Another note.\naliases: [C# notes]\n---\nBody.\n",
+      });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[C# notes#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "C", form: "content" }]);
+    });
+
+    test("a section link whose longer name is ambiguous lists no note when the note before the first # has no such section", async () => {
+      const repo = repoOf({
+        "C.md": "---\ndescription: The C note.\n---\n## Other\nBody.\n",
         "C# notes.md": "---\ndescription: Notes on C#.\n---\n## Steps\nBody.\n",
         "other.md": "---\ndescription: Another note.\naliases: [C# notes]\n---\nBody.\n",
       });
