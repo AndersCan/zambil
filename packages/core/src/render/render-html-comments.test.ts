@@ -102,6 +102,10 @@ describe("HTML comments in a note", () => {
       name: "a stray backtick in an item, not paired with a number after it on a comment line",
       body: "- a `\n2. b <!-- c ![[plan]] ` -->",
     },
+    {
+      name: "a stray backtick above a quote, not paired with it",
+      body: "a `\n> b <!-- c ` ![[plan]] -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -222,6 +226,11 @@ describe("HTML comments in a note", () => {
       name: "a code span on the line before, then a comment mark in code",
       body: "`` `a` here ``\n`x <!-- y ` ![[plan]] -->`",
       text: `\`\` \`a\` here \`\`\n\`x <!-- y \`\n${plan}\n-->\``,
+    },
+    {
+      name: "a stray backtick in a quote, paired with the next quote line",
+      body: "> Use ` a\n> b <!-- c ` ![[plan]] -->",
+      text: `> Use \` a\n> b <!-- c \`\n${plan}\n-->`,
     },
     {
       name: "a stray backtick in an item, paired with the line after it",

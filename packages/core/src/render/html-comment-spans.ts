@@ -13,6 +13,7 @@ const tagPattern = /^\s*<\/?[a-z]/i;
 /** A line that ends the paragraph before it: a thematic break, a setext underline or an HTML tag. */
 const breakPattern = /^\s*(?:(?:[-*_=][ \t]*)+$|<)/;
 const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+const quotePattern = /^ {0,3}>/;
 /** An item with text, indented 0-3 spaces, marked `-`, `+`, `*` or number 1. */
 const bulletOrOnePattern = /^ {0,3}(?:[-+*]|1[.)])[ \t]+\S/;
 /** An unindented item with another number. */
@@ -39,25 +40,31 @@ function tickLengths(text: string): Set<number> {
 
 /**
  * The indexes of the lines where a backtick cannot pair with one above: the first line, a heading, a line after a
- * blank, code or heading line, an item with text marked `-`, `+`, `*` or 1, and an unindented item with another number
+ * blank, code or heading line, an item with text marked `-`, `+`, `*` or 1, a quote after a line that is not a quote, and an unindented item with another number
  * if the first rule holds or an item is above it with no blank, code or heading line between.
  */
 function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
   const starts = new Set<number>();
   let afterBreak = true;
   let itemOpen = false;
+  let afterQuote = false;
   for (const [index, line] of lines.entries()) {
     if (line.kind === "code" || line.text.trim() === "") {
       afterBreak = true;
       itemOpen = false;
+      afterQuote = false;
       continue;
     }
     const { text } = line;
     const isHeading = headingPattern.test(text);
     const isBulletOrOne = bulletOrOnePattern.test(text);
     const isNumberAfterItem = otherNumberPattern.test(text) && itemOpen;
-    const isStart = isHeading || afterBreak || isBulletOrOne || isNumberAfterItem;
+    // A quote starts a block unless the line above is a quote too: then both are one block.
+    const isQuote = quotePattern.test(text);
+    const isQuoteStart = isQuote && !afterQuote;
+    const isStart = isHeading || afterBreak || isBulletOrOne || isNumberAfterItem || isQuoteStart;
     if (isStart) starts.add(index);
+    afterQuote = isQuote;
     afterBreak = isHeading;
     if (isHeading) itemOpen = false;
     else if (listItemPattern.test(text)) itemOpen = true;
