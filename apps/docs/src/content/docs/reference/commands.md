@@ -33,6 +33,10 @@ The commands are:
 
 `zambil load` prints the content of a note, with its embeds, links and expiry warnings. With `#heading` or `#^block`, it prints only that part. A note with its embeds has a [limit of 100,000 characters](/zambil/reference/notes/#rendering). For a skill, it prints `SKILL.md` and the folder, and for an agent, its instructions. For a script, it prints what it does and how to run it, never its source. `--expired` prints an expired note anyway. The [note format](/zambil/reference/notes/) describes the text in [Rendering](/zambil/reference/notes/#rendering).
 
+### `zambil properties <name>`
+
+`zambil properties` prints the properties of a note as JSON, with each value link in a property replaced by its value. A value link that cannot be filled in, an expired note, or a name that no note has prints the reason on standard error and exits with 1. The [Values](/zambil/reference/notes/#values) section describes the links.
+
 ### `zambil init [folder]`
 
 `zambil init` sets up zambil in one run. It uses the folder, or the repo that zambil already knows, or `~/zambil-notes`. In a new folder, or a folder with only hidden entries such as `.obsidian`, it writes the starter note `zambil-welcome.md`, which names no hook. A folder with files stays as it is. If the folder is in an Obsidian vault, the next steps tell you to open that vault. Then it saves the folder in the user configuration file, does what `zambil install` does, and checks the notes. `--offline` skips the model download. It never asks a question, and a second run changes nothing.

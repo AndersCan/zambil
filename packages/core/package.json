@@ -33,6 +33,7 @@
     "./note": "./src/note/note.ts",
     "./note-file": "./src/note/note-file.ts",
     "./note-problem": "./src/note/note-problem.ts",
+    "./note-properties": "./src/note-properties/note-properties.ts",
     "./note-size": "./src/usage/note-size.ts",
     "./note-tags": "./src/tags/note-tags.ts",
     "./parse-frontmatter": "./src/properties/parse-frontmatter.ts",

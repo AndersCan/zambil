@@ -15,6 +15,7 @@ export const commands: Record<string, () => Promise<Command>> = {
   list: async () => (await import("./list/list-command.ts")).listCommand,
   load: async () => (await import("./load/load-command.ts")).loadCommand,
   preview: async () => (await import("./preview/preview-command.ts")).previewCommand,
+  properties: async () => (await import("./properties/properties-command.ts")).propertiesCommand,
   rename: async () => (await import("./rename/rename-command.ts")).renameCommand,
   save: async () => (await import("./save/save-command.ts")).saveCommand,
   "save-guide": async () => (await import("./save-guide/save-guide-command.ts")).saveGuideCommand,
