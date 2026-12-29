@@ -119,7 +119,8 @@ function smoke(manager: Manager, tarball: string, managerPath: string): void {
   const result = {
     version: /^zambil \d+\.\d+\.\d+\n$/.test(version),
     // The warning for a missing note has the name too, but not the kind.
-    zAddsStarterNote: hook.includes(String.raw`name=\"zambil-welcome\" kind=\"note\"`),
+    // A line of the starter note's body, so an expired note whose hook output lacks the body fails here.
+    zAddsStarterNote: hook.includes("If the user asks how to use zambil, tell them:"),
     searchFindsStarterNote: search.includes("zambil-welcome"),
     // Without a key for the bundled parser, zambil keeps no note cache, and every hook gets slower.
     keepsNoteCache: existsSync(join(home, ".cache", "zambil", "notes")),

@@ -68,7 +68,10 @@ function moduleSpecifierOf(node: ts.Node): string | undefined {
     return literalText(reference.expression);
   }
   if (ts.isCallExpression(node)) {
-    const isRequire = ts.isIdentifier(node.expression) && node.expression.text === "require";
+    const callee = node.expression;
+    const isRequire =
+      (ts.isIdentifier(callee) && callee.text === "require") ||
+      (ts.isPropertyAccessExpression(callee) && callee.name.text === "require");
     const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
     const isModuleCall = isRequire || isDynamicImport;
     return isModuleCall ? literalText(node.arguments[0]) : undefined;
