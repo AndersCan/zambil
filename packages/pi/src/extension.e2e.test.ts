@@ -226,6 +226,17 @@ if (process.argv[2] === "exit") {
     8000,
   );
 
+  test("a prompt command with a NUL byte does not drop the session start note", async () => {
+    const loaded = await loadExtension({
+      "session-start": wire("Start note"),
+      prompt: wire("Prompt note"),
+    });
+    const settings = JSON.parse(readFileSync(loaded.settingsPath, "utf8"));
+    settings.hooks.prompt = [`${loaded.dir}/prompt/zambil hook prompt\u0000`];
+    writeFileSync(loaded.settingsPath, JSON.stringify(settings));
+    expect(await loaded.prompt("run-nul")).toEqual(message("Start note"));
+  });
+
   test("shows the session start notes before the prompt notes, as one hidden message", async () => {
     const loaded = await loadExtension({
       "session-start": wire("Start note"),

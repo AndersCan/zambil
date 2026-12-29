@@ -69,7 +69,14 @@ function isWholeJson(text) {
 
 function runHook(command, request, cwd) {
   return new Promise((resolve) => {
-    const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
+    let child;
+    try {
+      child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
+    } catch {
+      // A command that Node cannot spawn, for example one with a NUL byte, answers nothing; the other hooks still run.
+      resolve(undefined);
+      return;
+    }
     const chunks = [];
     let hasExited = false;
     const killHook = () => {
