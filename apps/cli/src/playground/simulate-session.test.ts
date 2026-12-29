@@ -258,12 +258,28 @@ describe("simulateSession", () => {
     test("a section link to a name that is not ambiguous still lists its note", async () => {
       const turns = await simulateSession(ambiguousRepo(), {
         environment,
-        steps: [{ kind: "prompt", prompt: "Do z:notes now" }],
+        steps: [{ kind: "prompt", prompt: "Do z:other now" }],
         now,
         place: undefined,
         findSimilar: noSimilar,
       });
-      expect(turns[0]?.notes).toStrictEqual([{ name: "notes", form: "content" }]);
+      expect(turns[0]?.notes).toStrictEqual([{ name: "other", form: "content" }]);
+    });
+
+    test("a section link whose part before a # is ambiguous lists no note, not the shorter name", async () => {
+      const repo = repoOf({
+        "C.md": "---\ndescription: The C note.\n---\n## Steps\nBody.\n",
+        "C# notes.md": "---\ndescription: Notes on C#.\n---\n## Steps\nBody.\n",
+        "other.md": "---\ndescription: Another note.\naliases: [C# notes]\n---\nBody.\n",
+      });
+      const turns = await simulateSession(repo, {
+        environment,
+        steps: [{ kind: "prompt", prompt: "Do z:[[C# notes#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
     });
 
     test("an offer of one of the notes lists no note", async () => {

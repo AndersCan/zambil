@@ -4,7 +4,7 @@ import { answerHook } from "../hook-engine/answer-hook.ts";
 import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { HookInput } from "@zambil/core/harness";
 import { isNever } from "@zambil/core/is-never";
-import { nameKey } from "@zambil/core/index-names";
+import { findNote } from "@zambil/core/find-note";
 import { parseWikilinkTarget } from "@zambil/core/parse-wikilink-target";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
@@ -50,7 +50,7 @@ interface HookRun {
 interface TurnOptions {
   step: PlaygroundStep;
   answer: HookAnswer;
-  names: NoteNames;
+  repo: ConfigurationRepo;
   similar: SimilarFound | undefined;
 }
 
@@ -70,77 +70,48 @@ function runHook(repo: ConfigurationRepo, run: HookRun): HookAnswer {
   return answerHook(repo, hook);
 }
 
-/**
- * Every note's filename and alias, by `nameKey`, to the note's filename. A filename wins over an alias.
- * A name that more than one note uses is `ambiguous`: the hook warns about it, so no note is shown for it.
- */
-interface NoteNames {
-  spellings: Map<string, string>;
-  ambiguous: Set<string>;
-}
-
-function noteNames(repo: ConfigurationRepo): NoteNames {
-  const spellings = new Map<string, string>();
-  for (const note of repo.notes) {
-    spellings.set(nameKey(note.name), note.name);
-  }
-  for (const note of repo.notes) {
-    for (const alias of note.aliases) {
-      const key = nameKey(alias);
-      if (!spellings.has(key)) spellings.set(key, note.name);
-    }
-  }
-  const ambiguous = new Set<string>();
-  for (const [key, entries] of repo.names) {
-    if (entries.length > 1) ambiguous.add(key);
-  }
-  for (const key of ambiguous) spellings.delete(key);
-  return { spellings, ambiguous };
-}
-
-function spellingOf(key: string, names: NoteNames): string {
-  return names.spellings.get(key) ?? key;
-}
-
 /** A section recall (`z:<name>#<part>`) is named by its note: the part is not a note of its own. */
 const sectionPrefix = "z:";
 
 /**
  * The note a section link names. A note name can hold a `#` (`C# notes`), so the whole target is tried first,
- * then each part before a `#`, longest first. A target that names no note gives `undefined`.
+ * then each part before a `#`, longest first. A name that more than one note uses stops the search: the hook
+ * warns about it, so the link names no note. A target that names no note gives `undefined`.
  */
-function sectionNameOf(target: string, names: NoteNames): string | undefined {
+function sectionNameOf(target: string, repo: ConfigurationRepo): string | undefined {
   const prefixes: string[] = [];
   for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
-  const candidates = [target.trim(), ...prefixes];
+  const candidates = [target.trim(), ...prefixes, parseWikilinkTarget(target).name];
   for (const candidate of candidates) {
-    const name = names.spellings.get(candidate);
-    if (name !== undefined) return name;
+    const lookup = findNote(repo, { name: candidate });
+    if (lookup.kind === "ambiguous") return undefined;
+    if (lookup.kind === "found") return lookup.note.name;
   }
-  return names.spellings.get(parseWikilinkTarget(target).name);
+  return undefined;
 }
 
-/** The note that a key of the shown notes stands for. A name that no note has gives `undefined`: its block is a warning. */
-function noteOf(key: string, names: NoteNames): PlaygroundNote | undefined {
+/** The note that a key of the shown notes stands for. A name that more than one note uses gives `undefined`: its block is a warning. */
+function noteOf(key: string, repo: ConfigurationRepo): PlaygroundNote | undefined {
   if (key.startsWith(offerPrefix)) {
     const offered = key.slice(offerPrefix.length);
-    if (names.ambiguous.has(offered)) return undefined;
-    return { name: spellingOf(offered, names), form: "offer" };
+    const lookup = findNote(repo, { name: offered });
+    if (lookup.kind === "ambiguous") return undefined;
+    return { name: lookup.kind === "found" ? lookup.note.name : offered, form: "offer" };
   }
   if (key.startsWith(sectionPrefix)) {
-    const target = key.slice(sectionPrefix.length);
-    const name = sectionNameOf(target, names);
+    const name = sectionNameOf(key.slice(sectionPrefix.length), repo);
     return name === undefined ? undefined : { name, form: "content" };
   }
-  if (names.ambiguous.has(key)) return undefined;
-  return { name: spellingOf(key, names), form: "content" };
+  const lookup = findNote(repo, { name: key });
+  if (lookup.kind === "ambiguous") return undefined;
+  return { name: lookup.kind === "found" ? lookup.note.name : key, form: "content" };
 }
 
 function turnOf(options: TurnOptions): PlaygroundTurn {
-  const { step, answer, names, similar } = options;
+  const { step, answer, repo, similar } = options;
   const notes: PlaygroundNote[] = [];
   for (const key of Object.keys(answer.shown)) {
-    const note = noteOf(key, names);
+    const note = noteOf(key, repo);
     if (note !== undefined) notes.push(note);
   }
   return {
@@ -163,7 +134,6 @@ export async function simulateSession(
   repo: ConfigurationRepo,
   options: SimulateSessionOptions,
 ): Promise<PlaygroundTurn[]> {
-  const names = noteNames(repo);
   const common = { now: options.now, place: options.place, environment: options.environment };
   const turns: PlaygroundTurn[] = [];
   let main: ShownNotes = {};
@@ -178,7 +148,7 @@ export async function simulateSession(
           shown: main,
         });
         main = { ...main, ...answer.shown };
-        turns.push(turnOf({ step, answer, names, similar: undefined }));
+        turns.push(turnOf({ step, answer, repo, similar: undefined }));
         break;
       }
       case "subagent-start": {
@@ -187,7 +157,7 @@ export async function simulateSession(
           input: { kind: "plain", hook: "subagent-start" },
           shown: {},
         });
-        turns.push(turnOf({ step, answer, names, similar: undefined }));
+        turns.push(turnOf({ step, answer, repo, similar: undefined }));
         break;
       }
       case "prompt": {
@@ -202,7 +172,7 @@ export async function simulateSession(
           similarNotes: similar.matches.map((match) => match.note),
         });
         main = { ...main, ...answer.shown };
-        turns.push(turnOf({ step, answer, names, similar }));
+        turns.push(turnOf({ step, answer, repo, similar }));
         break;
       }
       default:
