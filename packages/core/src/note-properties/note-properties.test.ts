@@ -87,20 +87,25 @@ describe("noteProperties", () => {
     });
     const loaded = loadRepo(root, { files });
     if (!loaded.ok) throw new Error("the memory repo did not load");
+    // The first read is the one that finds the note's section; the second is the properties' read.
+    let reads = 0;
     const unreadable = {
       ...loaded.value,
       files: {
         ...files,
         io: {
           ...files.io,
-          readText: () =>
-            left(Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" })),
+          readText: (path: string) => {
+            reads += 1;
+            if (reads === 1) return files.io.readText(path);
+            return left(Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }));
+          },
         },
       },
     };
     expect(noteProperties(unreadable, { name: "team", now })).toEqual({
       ok: false,
-      error: ["zambil cannot read team.md: EACCES: permission denied"],
+      error: ["team.md: EACCES: permission denied"],
     });
   });
 
