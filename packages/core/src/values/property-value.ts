@@ -34,17 +34,26 @@ interface ProblemOptions {
   reason: string;
 }
 
+/** A property that is a link without quotes, with the texts it can stand for and its number of names. */
+interface UnquotedLink {
+  texts: string[];
+  parts: number;
+}
+
 /**
  * A property that is a link without quotes: YAML reads `[[name#heading]]` as a list of a list, and
- * splits the link at each comma, so `[[name#price, USD]]` is a list of two names. `parts` counts them.
+ * splits the link at each comma, so `[[name#price, USD]]` is a list of two names. The comma may have
+ * a space after it or not, so a split link has two texts.
  */
-function unquotedLink(property: unknown): { text: string; parts: number } | undefined {
+function unquotedLink(property: unknown): UnquotedLink | undefined {
   if (!Array.isArray(property) || property.length !== 1) return undefined;
   const [inner] = property;
-  if (!Array.isArray(inner) || inner.length === 0) return undefined;
-  if (!inner.every((part) => typeof part === "string")) return undefined;
-  const names = inner.join(", ");
-  return { text: `[[${names}]]`, parts: inner.length };
+  if (!Array.isArray(inner) || typeof inner[0] !== "string") return undefined;
+  if (inner.some((part) => typeof part === "object")) return undefined;
+  if (inner.length === 1) return { texts: [`[[${inner[0]}]]`], parts: 1 };
+  const spacedNames = inner.join(", ");
+  const tightNames = inner.join(",");
+  return { texts: [`[[${spacedNames}]]`, `[[${tightNames}]]`], parts: inner.length };
 }
 
 /** The target of the one link that takes the whole text, or undefined. */
@@ -92,6 +101,19 @@ function headingResult(target: WikilinkTarget, options: PropertyValueOptions): P
   return unresolvedResult(target, options);
 }
 
+/** The target of a link to a heading, and what it gives. */
+interface LinkResult {
+  target: WikilinkTarget;
+  result: PropertyValue;
+}
+
+/** What a text gives when it is one whole link to a heading, or undefined. */
+function linkResult(text: string, options: PropertyValueOptions): LinkResult | undefined {
+  const target = wholeLinkTarget(text, options);
+  if (target === undefined || target.subpath.kind !== "heading") return undefined;
+  return { target, result: headingResult(target, options) };
+}
+
 /**
  * The value of a property that is one whole link in quotes to a heading of a values note. The check
  * and the `properties` command both call this, so they never disagree.
@@ -100,16 +122,25 @@ export function findPropertyValue(property: unknown, options: PropertyValueOptio
   const { key } = options;
   if (key === "when-expired") return { kind: "other" };
   const unquoted = unquotedLink(property);
-  const text = unquoted?.text ?? (typeof property === "string" ? property.trim() : undefined);
-  if (text === undefined) return { kind: "other" };
-  const target = wholeLinkTarget(text, options);
-  if (target === undefined || target.subpath.kind !== "heading") return { kind: "other" };
-  const result = headingResult(target, options);
-  if (unquoted === undefined) return result;
+  if (unquoted === undefined) {
+    if (typeof property !== "string") return { kind: "other" };
+    return linkResult(property.trim(), options)?.result ?? { kind: "other" };
+  }
+  // A split text that has a value wins over the other one.
+  let link: LinkResult | undefined;
+  for (const text of unquoted.texts) {
+    const found = linkResult(text, options);
+    if (found === undefined) continue;
+    const isFirstFound = link === undefined;
+    const hasValue = found.result.kind === "value";
+    if (isFirstFound || hasValue) link = found;
+  }
+  if (link === undefined) return { kind: "other" };
   // A split link is a link only when its heading has a value; a single name also warns on a problem.
   const isSingleName = unquoted.parts === 1;
-  const warns = result.kind === "value" || (isSingleName && result.kind === "problem");
+  const warns = link.result.kind === "value" || (isSingleName && link.result.kind === "problem");
   if (!warns) return { kind: "other" };
-  const message = `\`${key}\` must be text; put a link in quotes: "[[${target.text}]]"`;
+  const linkText = link.target.text;
+  const message = `\`${key}\` must be text; put a link in quotes: "[[${linkText}]]"`;
   return { kind: "problem", message: escapeControls(message) };
 }
