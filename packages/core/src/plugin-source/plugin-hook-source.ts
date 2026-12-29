@@ -6,11 +6,20 @@ import { zambilCommandPattern } from "../zambil-command-pattern.ts";
  * `zambil.json`, runs one of them with a request on standard input, and reads zambil's wire JSON back.
  * It imports only Node built-ins, and the plugin adds its own code after it.
  */
+/**
+ * The shell line that runs a hook: `set -m` gives the hook its own process group in the same session,
+ * so it keeps the terminal, and the group can still be stopped. The hook's pid is written to stderr first.
+ */
+const HOOK_JOB =
+  'set -m; /bin/sh -c \'echo $$ >&2; exec /bin/sh -c "$1" 2>/dev/null\' sh "$1" <&0 & wait $!';
+
 export function pluginHookSource(settingsPath: string): string {
   return `import { spawn } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 const SETTINGS_PATH = ${JSON.stringify(settingsPath)};
+const BASH = ["/bin/bash", "/usr/bin/bash"].find((path) => existsSync(path));
+const JOB = ${JSON.stringify(HOOK_JOB)};
 const ZAMBIL_COMMAND = new RegExp(${JSON.stringify(zambilCommandPattern.source)});
 const WIRE_VERSION = ${wireVersion};
 const TIMEOUT_MS = 10000;
@@ -67,21 +76,44 @@ function isWholeJson(text) {
   }
 }
 
+function spawnHook(command, cwd) {
+  if (BASH === undefined) {
+    const child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
+    return { child, group: child.pid };
+  }
+  const child = spawn(BASH, ["-p", "-c", JOB, "bash", command], { cwd, stdio: ["pipe", "pipe", "pipe"] });
+  return { child, group: undefined };
+}
+
 function runHook(command, request, cwd) {
   return new Promise((resolve) => {
-    let child;
+    let spawned;
     try {
-      child = spawn("/bin/sh", ["-c", command], { cwd, detached: true, stdio: ["pipe", "pipe", "ignore"] });
+      spawned = spawnHook(command, cwd);
     } catch {
       // A command that Node cannot spawn, for example one with a NUL byte, answers nothing; the other hooks still run.
       resolve(undefined);
       return;
     }
+    const { child } = spawned;
+    let group = spawned.group;
+    if (child.stderr) {
+      // Bash can print a warning before the hook's pid, so the first line of only digits is the group.
+      let pending = "";
+      child.stderr.on("data", (chunk) => {
+        if (group !== undefined) return;
+        const lines = (pending + chunk).split("\\n");
+        pending = lines.pop();
+        const digits = lines.find((line) => /^\\d+$/.test(line));
+        if (digits !== undefined) group = Number(digits);
+      });
+    }
     const chunks = [];
     let hasExited = false;
     const killHook = () => {
       try {
-        process.kill(-child.pid, "SIGKILL");
+        if (group === undefined) child.kill("SIGKILL");
+        else process.kill(-group, "SIGKILL");
       } catch {
         // The group has already exited.
       }
@@ -92,6 +124,7 @@ function runHook(command, request, cwd) {
       if (runningHooks.size === 0) unwatchHarness();
       // A process that the hook left behind may still hold stdout open, so do not wait for close.
       child.stdout.destroy();
+      child.stderr?.destroy();
       resolve(value);
     };
     const timer = setTimeout(() => {

@@ -15,7 +15,7 @@ describe("the Pi extension", () => {
     const imports = extension.split("\n").filter((line) => /^import\b/.test(line));
     expect(imports).toEqual([
       'import { spawn } from "node:child_process";',
-      'import { readFileSync } from "node:fs";',
+      'import { existsSync, readFileSync } from "node:fs";',
     ]);
   });
 

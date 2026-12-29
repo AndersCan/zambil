@@ -237,6 +237,36 @@ if (process.argv[2] === "exit") {
     expect(await loaded.prompt("run-nul")).toEqual(message("Start note"));
   });
 
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook keeps the terminal of Pi, so it can open /dev/tty",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", { body: `: >/dev/tty && ${wire("Prompt note")}` });
+      const harness = join(loaded.dir, "terminal.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      const runner = `import extension from "./zambil.mjs";
+const context = { sessionManager: { getSessionId: () => "s-tty" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => console.log("ANSWER " + JSON.stringify(out)));
+  },
+});
+`;
+      writeFileSync(harness, runner);
+      const command = `${process.execPath} ${harness}`;
+      const run = spawnSync("script", ["-qec", command, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        timeout: 20000,
+      });
+      const answerLine = run.stdout.split(/\r?\n/).find((line) => line.startsWith("ANSWER "));
+      expect(
+        answerLine === undefined ? undefined : JSON.parse(answerLine.slice("ANSWER ".length)),
+      ).toEqual(message("Prompt note"));
+    },
+    30000,
+  );
+
   test("shows the session start notes before the prompt notes, as one hidden message", async () => {
     const loaded = await loadExtension({
       "session-start": wire("Start note"),
