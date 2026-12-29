@@ -82,6 +82,22 @@ describe("HTML comments in a note", () => {
       name: "a stray backtick in a numbered item, not paired with the next item",
       body: "1. a `\n2. b <!-- c ` ![[plan]] -->",
     },
+    {
+      name: "a stray backtick in a `+` item, not paired with the next item",
+      body: "- a `\n+ b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a `*` item, not paired with the next item",
+      body: "- a `\n* b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in an item, not paired with a number other than 1 that follows it",
+      body: "- a\n2. b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in an item, not paired with a number after it on a comment line",
+      body: "- a `\n2. b <!-- c ![[plan]] ` -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
