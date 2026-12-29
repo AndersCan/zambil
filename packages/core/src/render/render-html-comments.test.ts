@@ -70,6 +70,38 @@ describe("HTML comments in a note", () => {
       name: "a complete code span on the line before, a stray backtick after the mark",
       body: "`a`\nb <!-- c ` ![[plan]] -->",
     },
+    {
+      name: "a stray backtick in a heading, not paired with the line after",
+      body: "# Use ` a`\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a list item, not paired with the next item",
+      body: "- a `\n- b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a numbered item, not paired with the next item",
+      body: "1. a `\n2. b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in an item, not paired with a `1.` item after it",
+      body: "- a `\n1. b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a `+` item, not paired with the next item",
+      body: "- a `\n+ b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a `*` item, not paired with the next item",
+      body: "- a `\n* b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in an item, not paired with a number other than 1 that follows it",
+      body: "- a\n2. b <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in an item, not paired with a number after it on a comment line",
+      body: "- a `\n2. b <!-- c ![[plan]] ` -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -190,6 +222,21 @@ describe("HTML comments in a note", () => {
       name: "a code span on the line before, then a comment mark in code",
       body: "`` `a` here ``\n`x <!-- y ` ![[plan]] -->`",
       text: `\`\` \`a\` here \`\`\n\`x <!-- y \`\n${plan}\n-->\``,
+    },
+    {
+      name: "a stray backtick in an item, paired with the line after it",
+      body: "- Use ` a\nb <!-- c ` ![[plan]] -->",
+      text: `- Use \` a\nb <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a stray backtick in a quote, paired with the line after it",
+      body: "> Use ` a\nb <!-- c ` ![[plan]] -->",
+      text: `> Use \` a\nb <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a stray backtick before a numbered item that is not 1, paired with it",
+      body: "a `\n2. b <!-- c ` ![[plan]] -->",
+      text: `a \`\n2. b <!-- c \`\n${plan}\n-->`,
     },
     {
       name: "a backtick run after the comment mark on a later line, not on the mark's line",
