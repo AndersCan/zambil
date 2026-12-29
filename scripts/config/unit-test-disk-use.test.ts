@@ -178,6 +178,14 @@ test("a string literal passed to a call that is not require or import does not c
   expect(diskUse('foo("node:fs");')).toEqual([]);
 });
 
+test("finds a require call made as a property access", () => {
+  expect(diskUse(`const fs = module.${call}("fs");`)).toEqual(["fs"]);
+});
+
+test("a property access that is not named require does not count", () => {
+  expect(diskUse('const fs = a.required("fs");')).toEqual([]);
+});
+
 test("require and import of a non-literal do not count", () => {
   expect(diskUse(`const f = ${call}(name);`)).toEqual([]);
   expect(diskUse("const f = await import(name);")).toEqual([]);
