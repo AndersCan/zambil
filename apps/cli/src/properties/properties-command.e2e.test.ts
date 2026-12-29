@@ -87,6 +87,16 @@ describe("zambil properties", () => {
     expect(results[1]?.stderr).toBe("[[[old]] expired on 2020-01-01]\n");
   });
 
+  test("an unknown flag or a repo that is not there exits 2", async () => {
+    const root = await writeTestRepo(repoFiles);
+    const results = [
+      await run(propertiesCommand, { args: ["team", "--bogus", "--repo", root] }),
+      await run(propertiesCommand, { args: ["team", "--repo", "/no/such/zambil/repo"] }),
+    ];
+    expect(results.map((result) => result.code)).toEqual([2, 2]);
+    expect(results.map((result) => result.stdout)).toEqual(["", ""]);
+  });
+
   test("no name or two names exit 2", async () => {
     const root = await writeTestRepo(repoFiles);
     const results = [

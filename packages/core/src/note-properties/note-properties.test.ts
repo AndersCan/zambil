@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { left } from "../either.ts";
 import { loadRepo } from "../repo/load-repo.ts";
 import { memoryRepoFiles } from "../repo/memory-repo-files.ts";
 import { noteProperties } from "./note-properties.ts";
@@ -76,6 +77,30 @@ describe("noteProperties", () => {
     expect(readNote("old", {})).toEqual({
       ok: false,
       error: ["[[[old]] expired on 2020-01-01]"],
+    });
+  });
+
+  test("gives the reason and the path for a note whose file cannot be read", () => {
+    const files = memoryRepoFiles(root, {
+      "models.md": models,
+      "team.md": "---\ndescription: T.\n---\n",
+    });
+    const loaded = loadRepo(root, { files });
+    if (!loaded.ok) throw new Error("the memory repo did not load");
+    const unreadable = {
+      ...loaded.value,
+      files: {
+        ...files,
+        io: {
+          ...files.io,
+          readText: () =>
+            left(Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" })),
+        },
+      },
+    };
+    expect(noteProperties(unreadable, { name: "team", now })).toEqual({
+      ok: false,
+      error: ["zambil cannot read team.md: EACCES: permission denied"],
     });
   });
 
