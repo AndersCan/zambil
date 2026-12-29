@@ -279,36 +279,37 @@ A name that zambil does not have is an error in `zambil check`. A harness name, 
 
 zambil reports two kinds of problem. An error makes `zambil check` exit with 1. A warning does not change the exit code.
 
-| Problem                                                                   | Kind    |
-| ------------------------------------------------------------------------- | ------- |
-| Two notes share a name or an alias.                                       | error   |
-| The frontmatter is not valid YAML, or not a list of properties.           | error   |
-| A property has the wrong shape.                                           | error   |
-| `expires` is not a date.                                                  | error   |
-| `when-expired` names a note that does not exist.                          | error   |
-| `script` points outside the repo, or to a missing file.                   | error   |
-| A skill has a `name` that is not its folder name, or a `script`.          | error   |
-| A `SKILL.md` is in the root of the repo.                                  | error   |
-| An agent has a `name` that is not its filename, or a `script`.            | error   |
-| A skill has `agent: true`, or a note has another bad `agent`.             | error   |
-| A note cannot be read.                                                    | error   |
-| A skill or an agent has no `description`.                                 | warning |
-| `when-expired` without `expires`, or `run-with` without `script`.         | warning |
-| A path in `paths` is not a full path and does not start with `~/`.        | warning |
-| A name in `projects` holds a `/` and is not `owner/name`.                 | warning |
-| Obsidian cannot link to a name or an alias.                               | warning |
-| A folder cannot be read.                                                  | warning |
-| `hooks` names a hook that zambil does not have.                           | error   |
-| A note has `tools`, which zambil no longer reads.                         | warning |
-| A `zambil-questions` block does not parse, or has no closing fence.       | error   |
-| A fenced block names a `zambil-` widget that zambil does not have.        | warning |
-| Two notes have near-identical descriptions (`--duplicates`).              | warning |
-| `values` is not `true` or `false`.                                        | error   |
-| `values: true` is in a skill, an agent or a script, which zambil ignores. | error   |
-| A key has no value, several lines of text, or code.                       | error   |
-| A key has no name that a link can use.                                    | error   |
-| A key cannot be reached, because an earlier heading has its name.         | error   |
-| A link points to no value, such as a missing key.                         | warning |
+| Problem                                                                        | Kind    |
+| ------------------------------------------------------------------------------ | ------- |
+| Two notes share a name or an alias.                                            | error   |
+| The frontmatter is not valid YAML, or not a list of properties.                | error   |
+| A property has the wrong shape.                                                | error   |
+| `expires` is not a date.                                                       | error   |
+| `when-expired` names a note that does not exist.                               | error   |
+| `script` points outside the repo, or to a missing file.                        | error   |
+| A skill has a `name` that is not its folder name, or a `script`.               | error   |
+| A `SKILL.md` is in the root of the repo.                                       | error   |
+| An agent has a `name` that is not its filename, or a `script`.                 | error   |
+| A skill has `agent: true`, or a note has another bad `agent`.                  | error   |
+| A note cannot be read.                                                         | error   |
+| A skill or an agent has no `description`.                                      | warning |
+| `when-expired` without `expires`, or `run-with` without `script`.              | warning |
+| A path in `paths` is not a full path and does not start with `~/`.             | warning |
+| A name in `projects` holds a `/` and is not `owner/name`.                      | warning |
+| Obsidian cannot link to a name or an alias.                                    | warning |
+| A folder cannot be read.                                                       | warning |
+| `hooks` names a hook that zambil does not have.                                | error   |
+| A note has `tools`, which zambil no longer reads.                              | warning |
+| A `zambil-questions` block does not parse, or has no closing fence.            | error   |
+| A fenced block names a `zambil-` widget that zambil does not have.             | warning |
+| Two notes have near-identical descriptions (`--duplicates`).                   | warning |
+| `values` is not `true` or `false`.                                             | error   |
+| `values: true` is in a skill, an agent or a script, which zambil ignores.      | error   |
+| A key has no value, several lines of text, or code.                            | error   |
+| A key has no name that a link can use.                                         | error   |
+| A key cannot be reached, because an earlier heading has its name.              | error   |
+| A link in the text or in a property points to no value, such as a missing key. | warning |
+| A value link in a property has no quotes.                                      | warning |
 
 ## Widgets
 
@@ -415,6 +416,8 @@ Spawn a <zambil-value from="models#workhorse">haiku</zambil-value> team.
 ```
 
 A value link is not listed in `Links:`.
+
+A property takes one whole link, in quotes, for example `model: "[[models#workhorse]]"`. Its value is the text of the link's heading. A property with a link without quotes, such as `model: [[models#workhorse]]`, is a warning, because YAML reads the link as a list.
 
 The rules:
 

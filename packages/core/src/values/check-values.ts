@@ -3,8 +3,10 @@ import type { Note } from "../note/note.ts";
 import type { NoteProblem } from "../note/note-problem.ts";
 import type { MarkdownLine } from "../render/scan-lines.ts";
 import type { ValueLines } from "./find-value.ts";
+import { escapeControls } from "./escape-controls.ts";
 import { findValue } from "./find-value.ts";
 import { inNote, linksInLine } from "../links/links-in-line.ts";
+import { findPropertyValue } from "./property-value.ts";
 import { isValuesNote } from "./is-values-note.ts";
 import { nameKey } from "../repo/index-names.ts";
 import { removeBlockId } from "../render/select-section.ts";
@@ -23,14 +25,6 @@ interface LinkProblemsOptions {
   note: Note;
   lines: MarkdownLine[];
   check: CheckValuesOptions;
-}
-
-/** Escapes each control character (U+0000-U+001F, U+007F) as JSON.stringify does, so a message stays one line. */
-function escapeControls(text: string): string {
-  return Array.from(text, (char) => {
-    const code = char.charCodeAt(0);
-    return code < 0x20 || code === 0x7f ? JSON.stringify(char).slice(1, -1) : char;
-  }).join("");
 }
 
 /** Warnings for the links in the lines that point to a missing key; each target is reported once. */
@@ -63,6 +57,24 @@ function linkProblems(options: LinkProblemsOptions): NoteProblem[] {
   return problems;
 }
 
+/** Warnings for the properties whose value link leads nowhere, in the order of the properties. */
+function propertyWarnings(note: Note, options: CheckValuesOptions): NoteProblem[] {
+  const warnings: NoteProblem[] = [];
+  for (const [key, property] of Object.entries(note.properties)) {
+    const result = findPropertyValue(property, {
+      key,
+      note,
+      repo: options.repo,
+      now: options.now,
+      cache: options.cache,
+    });
+    if (result.kind === "problem") {
+      warnings.push({ severity: "warning", path: note.path, message: result.message });
+    }
+  }
+  return warnings;
+}
+
 /**
  * The value problems of one note: on a values note, its key errors first; then the warnings for links
  * to missing keys, in order of first occurrence. Links are read from the note's lines, not from the
@@ -74,5 +86,6 @@ export function checkValues(note: Note, options: CheckValuesOptions): NoteProble
   const keyProblems: NoteProblem[] = isValuesNote(note)
     ? valuesNoteProblems(lines).map((message) => ({ severity: "error", path: note.path, message }))
     : [];
-  return [...keyProblems, ...linkProblems({ note, lines, check: options })];
+  const propertyProblems = propertyWarnings(note, options);
+  return [...keyProblems, ...propertyProblems, ...linkProblems({ note, lines, check: options })];
 }
