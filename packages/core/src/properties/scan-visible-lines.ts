@@ -21,8 +21,11 @@ interface FenceMarksOptions {
 
 /** The marks of a fence on this line, whose indent is counted from the text of the open list item that holds it. */
 function fenceMarks(text: string, options: FenceMarksOptions): string | undefined {
-  const isInItem = leadingSpaces(text) >= options.itemIndent;
-  const line = isInItem ? text.slice(options.itemIndent) : text;
+  const columns = leadingColumns(text);
+  const isInItem = columns >= options.itemIndent;
+  const line = isInItem
+    ? " ".repeat(columns - options.itemIndent) + text.slice(leadingWhitespaceLength(text))
+    : text;
   return fencePattern.exec(line)?.groups?.fence;
 }
 
@@ -105,8 +108,17 @@ const setextOnlyPattern = /^ {0,3}(?:=+|-{1,2})[ \t]*$/;
 const containerStartPattern = /^ {0,3}(?:[-+*]|\d{1,9}[.)]|>)(?:[ \t]|$)/;
 const containerMarkerPattern = /^ {0,3}(?:[-+*]|\d{1,9}[.)]|>)[ \t]*/;
 
-function leadingSpaces(text: string): number {
-  return /^ */.exec(text)?.[0].length ?? 0;
+function leadingWhitespaceLength(text: string): number {
+  return /^[ \t]*/.exec(text)?.[0].length ?? 0;
+}
+
+/** The width of the indent in columns, where a tab goes to the next multiple of four. */
+function leadingColumns(text: string): number {
+  let columns = 0;
+  for (const char of text.slice(0, leadingWhitespaceLength(text))) {
+    columns = char === "\t" ? columns + 4 - (columns % 4) : columns + 1;
+  }
+  return columns;
 }
 
 function scan(content: string): ScannedNote & { inComment: boolean } {
@@ -135,16 +147,18 @@ function scan(content: string): ScannedNote & { inComment: boolean } {
     const fence = state.inComment ? undefined : fenceMarks(text, { itemIndent });
     if (fence !== undefined) {
       openFence = fence;
-      if (leadingSpaces(text) < itemIndent) itemIndent = 0;
+      if (leadingColumns(text) < itemIndent) itemIndent = 0;
       lines.push({ kind: "code", text, fence: "open" });
       continue;
     }
     const isBlank = text.trim() === "";
     const codeIndented: boolean =
-      leadingSpaces(text) - itemIndent >= 4 || (itemIndent === 0 && indentedPattern.test(text));
+      leadingColumns(text) - itemIndent >= 4 || (itemIndent === 0 && indentedPattern.test(text));
     const isIndentedCode: boolean = !state.inComment && mayBeIndentedCode && codeIndented;
     const isLazyUnderline =
-      inContainerParagraph && setextOnlyPattern.test(text) && leadingSpaces(text) < containerIndent;
+      inContainerParagraph &&
+      setextOnlyPattern.test(text) &&
+      leadingColumns(text) < containerIndent;
     const isBlockEnd = blockEndPattern.test(text) && !isLazyUnderline;
     const endsContainerParagraph = isBlank || isBlockEnd;
     const continuesContainerParagraph = inContainerParagraph && !endsContainerParagraph;
@@ -155,12 +169,12 @@ function scan(content: string): ScannedNote & { inComment: boolean } {
       containerIndent = containerMarkerPattern.exec(text)?.[0].length ?? 0;
     } else if (mayBeIndentedCode) inContainerParagraph = false;
     // A line indented less than the item's content, and not a lazy paragraph line, ends the item.
-    const indentsPastItem = leadingSpaces(text) >= itemIndent;
+    const indentsPastItem = leadingColumns(text) >= itemIndent;
     const endsItem = !isBlank && !continuesContainerParagraph && !indentsPastItem;
     // A quote outside a list item has no content indent: its blank line ends it, so indented code follows.
     if (startsItem) {
       const isTopQuote =
-        text.trimStart().startsWith(">") && leadingSpaces(text) < Math.max(itemIndent, 1);
+        text.trimStart().startsWith(">") && leadingColumns(text) < Math.max(itemIndent, 1);
       itemIndent = isTopQuote ? 0 : containerIndent;
     } else if (endsItem) {
       itemIndent = 0;
