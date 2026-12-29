@@ -151,6 +151,13 @@ describe("remoteIdOfConfig with continued lines", () => {
   });
 });
 
+describe("remoteIdOfConfig with the dotted section form", () => {
+  test("reads [remote.origin] as the remote origin", () => {
+    const config = "[remote.origin]\n\turl = git@github.com:acme/webshop.git\n";
+    expect(remoteIdOfConfig(config)).toBe("acme/webshop");
+  });
+});
+
 describe("isRemoteId", () => {
   test("accepts owner/name only", () => {
     expect(

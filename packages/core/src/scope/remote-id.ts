@@ -11,8 +11,8 @@ export function isRemoteId(project: string): boolean {
   return ownerAndNameForm.test(project);
 }
 
-/** A section header: `[remote "name"]` for a remote, or any other `[section]`. */
-const remoteSection = /^\[\s*remote\s+"(?<name>[^"]+)"\s*\]/i;
+/** A section header: `[remote "name"]` or `[remote.name]` for a remote, or any other `[section]`. */
+const remoteSection = /^\[\s*remote(?:\s+"(?<name>[^"]+)"|\.(?<dotted>[^\s\]"]+))\s*\]/i;
 const anySection = /^\[[^\]]*\]/;
 const keyValue = /^(?<key>[a-z][a-z0-9-]*)\s*=\s*(?<value>.*)$/i;
 
@@ -88,7 +88,7 @@ function remoteUrls(config: string): Map<string, string> {
     if (rest.startsWith("[")) {
       const header = remoteSection.exec(rest) ?? anySection.exec(rest);
       if (header === null) continue;
-      remote = header.groups?.name;
+      remote = header.groups?.name ?? header.groups?.dotted;
       rest = rest.slice(header[0].length).trimStart();
     }
     const entry = keyValue.exec(rest)?.groups;
