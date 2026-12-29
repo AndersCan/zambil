@@ -43,9 +43,16 @@ describe("findPropertyValue", () => {
     expect(readProperty("[x](models.md#workhorse)")).toEqual({ kind: "value", text: "opus" });
   });
 
-  test("a list of two items, or a list of one list of two names, is other", () => {
+  test("a list of two items is other", () => {
     expect(readProperty(["[[models#workhorse]]", "x"])).toEqual({ kind: "other" });
+  });
+
+  test("a list of one list of two names whose heading has no value is other", () => {
     expect(readProperty([["models#workhorse", "x"]])).toEqual({ kind: "other" });
+    expect(readProperty([["a", "b"]])).toEqual({ kind: "other" });
+    expect(readProperty([["C#", "Java"]])).toEqual({ kind: "other" });
+    expect(readProperty([["plain#H", "x"]])).toEqual({ kind: "other" });
+    expect(readProperty([["models#workhorse", { b: 1 }]])).toEqual({ kind: "other" });
   });
 
   test("plain text with no link is other", () => {
@@ -97,6 +104,46 @@ describe("findPropertyValue", () => {
       kind: "problem",
       message: '`model` must be text; put a link in quotes: "[[models#workhorse]]"',
     });
+  });
+
+  test("an unquoted link whose heading has a comma is a problem, even when its value exists", () => {
+    const files = {
+      "prices.md": "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n12\n",
+    };
+    expect(readProperty([["prices#price", "USD"]], { files })).toEqual({
+      kind: "problem",
+      message: '`model` must be text; put a link in quotes: "[[prices#price, USD]]"',
+    });
+  });
+
+  test.each([
+    { inner: ["prices#price", "USD"], link: "prices#price, USD" },
+    { inner: ["prices#a", "b"], link: "prices#a,b" },
+    { inner: ["prices#price", 5], link: "prices#price, 5" },
+    { inner: ["prices#price", "USD|cost"], link: "prices#price, USD" },
+  ])("an unquoted link with a comma is a problem: $link", ({ inner, link }) => {
+    const files = {
+      "prices.md":
+        "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n5\n## a,b\n6\n## price, 5\n7\n",
+    };
+    expect(readProperty([inner], { files })).toEqual({
+      kind: "problem",
+      message: `\`model\` must be text; put a link in quotes: "[[${link}]]"`,
+    });
+  });
+
+  test("an unquoted single name whose heading has two lines is a problem", () => {
+    expect(readProperty([["models#bad"]])).toEqual({
+      kind: "problem",
+      message: '`model` must be text; put a link in quotes: "[[models#bad]]"',
+    });
+  });
+
+  test("a quoted link whose heading has a comma gives the value", () => {
+    const files = {
+      "prices.md": "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n12\n",
+    };
+    expect(readProperty("[[prices#price, USD]]", { files })).toEqual({ kind: "value", text: "12" });
   });
 
   test("an unquoted link to a note or a plain note is other", () => {
