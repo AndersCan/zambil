@@ -40,7 +40,7 @@ function tickLengths(text: string): Set<number> {
 
 /**
  * The indexes of the lines where a backtick cannot pair with one above: the first line, a heading, a line after a
- * blank, code or heading line, an item with text marked `-`, `+`, `*` or 1, and an unindented item with another number
+ * blank, code or heading line, an item with text marked `-`, `+`, `*` or 1, a quote after a line that is not a quote, and an unindented item with another number
  * if the first rule holds or an item is above it with no blank, code or heading line between.
  */
 function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
