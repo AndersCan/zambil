@@ -1,4 +1,3 @@
-import { codeSpans } from "../properties/code-spans.ts";
 import type { CodeSpan } from "../properties/code-spans.ts";
 import type { VisibleLine } from "../properties/scan-visible-lines.ts";
 
@@ -13,17 +12,24 @@ const tagPattern = /^\s*<\/?[a-z]/i;
 /** A line that ends the paragraph before it: a thematic break, a setext underline or an HTML tag. */
 const breakPattern = /^\s*(?:(?:[-*_=][ \t]*)+$|<)/;
 const headingPattern = /^ {0,3}#{1,6}(?:[ \t]|$)/;
+/** A comment that is a block of its own. */
+const commentPattern = /^ {0,3}(?:> ? {0,3})*<!--/;
+/** A line of `=` or one or two `-`: an underline, unless it goes on with a quote or an item. */
+const underlinePattern = /^ {0,3}(?:=+|-{1,2})[ \t]*$/;
+const dividerPattern = /^ {0,3}(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,})$/;
 const quotePattern = /^ {0,3}>/;
 /** An item with text, indented 0-3 spaces, marked `-`, `+`, `*` or number 1. */
 const bulletOrOnePattern = /^ {0,3}(?:[-+*]|1[.)])[ \t]+\S/;
-/** An unindented item with another number. */
-const otherNumberPattern = /^(?!1[.)])\d{1,9}[.)][ \t]+\S/;
+/** An item with another number, indented 0-3 spaces. */
+const otherNumberPattern = /^ {0,3}(?!1[.)])\d{1,9}[.)][ \t]+\S/;
+const itemMarkerPattern = /^\s*(?:[-+*]|\d{1,9}[.)])[ \t]+/;
+/** A line that is in a quote but leaves no paragraph open in it. */
+const quoteEndPattern = /^ {0,3}>[ \t]*(?:$|#{1,6}(?:[ \t]|$))/;
 
-/** For each line, the first line from there on that has the end of a comment, the first that is not in the same paragraph, and the backtick run lengths from there on. */
+/** For each line, the first line from there on that has the end of a comment, and the first that is not in the same paragraph. */
 interface NextLines {
   closing: Map<number, number>;
   paragraphEnd: Map<number, number>;
-  ticks: Map<number, Set<number>>;
 }
 
 function endsParagraph(line: VisibleLine): boolean {
@@ -31,11 +37,6 @@ function endsParagraph(line: VisibleLine): boolean {
   return [listItemPattern, ownBlockPattern, breakPattern].some((pattern) =>
     pattern.test(line.text),
   );
-}
-
-/** The lengths of the runs of backticks in a text. */
-function tickLengths(text: string): Set<number> {
-  return new Set([...text.matchAll(/`+/g)].map((run) => run[0].length));
 }
 
 /**
@@ -46,40 +47,45 @@ function tickLengths(text: string): Set<number> {
 function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
   const starts = new Set<number>();
   let afterBreak = true;
-  let itemOpen = false;
-  let afterQuote = false;
+  // How far the text of the open item is indented; 0 when no item is open.
+  let itemIndent = 0;
+  // A quote paragraph is open: the line above is in it, or goes on with it without a `>`.
+  let inQuote = false;
   for (const [index, line] of lines.entries()) {
     if (line.kind === "code" || line.text.trim() === "") {
       afterBreak = true;
-      itemOpen = false;
-      afterQuote = false;
+      itemIndent = 0;
+      inQuote = false;
       continue;
     }
     const { text } = line;
     const isHeading = headingPattern.test(text);
     const isBulletOrOne = bulletOrOnePattern.test(text);
-    const isNumberAfterItem = otherNumberPattern.test(text) && itemOpen;
+    const isNumberAfterItem: boolean =
+      otherNumberPattern.test(text) && text.search(/\S/) < itemIndent;
     // A quote starts a block unless the line above is a quote too: then both are one block.
     const isQuote = quotePattern.test(text);
-    const isQuoteStart = isQuote && !afterQuote;
-    const isStart = isHeading || afterBreak || isBulletOrOne || isNumberAfterItem || isQuoteStart;
+    const isQuoteStart: boolean = isQuote && !inQuote;
+    const isComment = commentPattern.test(text);
+    const isStart: boolean =
+      isHeading || afterBreak || isBulletOrOne || isNumberAfterItem || isQuoteStart || isComment;
     if (isStart) starts.add(index);
-    afterQuote = isQuote;
-    afterBreak = isHeading;
-    if (isHeading) itemOpen = false;
-    else if (listItemPattern.test(text)) itemOpen = true;
+    const isUnderline: boolean =
+      underlinePattern.test(text) && !afterBreak && itemIndent === 0 && !inQuote;
+    const endsBlock: boolean =
+      isHeading || isUnderline || dividerPattern.test(text) || quoteEndPattern.test(text);
+    inQuote = isQuote
+      ? !quoteEndPattern.test(text)
+      : inQuote && !isStart && !breakPattern.test(text);
+    afterBreak = endsBlock;
+    if (endsBlock) itemIndent = 0;
+    else if (isStart) itemIndent = itemMarkerPattern.exec(text)?.[0].length ?? itemIndent;
   }
   return starts;
 }
 
-interface NextLinesOptions {
-  indentedCode: ReadonlySet<number>;
-  starts: ReadonlySet<number>;
-}
-
-function nextLines(lines: readonly VisibleLine[], options: NextLinesOptions): NextLines {
-  const { indentedCode, starts } = options;
-  const next: NextLines = { closing: new Map(), paragraphEnd: new Map(), ticks: new Map() };
+function nextLines(lines: readonly VisibleLine[]): NextLines {
+  const next: NextLines = { closing: new Map(), paragraphEnd: new Map() };
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at];
     if (line === undefined) continue;
@@ -87,14 +93,46 @@ function nextLines(lines: readonly VisibleLine[], options: NextLinesOptions): Ne
     const ends = endsParagraph(line) ? at : next.paragraphEnd.get(at + 1);
     if (closes !== undefined) next.closing.set(at, closes);
     if (ends !== undefined) next.paragraphEnd.set(at, ends);
-    // A blank line or a code block ends the run of lines that a backtick can pair with.
-    const endsBlock = line.kind === "code" || line.text.trim() === "";
-    const own =
-      endsBlock || indentedCode.has(at) ? new Set<number>() : tickLengths(withoutCode(line.text));
-    const below = starts.has(at + 1) ? undefined : next.ticks.get(at + 1);
-    next.ticks.set(at, endsBlock ? own : new Set([...own, ...(below ?? [])]));
   }
   return next;
+}
+
+/** Where a run of backticks ends. */
+interface RunEnd {
+  line: number;
+  end: number;
+}
+
+/** For each line, the end of the next run of the same length in the same block, by where a run starts. */
+function runClosers(
+  lines: readonly VisibleLine[],
+  options: RunClosersOptions,
+): Map<number, RunEnd>[] {
+  const closers: Map<number, RunEnd>[] = lines.map(() => new Map());
+  let below = new Map<number, RunEnd>();
+  for (let at = lines.length - 1; at >= 0; at--) {
+    const line = lines[at];
+    if (line === undefined) continue;
+    const isBreak: boolean = line.kind === "code" || line.text.trim() === "";
+    if (isBreak) {
+      below = new Map();
+      continue;
+    }
+    const runs = options.indentedCode.has(at) ? [] : [...line.text.matchAll(/`+/g)];
+    for (const run of runs.toReversed()) {
+      const { length } = run[0];
+      const closer = below.get(length);
+      if (closer !== undefined) closers[at]?.set(run.index, closer);
+      below.set(length, { line: at, end: run.index + length });
+    }
+    if (options.starts.has(at)) below = new Map();
+  }
+  return closers;
+}
+
+interface RunClosersOptions {
+  indentedCode: ReadonlySet<number>;
+  starts: ReadonlySet<number>;
 }
 
 /** The indexes of the lines that can be in a list. A list goes on until text that is not indented follows a blank line. */
@@ -111,17 +149,6 @@ function linesInLists(lines: readonly VisibleLine[]): Set<number> {
     if (isOpen) inList.add(index);
   }
   return inList;
-}
-
-/** The text with a space for each character of its inline code, so that a `<!--` in code opens no comment. */
-function withoutCode(text: string): string {
-  let result = "";
-  let from = 0;
-  for (const { start, end } of codeSpans(text)) {
-    result += text.slice(from, start) + " ".repeat(end - start);
-    from = end;
-  }
-  return result + text.slice(from);
 }
 
 /** How far a comment that starts on a line can go: to the end of the line, of the paragraph, or anywhere. */
@@ -170,27 +197,23 @@ export function htmlCommentSpans(
 ): Map<number, CodeSpan[]> {
   const spans = new Map<number, CodeSpan[]>();
   if (!lines.some((line) => line.kind === "text" && line.text.includes(opening))) return spans;
-  const starts = inlineStarts(lines);
-  const next = nextLines(lines, { indentedCode: options.indentedCode, starts });
+  const closers = runClosers(lines, { ...options, starts: inlineStarts(lines) });
+  const next = nextLines(lines);
   const inList = linesInLists(lines);
   // The line that ends the comment that is open at the start of a line.
   let openUntil: number | undefined;
-  // What the lines above, back to the last blank one, leave open: an HTML block, or the lengths of backtick runs that can start code.
+  // The end of the last inline code span, which can be on a later line.
+  let code: RunEnd = { line: -1, end: 0 };
+  // The lines above, back to the last blank one, leave an HTML block open.
   let isInHtml = false;
-  let openTicks = new Set<number>();
   for (const [index, line] of lines.entries()) {
     if (line.kind === "code") {
       if (openUntil === index) openUntil = undefined;
-      openTicks = new Set();
       isInHtml = false;
       continue;
     }
     const { text } = line;
-    if (text.trim() === "") {
-      openTicks = new Set();
-      isInHtml = false;
-    }
-    if (starts.has(index)) openTicks = new Set();
+    if (text.trim() === "") isInHtml = false;
     const found: CodeSpan[] = [];
     let from = 0;
     if (openUntil !== undefined) {
@@ -198,35 +221,33 @@ export function htmlCommentSpans(
       found.push({ start: 0, end: from });
       if (openUntil === index) openUntil = undefined;
     }
-    const openable = options.indentedCode.has(index) ? "" : withoutCode(text);
-    let start = openable.indexOf(opening, from);
-    while (start !== -1) {
-      // A backtick run before the mark is code only if a run of the same length comes after it.
-      const before = new Set([...openTicks, ...tickLengths(openable.slice(0, start))]);
-      const after = new Set([
-        ...tickLengths(openable.slice(start + opening.length)),
-        ...(starts.has(index + 1) ? [] : (next.ticks.get(index + 1) ?? [])),
-      ]);
-      const isAfterTick = [...before].some((length) => after.has(length));
-      if (isAfterTick && !startsBlock(text, { start })) break;
+    if (code.line === index) from = Math.max(from, code.end);
+    const isCode = options.indentedCode.has(index) || code.line > index;
+    // The leftmost of a code span and a comment wins, as in CommonMark.
+    for (const mark of isCode ? [] : text.matchAll(/`+|<!--/g)) {
+      const start = mark.index;
+      if (start < from) continue;
+      if (mark[0] !== opening) {
+        const closer = closers[index]?.get(start);
+        if (closer === undefined) continue;
+        code = closer;
+        if (closer.line !== index) break;
+        from = closer.end;
+        continue;
+      }
       const close = text.indexOf(closing, start + 2);
       if (close === -1) {
         const reach = reachOf(text, { start, isInList: inList.has(index), isInHtml });
         const last = reach === "line" ? undefined : next.closing.get(index + 1);
         const paragraphEnd = next.paragraphEnd.get(index + 1) ?? lines.length;
         const isReached = reach === "any" || (last ?? paragraphEnd) < paragraphEnd;
-        if (last !== undefined && isReached) {
-          found.push({ start, end: text.length });
-          openUntil = last;
-        }
+        if (last === undefined || !isReached) continue;
+        found.push({ start, end: text.length });
+        openUntil = last;
         break;
       }
       from = close + closing.length;
       found.push({ start, end: from });
-      start = openable.indexOf(opening, from);
-    }
-    if (!options.indentedCode.has(index)) {
-      openTicks = new Set([...openTicks, ...tickLengths(openable)]);
     }
     if (tagPattern.test(text)) isInHtml = true;
     if (found.length > 0) spans.set(index, found);
