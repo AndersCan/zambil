@@ -96,3 +96,28 @@ describe("selectSection with a lone #", () => {
     expect(scanLines("#tag\n").map((line) => line.kind)).toEqual(["text", "text"]);
   });
 });
+
+describe("selectSection with a heading indented in a list item", () => {
+  function sectionOf(content: string, title: string): string[] | undefined {
+    const lines = selectSection(scanLines(content), parseWikilinkTarget(`note#${title}`).subpath);
+    return lines?.map((line) => line.text);
+  }
+
+  test("a tab after the item's text is the same indent as two spaces", () => {
+    expect([
+      sectionOf("- item\n\t# A\ntext\n# B\n", "A"),
+      sectionOf("- item\n  # A\ntext\n# B\n", "A"),
+    ]).toEqual([
+      ["\t# A", "text"],
+      ["  # A", "text"],
+    ]);
+  });
+
+  test("two tabs after a blank line stay code, so they are no heading", () => {
+    expect(sectionOf("- item\n\n\t\t# A\ntext\n", "A")).toBeUndefined();
+  });
+
+  test("a heading inside a fenced block in a list item stays code", () => {
+    expect(sectionOf("- item\n  ```\n\t# A\n  ```\n", "A")).toBeUndefined();
+  });
+});
