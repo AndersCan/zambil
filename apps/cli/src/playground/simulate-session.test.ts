@@ -405,4 +405,48 @@ describe("simulateSession", () => {
       expect(turns[0]?.notes).toStrictEqual([{ name: "C# notes", form: "content" }]);
     });
   });
+
+  describe("a note that has expired", () => {
+    function expiredRepo(): ConfigurationRepo {
+      return repoOf({
+        "old.md": "---\ndescription: An old note.\nexpires: 2020-01-01\n---\nOld body.\n",
+        "part.md": "---\ndescription: A note with a section.\n---\n## Steps\nBody.\n",
+        "part-old.md":
+          "---\ndescription: An old note with a section.\nexpires: 2020-01-01\n---\n## Steps\nBody.\n",
+      });
+    }
+
+    test("a prompt that names it lists no note", async () => {
+      const turns = await simulateSession(expiredRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "do z:old now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+
+    test("a section link to it lists no note", async () => {
+      const turns = await simulateSession(expiredRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "do z:[[part-old#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([]);
+    });
+
+    test("a note that has not expired is still listed", async () => {
+      const turns = await simulateSession(expiredRepo(), {
+        environment,
+        steps: [{ kind: "prompt", prompt: "do z:[[part#Steps]] now" }],
+        now,
+        place: undefined,
+        findSimilar: noSimilar,
+      });
+      expect(turns[0]?.notes).toStrictEqual([{ name: "part", form: "content" }]);
+    });
+  });
 });
