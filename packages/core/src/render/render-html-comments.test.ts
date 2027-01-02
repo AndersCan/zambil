@@ -106,6 +106,14 @@ describe("HTML comments in a note", () => {
       name: "a stray backtick above a quote, not paired with it",
       body: "a `\n> b <!-- c ` ![[plan]] -->",
     },
+    {
+      name: "a stray backtick in a quote, with a comment that a later backtick does not close",
+      body: "a ` b\nc ` <!-- ![[plan]]\nd ` -->",
+    },
+    {
+      name: "a numbered item that is not 1, with a comment, after an item with a stray backtick",
+      body: "- a `\n 2. <!-- ![[plan]] -->\nc `",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -251,6 +259,16 @@ describe("HTML comments in a note", () => {
       name: "a backtick run after the comment mark on a later line, not on the mark's line",
       body: "Use ` a <!-- b\nc ` ![[plan]] -->",
       text: `Use \` a <!-- b\nc \`\n${plan}\n-->`,
+    },
+    {
+      name: "a stray backtick in a quote, paired with a backtick in a lazy line, before a comment",
+      body: "> q\nlazy `\n> x <!-- c ` ![[plan]] -->",
+      text: `> q\nlazy \`\n> x <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a numbered item that is not 1, after an item with text and a stray backtick",
+      body: "- a `\n  2. b <!-- c ` ![[plan]] -->",
+      text: `- a \`\n  2. b <!-- c \`\n${plan}\n-->`,
     },
   ])("$name: the embed is filled in", ({ body, text }) => {
     expect(renderBody(body)).toBe(text);
