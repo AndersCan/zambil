@@ -126,13 +126,14 @@ function noteOf(key: string, options: TurnContext): PlaygroundNote | undefined {
     if (lookup.kind === "ambiguous") return undefined;
     return { name: lookup.kind === "found" ? lookup.note.name : offered, form: "offer" };
   }
+  const lookup = resolveNote(repo, { name: key, now: options.now });
+  if (lookup.kind === "ambiguous" || lookup.kind === "expired") return undefined;
+  if (lookup.kind === "found") return { name: lookup.note.name, form: "content" };
   if (key.startsWith(sectionPrefix)) {
     const name = sectionNameOf(key.slice(sectionPrefix.length), options);
     return name === undefined ? undefined : { name, form: "content" };
   }
-  const lookup = resolveNote(repo, { name: key, now: options.now });
-  if (lookup.kind === "ambiguous" || lookup.kind === "expired") return undefined;
-  return { name: lookup.kind === "found" ? lookup.note.name : key, form: "content" };
+  return { name: key, form: "content" };
 }
 
 function turnOf(options: TurnOptions): PlaygroundTurn {

@@ -409,44 +409,31 @@ describe("simulateSession", () => {
   describe("a note that has expired", () => {
     function expiredRepo(): ConfigurationRepo {
       return repoOf({
-        "old.md": "---\ndescription: An old note.\nexpires: 2020-01-01\n---\nOld body.\n",
+        "old.md": "---\ndescription: An old note.\nexpires: 2020-01-01\n---\n## Part\nOld body.\n",
         "part.md": "---\ndescription: A note with a section.\n---\n## Steps\nBody.\n",
-        "part-old.md":
-          "---\ndescription: An old note with a section.\nexpires: 2020-01-01\n---\n## Steps\nBody.\n",
+        "z:notes.md": "---\ndescription: A note whose name starts with z:.\n---\nNotes body.\n",
       });
     }
 
-    test("a prompt that names it lists no note", async () => {
-      const turns = await simulateSession(expiredRepo(), {
-        environment,
-        steps: [{ kind: "prompt", prompt: "do z:old now" }],
-        now,
-        place: undefined,
-        findSimilar: noSimilar,
-      });
-      expect(turns[0]?.notes).toStrictEqual([]);
-    });
+    const rows: ReadonlyArray<readonly [string, readonly { name: string; form: "content" }[]]> = [
+      ["do z:old now", []],
+      ["do z:[[old#Part]] now", []],
+      ["do old now", []],
+      ["do z:[[part#Steps]] now", [{ name: "part", form: "content" }]],
+      ["do z:[[z:notes]] now", [{ name: "z:notes", form: "content" }]],
+    ];
 
-    test("a section link to it lists no note", async () => {
-      const turns = await simulateSession(expiredRepo(), {
-        environment,
-        steps: [{ kind: "prompt", prompt: "do z:[[part-old#Steps]] now" }],
-        now,
-        place: undefined,
-        findSimilar: noSimilar,
+    for (const [prompt, listed] of rows) {
+      test(`${prompt} lists ${listed.length === 0 ? "no note" : listed.map((note) => note.name).join(", ")}`, async () => {
+        const turns = await simulateSession(expiredRepo(), {
+          environment,
+          steps: [{ kind: "prompt", prompt }],
+          now,
+          place: undefined,
+          findSimilar: noSimilar,
+        });
+        expect(turns[0]?.notes).toStrictEqual(listed);
       });
-      expect(turns[0]?.notes).toStrictEqual([]);
-    });
-
-    test("a note that has not expired is still listed", async () => {
-      const turns = await simulateSession(expiredRepo(), {
-        environment,
-        steps: [{ kind: "prompt", prompt: "do z:[[part#Steps]] now" }],
-        now,
-        place: undefined,
-        findSimilar: noSimilar,
-      });
-      expect(turns[0]?.notes).toStrictEqual([{ name: "part", form: "content" }]);
-    });
+    }
   });
 });
