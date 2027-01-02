@@ -20,7 +20,8 @@ const HOOK_JOB = [
   'if [ -n "$(jobs -s)" ]; then set -- $(ps -o pgid= -o tpgid= -p $$ 2>/dev/null); if [ -z "$1" ] || [ "$1" = "$2" ]; then echo tty >&2',
   'while [ -z "$go" ] && kill -0 "$PPID" 2>/dev/null && kill -0 -- "-$!" 2>/dev/null; do sleep 0.02; done',
   '[ -n "$go" ] && fg >/dev/null 2>/dev/tty; s=$?; fi',
-  '[ -n "$(jobs -s)" ] && kill -KILL -- "-$!"; fi',
+  // The hook is a process group: its children can outlive the leader that wait reaped, so after a kill poll the group until it is empty (bounded, since an init that does not reap leaves zombies in it).
+  '[ -n "$(jobs -s)" ] && { kill -KILL -- "-$!"; s=137; }; n=0; while [ "$s" = 137 ] && [ $n -lt 100 ] && kill -0 -- "-$!" 2>/dev/null; do n=$((n+1)); sleep 0.02; done; fi',
   "exit $s",
 ].join("\n");
 
