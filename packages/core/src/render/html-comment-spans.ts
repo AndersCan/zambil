@@ -62,7 +62,7 @@ function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
     const isHeading = headingPattern.test(text);
     const isBulletOrOne = bulletOrOnePattern.test(text);
     const isNumberAfterItem: boolean =
-      otherNumberPattern.test(text) && (inQuote || text.search(/\S/) < itemIndent);
+      otherNumberPattern.test(text) && text.search(/\S/) < itemIndent;
     // A quote starts a block unless the line above is a quote too: then both are one block.
     const isQuote = quotePattern.test(text);
     const isQuoteStart: boolean = isQuote && !inQuote;
@@ -72,7 +72,8 @@ function inlineStarts(lines: readonly VisibleLine[]): Set<number> {
     if (isStart) starts.add(index);
     const isUnderline: boolean =
       underlinePattern.test(text) && !afterBreak && itemIndent === 0 && !inQuote;
-    const endsBlock: boolean = isHeading || isUnderline || dividerPattern.test(text);
+    const endsBlock: boolean =
+      isHeading || isUnderline || dividerPattern.test(text) || quoteEndPattern.test(text);
     inQuote = isQuote
       ? !quoteEndPattern.test(text)
       : inQuote && !isStart && !breakPattern.test(text);
@@ -111,7 +112,9 @@ function runClosers(
   let below = new Map<number, RunEnd>();
   for (let at = lines.length - 1; at >= 0; at--) {
     const line = lines[at];
-    if (line === undefined || line.kind === "code" || line.text.trim() === "") {
+    if (line === undefined) continue;
+    const isBreak: boolean = line.kind === "code" || line.text.trim() === "";
+    if (isBreak) {
       below = new Map();
       continue;
     }

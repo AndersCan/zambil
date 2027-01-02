@@ -114,6 +114,22 @@ describe("HTML comments in a note", () => {
       name: "a numbered item that is not 1, with a comment, after an item with a stray backtick",
       body: "- a `\n 2. <!-- ![[plan]] -->\nc `",
     },
+    {
+      name: "a stray backtick above a comment line, not paired with the line after it",
+      body: "a `\n<!-- b ![[plan]] -->\nc `",
+    },
+    {
+      name: "a stray backtick above a setext underline, not paired with the line after it",
+      body: "a `\n===\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick above a thematic break, not paired with the line after it",
+      body: "a `\n***\nb <!-- c ` ![[plan]] -->",
+    },
+    {
+      name: "a stray backtick in a quote that a bare > ends, not paired with the line after it",
+      body: "> a `\n>\nb <!-- c ` ![[plan]] -->",
+    },
   ])("$name: links and embeds in it stay as written", ({ body }) => {
     expect(renderBody(body)).toBe(body);
   });
@@ -264,6 +280,11 @@ describe("HTML comments in a note", () => {
       name: "a stray backtick in a quote, paired with a backtick in a lazy line, before a comment",
       body: "> q\nlazy `\n> x <!-- c ` ![[plan]] -->",
       text: `> q\nlazy \`\n> x <!-- c \`\n${plan}\n-->`,
+    },
+    {
+      name: "a lazy number line that is not 1, after a quote with a stray backtick",
+      body: "> a `\n2. <!-- x ` ![[plan]] -->",
+      text: `> a \`\n2. <!-- x \`\n${plan}\n-->`,
     },
     {
       name: "a numbered item that is not 1, after an item with text and a stray backtick",
