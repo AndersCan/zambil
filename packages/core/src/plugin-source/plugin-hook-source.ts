@@ -21,6 +21,8 @@ const HOOK_JOB = [
   'while [ -z "$go" ] && kill -0 "$PPID" 2>/dev/null && kill -0 -- "-$!" 2>/dev/null; do sleep 0.02; done',
   '[ -n "$go" ] && fg >/dev/null 2>/dev/tty; s=$?; fi',
   '[ -n "$(jobs -s)" ] && kill -KILL -- "-$!"; fi',
+  // A hook still running here, for example after a failed fg, is waited for, so the job exits only once it has.
+  'wait "$!" 2>/dev/null',
   "exit $s",
 ].join("\n");
 
