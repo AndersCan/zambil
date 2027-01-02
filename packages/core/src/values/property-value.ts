@@ -162,10 +162,12 @@ export function findPropertyValue(property: unknown, options: PropertyValueOptio
  * or both are there. YAML drops the space, so the file is read to tell the two apart.
  */
 function writtenSpelling(texts: string[], options: PropertyValueOptions): string {
-  const { repo, note } = options;
+  const { repo, note, key } = options;
   const files = repo.files ?? unsafeDiskRepoFiles;
   const text = files.io.readText(`${repo.root}/${note.path}`);
   const frontmatter = text.ok ? (splitFrontmatter(text.value).frontmatter ?? "") : "";
+  // Only this key's line counts: another key may hold the other spelling.
+  const keyLine = frontmatter.split("\n").find((line) => line.startsWith(`${key}:`)) ?? "";
   const [spaced] = texts;
-  return texts.find((candidate) => frontmatter.includes(candidate)) ?? spaced ?? "";
+  return texts.find((candidate) => keyLine.includes(candidate)) ?? spaced ?? "";
 }
