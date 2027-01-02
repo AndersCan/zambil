@@ -33,4 +33,18 @@ describe("scanVisibleLines under a list item", () => {
   test("a tab after a list item's blank line is a paragraph indent, not code", () => {
     expect(hasUnclosedComment("- item\n\n\t%% open")).toBe(true);
   });
+
+  test("a line indented less than the item's content keeps its text, so the item's indent is not subtracted", () => {
+    expect(scanVisibleLines("- item\n  text\n x\n")).toEqual([
+      { kind: "text", text: "- item" },
+      { kind: "text", text: "  text" },
+      { kind: "text", text: " x" },
+      { kind: "text", text: "" },
+    ]);
+  });
+
+  test("a line after a tab-indented heading under an item is indented code, so its comment mark opens none", () => {
+    expect(hasUnclosedComment("- item\n\t# A\n\t\t\t%% x")).toBe(false);
+    expect(hasUnclosedComment("- item\n\t# A\n\t\t\t%% x\n\nbody")).toBe(false);
+  });
 });

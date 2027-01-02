@@ -33,6 +33,12 @@ interface ClosesFenceOptions extends FenceMarksOptions {
   fence: string;
 }
 
+/** The text of a line with its indent counted from the text of the open list item, or the text as it is outside one. */
+function fromItemText(text: string, itemIndent: number): string {
+  if (itemIndent === 0 || leadingColumns(text) < itemIndent) return text;
+  return " ".repeat(leadingColumns(text) - itemIndent) + text.slice(leadingWhitespaceLength(text));
+}
+
 function closesFence(text: string, options: ClosesFenceOptions): boolean {
   const match = fenceMarks(text, options);
   const isSameFence =
@@ -87,6 +93,11 @@ export interface ScannedNote {
   lines: VisibleLine[];
   /** Indexes in `lines`, which has these lines as `text`. */
   indentedCode: ReadonlySet<number>;
+  /**
+   * Indexes in `lines` of the text lines in a list item, with the indent counted from the item's text: a
+   * tab after `- item` is the same indent as two spaces there. Only the lines whose text changes are here.
+   */
+  inItem: ReadonlyMap<number, string>;
 }
 
 /** Scans a note as `scanVisibleLines` does, and marks the indented code blocks. */
@@ -124,6 +135,7 @@ function leadingColumns(text: string): number {
 function scan(content: string): ScannedNote & { inComment: boolean } {
   const lines: VisibleLine[] = [];
   const indentedCode = new Set<number>();
+  const inItem = new Map<number, string>();
   let openFence: string | undefined = undefined;
   const state: CommentState = { inComment: false };
   let mayBeIndentedCode: boolean = true;
@@ -180,7 +192,11 @@ function scan(content: string): ScannedNote & { inComment: boolean } {
       itemIndent = 0;
     }
     // A heading ends on its own line, so an indented line after it is code, as in CommonMark.
-    mayBeIndentedCode = isBlank || isIndentedCode || headingPattern.test(text) || isBlockEnd;
+    mayBeIndentedCode =
+      isBlank ||
+      isIndentedCode ||
+      headingPattern.test(fromItemText(text, itemIndent)) ||
+      isBlockEnd;
     if (isIndentedCode) {
       // An indented code block, also under a list item: a `%%` there is code and opens no comment.
       indentedCode.add(lines.length);
@@ -189,7 +205,8 @@ function scan(content: string): ScannedNote & { inComment: boolean } {
     }
     const hidden = hideComments(text, state);
     state.inComment = hidden.inComment;
+    if (itemIndent > 0) inItem.set(lines.length, fromItemText(hidden.visible, itemIndent));
     lines.push({ kind: "text", text: hidden.visible });
   }
-  return { lines, indentedCode, inComment: state.inComment };
+  return { lines, indentedCode, inItem, inComment: state.inComment };
 }

@@ -19,11 +19,12 @@ const headingPattern = /^ {0,3}(?<marks>#{1,6})(?:[ \t]+(?<title>.*?))?(?:[ \t]+
  * comments are removed first, so a heading or a block id in a comment is not in the lines.
  */
 export function scanLines(content: string): MarkdownLine[] {
-  const { lines, indentedCode } = scanNote(content);
+  const { lines, indentedCode, inItem } = scanNote(content);
   const commentSpans = htmlCommentSpans(lines, { indentedCode });
   return lines.map((line, index): MarkdownLine => {
     if (line.kind === "code") return line;
-    const heading = headingPattern.exec(line.text)?.groups;
+    // A heading in a list item is read with its indent counted from the item, so a tab can be the indent.
+    const heading = headingPattern.exec(inItem.get(index) ?? line.text)?.groups;
     const comments = commentSpans.get(index);
     const inComment = comments === undefined ? {} : { comments };
     if (indentedCode.has(index)) return { ...line, isIndentedCode: true, ...inComment };
