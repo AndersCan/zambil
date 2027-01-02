@@ -1,11 +1,39 @@
-import { CORE_SCHEMA, loadAll } from "js-yaml";
+import {
+  CORE_SCHEMA,
+  NOT_RESOLVED,
+  defineScalarTag,
+  floatCoreTag,
+  intCoreTag,
+  loadAll,
+} from "js-yaml";
+import type { ScalarTagDefinition } from "js-yaml";
 import { left, right } from "../either.ts";
 import { asRecord } from "../as-record.ts";
 import type { Either } from "../either.ts";
 import { describeError } from "../describe-error.ts";
 
+/**
+ * A plain number that would print differently keeps the text you wrote: `1.10` stays `1.10`, not
+ * `1.1`. Explicit tags such as `!!int` still give the number.
+ */
+function keepWrittenText(tag: ScalarTagDefinition<number>): ScalarTagDefinition<number | string> {
+  return defineScalarTag(tag.tagName, {
+    ...tag,
+    resolve(source, isExplicit, tagName) {
+      const value = tag.resolve(source, isExplicit, tagName);
+      if (isExplicit || value === NOT_RESOLVED || String(value) === source) return value;
+      return source;
+    },
+  });
+}
+
+const FRONTMATTER_SCHEMA = CORE_SCHEMA.withTags(
+  keepWrittenText(intCoreTag),
+  keepWrittenText(floatCoreTag),
+);
+
 function unsafeLoadYaml(yaml: string): unknown[] {
-  return loadAll(yaml, { schema: CORE_SCHEMA });
+  return loadAll(yaml, { schema: FRONTMATTER_SCHEMA });
 }
 
 function describeYamlError(error: unknown): string {

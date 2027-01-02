@@ -428,6 +428,8 @@ A property takes one whole link, in quotes, for example `model: "[[models#workho
 }
 ```
 
+A plain number that would print differently keeps the text you wrote: `version: 1.10` prints `"1.10"`, not `1.1`. So do `1.0`, a long integer and `0x1F`. `3` and `1.5` are still numbers. Tags and aliases follow the same rule.
+
 The rules:
 
 - A key is a heading with no sub-heading under it.
