@@ -11,6 +11,8 @@ import { isAttachmentName } from "../links/attachment-name.ts";
 import { isValuesNote } from "./is-values-note.ts";
 import { parseTargetInRepo } from "../render/parse-wikilink-target.ts";
 import { resolveNote } from "../expiry/resolve-note.ts";
+import { splitFrontmatter } from "../properties/split-frontmatter.ts";
+import { unsafeDiskRepoFiles } from "../repo/load-repo.ts";
 
 /**
  * What a property gives. `value`: the text to put in its place. `problem`: a value link that leads
@@ -126,21 +128,44 @@ export function findPropertyValue(property: unknown, options: PropertyValueOptio
     if (typeof property !== "string") return { kind: "other" };
     return linkResult(property.trim(), options)?.result ?? { kind: "other" };
   }
-  // A split text that has a value wins over the other one.
-  let link: LinkResult | undefined;
+  const found: Array<{ text: string; link: LinkResult }> = [];
   for (const text of unquoted.texts) {
-    const found = linkResult(text, options);
-    if (found === undefined) continue;
-    const isFirstFound = link === undefined;
-    const hasValue = found.result.kind === "value";
-    if (isFirstFound || hasValue) link = found;
+    const link = linkResult(text, options);
+    if (link !== undefined) found.push({ text, link });
   }
+  // A split text that has a value wins over the other one. When both have one, the note's spelling wins.
+  const valued = found.filter((candidate) => candidate.link.result.kind === "value");
+  let chosen = valued[0] ?? found[0];
+  if (valued.length === 2) {
+    const written = writtenSpelling(unquoted.texts, options);
+    chosen = valued.find((candidate) => candidate.text === written) ?? valued[0];
+  }
+  const link = chosen?.link;
   if (link === undefined) return { kind: "other" };
   // A split link is a link only when its heading has a value; a single name also warns on a problem.
   const isSingleName = unquoted.parts === 1;
   const warns = link.result.kind === "value" || (isSingleName && link.result.kind === "problem");
   if (!warns) return { kind: "other" };
   const linkText = link.target.text;
-  const message = `\`${key}\` must be text; put a link in quotes: "[[${linkText}]]"`;
-  return { kind: "problem", message: escapeControls(message) };
+  const quoteHint = `\`${key}\` must be text; put a link in quotes: "[[${linkText}]]"`;
+  if (link.result.kind === "problem") {
+    // A single name that leads nowhere also says why, as the quoted form does.
+    const reasonPrefix = escapeControls(`\`${key}\`: `);
+    const reason = link.result.message.slice(reasonPrefix.length);
+    return { kind: "problem", message: escapeControls(`${quoteHint}; ${reason}`) };
+  }
+  return { kind: "problem", message: escapeControls(quoteHint) };
+}
+
+/**
+ * The text of a split link that the note's frontmatter has, with the spaced text first when neither
+ * or both are there. YAML drops the space, so the file is read to tell the two apart.
+ */
+function writtenSpelling(texts: string[], options: PropertyValueOptions): string {
+  const { repo, note } = options;
+  const files = repo.files ?? unsafeDiskRepoFiles;
+  const text = files.io.readText(`${repo.root}/${note.path}`);
+  const frontmatter = text.ok ? (splitFrontmatter(text.value).frontmatter ?? "") : "";
+  const [spaced] = texts;
+  return texts.find((candidate) => frontmatter.includes(candidate)) ?? spaced ?? "";
 }

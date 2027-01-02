@@ -135,9 +135,45 @@ describe("findPropertyValue", () => {
   test("an unquoted single name whose heading has two lines is a problem", () => {
     expect(readProperty([["models#bad"]])).toEqual({
       kind: "problem",
-      message: '`model` must be text; put a link in quotes: "[[models#bad]]"',
+      message:
+        '`model` must be text; put a link in quotes: "[[models#bad]]"; [[models#bad]] points to no value: heading "bad" has 2 lines; a value is one line of text',
     });
   });
+
+  test("an unquoted single name with a misspelled heading says why", () => {
+    expect(readProperty([["models#workhrse"]])).toEqual({
+      kind: "problem",
+      message:
+        '`model` must be text; put a link in quotes: "[[models#workhrse]]"; [[models#workhrse]] points to no value: [[models]] has no heading "workhrse"',
+    });
+  });
+
+  test("an unquoted single name with a misspelled note says why", () => {
+    expect(readProperty([["modles#workhorse"]])).toEqual({
+      kind: "problem",
+      message:
+        '`model` must be text; put a link in quotes: "[[modles#workhorse]]"; [[modles#workhorse]] points to no value: no note has the name "modles" (did you mean "models"?)',
+    });
+  });
+
+  test.each([
+    { written: "[[prices#price,USD]]", link: "prices#price,USD" },
+    { written: "[[prices#price, USD]]", link: "prices#price, USD" },
+    { written: undefined, link: "prices#price, USD" },
+  ])(
+    "a split link with both headings as values names the written one: $link",
+    ({ written, link }) => {
+      const files = {
+        "prices.md":
+          "---\ndescription: Prices.\nvalues: true\n---\n## price, USD\n5\n## price,USD\n6\n",
+        "team.md": `---\ndescription: Team.\n${written === undefined ? "" : `model: ${written}\n`}---\n`,
+      };
+      expect(readProperty([["prices#price", "USD"]], { files })).toEqual({
+        kind: "problem",
+        message: `\`model\` must be text; put a link in quotes: "[[${link}]]"`,
+      });
+    },
+  );
 
   test("a quoted link whose heading has a comma gives the value", () => {
     const files = {
