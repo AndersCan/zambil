@@ -39,6 +39,10 @@ describe("parseFrontmatter", () => {
     });
   });
 
+  test("keeps the written text of a number used as a key", () => {
+    expect(parseFrontmatter("1.10: x\n")).toEqual({ ok: true, value: { "1.10": "x" } });
+  });
+
   test("still reads plain numbers as numbers", () => {
     expect(parseFrontmatter("a: 3\nb: -2\nc: 1.5\nd: !!int 007\n")).toEqual({
       ok: true,

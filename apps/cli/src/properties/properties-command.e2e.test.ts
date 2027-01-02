@@ -100,6 +100,21 @@ describe("zambil properties", () => {
     });
   });
 
+  test("a property written 1.10, a 20-digit integer or 0x1F keeps its text", async () => {
+    const root = await writeTestRepo({
+      ...repoFiles,
+      "team-numbers.md":
+        "---\ndescription: Numbers.\nversion: 1.10\nbig: 12345678901234567890\nhex: 0x1F\nname: x\n---\nBody.\n",
+    });
+    const result = await run(propertiesCommand, { args: ["team-numbers", "--repo", root] });
+    expect({ code: result.code, stdout: result.stdout, stderr: result.stderr }).toEqual({
+      code: 0,
+      stdout:
+        '{\n  "description": "Numbers.",\n  "version": "1.10",\n  "big": "12345678901234567890",\n  "hex": "0x1F",\n  "name": "x"\n}\n',
+      stderr: "",
+    });
+  });
+
   test("an unknown flag or a repo that is not there exits 2", async () => {
     const root = await writeTestRepo(repoFiles);
     const results = [
