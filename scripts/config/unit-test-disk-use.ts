@@ -68,15 +68,53 @@ function moduleSpecifierOf(node: ts.Node): string | undefined {
     return literalText(reference.expression);
   }
   if (ts.isCallExpression(node)) {
-    const callee = node.expression;
-    const isRequire =
-      (ts.isIdentifier(callee) && callee.text === "require") ||
-      (ts.isPropertyAccessExpression(callee) && callee.name.text === "require");
+    const callee = unwrapCallee(node.expression);
+    if (isRequireReference(callee)) {
+      return literalText(node.arguments[0]);
+    }
+    // require.call(thisArg, "fs") and module["require"].call(thisArg, "fs")
+    const isRequireCall =
+      ts.isPropertyAccessExpression(callee) &&
+      callee.name.text === "call" &&
+      isRequireReference(unwrapCallee(callee.expression));
+    if (isRequireCall) {
+      return literalText(node.arguments[1]);
+    }
     const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-    const isModuleCall = isRequire || isDynamicImport;
-    return isModuleCall ? literalText(node.arguments[0]) : undefined;
+    return isDynamicImport ? literalText(node.arguments[0]) : undefined;
   }
   return undefined;
+}
+
+/** Strips parentheses and the comma operator, so `(require)` and `(0, require)` name `require`. */
+function unwrapCallee(node: ts.Expression): ts.Expression {
+  let current = node;
+  for (;;) {
+    if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
+    } else if (
+      ts.isBinaryExpression(current) &&
+      current.operatorToken.kind === ts.SyntaxKind.CommaToken
+    ) {
+      current = current.right;
+    } else {
+      return current;
+    }
+  }
+}
+
+/** True for `require`, `x.require`, and `x["require"]`. */
+function isRequireReference(node: ts.Expression): boolean {
+  if (ts.isIdentifier(node)) {
+    return node.text === "require";
+  }
+  if (ts.isPropertyAccessExpression(node)) {
+    return node.name.text === "require";
+  }
+  if (ts.isElementAccessExpression(node)) {
+    return literalText(node.argumentExpression) === "require";
+  }
+  return false;
 }
 
 /** The text of a string literal or a template without substitutions, or undefined for any other expression. */

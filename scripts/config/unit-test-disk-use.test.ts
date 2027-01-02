@@ -190,3 +190,34 @@ test("require and import of a non-literal do not count", () => {
   expect(diskUse(`const f = ${call}(name);`)).toEqual([]);
   expect(diskUse("const f = await import(name);")).toEqual([]);
 });
+
+test("finds a require call through a parenthesized callee", () => {
+  expect(diskUse('const fs = (require)("fs");')).toEqual(["fs"]);
+});
+
+test("finds a require call through a comma expression callee", () => {
+  expect(diskUse('const fs = (0, require)("fs");')).toEqual(["fs"]);
+});
+
+test("finds a require call made through an element access", () => {
+  expect(diskUse('const fs = module["require"]("fs");')).toEqual(["fs"]);
+  expect(diskUse("const fs = module[`require`]('os');")).toEqual(["os"]);
+});
+
+test("finds a require call through .call with a this argument", () => {
+  expect(diskUse(`const fs = require.call(null, "fs");`)).toEqual(["fs"]);
+  expect(diskUse('const fs = module["require"].call(null, "os");')).toEqual(["os"]);
+});
+
+test("finds a require call through an optional property access", () => {
+  expect(diskUse('const fs = module?.require("fs");')).toEqual(["fs"]);
+});
+
+test("does not count a .call whose object is not require, or a .call without a disk module", () => {
+  expect(diskUse('const fs = x.call(y, "fs");')).toEqual([]);
+  expect(diskUse('const fs = require.call(null, "vite-plus/test");')).toEqual([]);
+});
+
+test("does not count a require call on a non-literal through a parenthesized callee", () => {
+  expect(diskUse("const fs = (require)(name);")).toEqual([]);
+});
