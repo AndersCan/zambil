@@ -39,10 +39,14 @@ function lender(ctx) {
 }
 
 async function notesFor(hooks, name, request, cwd, lendTerminal) {
-  const command = commandOf(hooks, name);
-  if (command === undefined) return { text: "", answered: true };
-  const stdout = await runHook(command, request, cwd, lendTerminal);
-  return { text: contextOf(stdout), answered: stdout !== undefined };
+  const commands = commandsOf(hooks, name);
+  if (commands.length === 0) return { text: "", answered: true };
+  // A command that does not answer (for example one that Node cannot spawn) hands over to the next one.
+  for (const command of commands) {
+    const stdout = await runHook(command, request, cwd, lendTerminal);
+    if (stdout !== undefined) return { text: contextOf(stdout), answered: true };
+  }
+  return { text: "", answered: false };
 }
 
 export default function zambil(pi) {

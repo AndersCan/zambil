@@ -16,7 +16,8 @@ const HOOK_JOB = [
   "exec 3>&2; if (: >/dev/tty) 2>/dev/null; then exec 2>/dev/tty; fi; set -m; exec 2>&3 3>&-",
   "trap go=1 USR1",
   '/bin/sh -c \'echo $$ >&2; exec /bin/sh -c "$1" 2>/dev/null\' sh "$1" <&0 & wait $!; s=$?',
-  'if [ -n "$(jobs -s)" ]; then set -- $(ps -o pgid= -o tpgid= -p $$); if [ -n "$1" ] && [ "$1" = "$2" ]; then echo tty >&2',
+  // Without ps (or with it failing), the group cannot be compared with the terminal's, so the stop is taken as a terminal read.
+  'if [ -n "$(jobs -s)" ]; then set -- $(ps -o pgid= -o tpgid= -p $$ 2>/dev/null); if [ -z "$1" ] || [ "$1" = "$2" ]; then echo tty >&2',
   'while [ -z "$go" ] && kill -0 "$PPID" 2>/dev/null && kill -0 -- "-$!" 2>/dev/null; do sleep 0.02; done',
   '[ -n "$go" ] && fg >/dev/null 2>/dev/tty; s=$?; fi',
   '[ -n "$(jobs -s)" ] && kill -KILL -- "-$!"; fi',
@@ -46,11 +47,11 @@ function readHooks() {
   }
 }
 
-function commandOf(hooks, name) {
+function commandsOf(hooks, name) {
   const commands = hooks[name];
   return Array.isArray(commands)
-    ? commands.find((command) => typeof command === "string" && ZAMBIL_COMMAND.test(command))
-    : undefined;
+    ? commands.filter((command) => typeof command === "string" && ZAMBIL_COMMAND.test(command))
+    : [];
 }
 
 const runningHooks = new Set();

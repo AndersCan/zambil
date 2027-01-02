@@ -81,9 +81,12 @@ async function addNotes(client, directory, input, output) {
   }
   let started = !isFirst;
   for (const step of steps) {
-    const command = commandOf(hooks, step.name);
-    if (command === undefined) continue;
-    const stdout = await runHook(command, step.request, directory);
+    let stdout;
+    // A command that does not answer (for example one that Node cannot spawn) hands over to the next one.
+    for (const command of commandsOf(hooks, step.name)) {
+      stdout = await runHook(command, step.request, directory);
+      if (stdout !== undefined) break;
+    }
     if (step.name !== "prompt" && stdout !== undefined) started = true;
     const text = contextOf(stdout);
     if (text !== "") output.parts.push(notePart(text, input, output));

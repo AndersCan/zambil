@@ -1,5 +1,14 @@
 import { describe, expect, test } from "vite-plus/test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -237,6 +246,20 @@ if (process.argv[2] === "exit") {
     expect(await loaded.prompt("run-nul")).toEqual(message("Start note"));
   });
 
+  test("a valid prompt command after a NUL-byte one still gives its note", async () => {
+    const loaded = await loadExtension({
+      "session-start": wire("Start note"),
+      prompt: wire("Prompt note"),
+    });
+    const settings = JSON.parse(readFileSync(loaded.settingsPath, "utf8"));
+    settings.hooks.prompt = [
+      `${loaded.dir}/prompt/zambil hook prompt\u0000`,
+      `${loaded.dir}/prompt/zambil hook`,
+    ];
+    writeFileSync(loaded.settingsPath, JSON.stringify(settings));
+    expect(await loaded.prompt("run-nul-sibling")).toEqual(message("Start note\n\nPrompt note"));
+  });
+
   test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
     "a hook keeps the terminal of Pi, so it can open /dev/tty",
     async () => {
@@ -294,6 +317,55 @@ extension({
         cwd: loaded.dir,
         encoding: "utf8",
         input: "typed-line\n",
+        timeout: 20000,
+      });
+      const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
+      const answer = JSON.stringify(message("got:typed-line"));
+      expect(logged).toEqual([`LOG answer ${answer}`]);
+    },
+    30000,
+  );
+
+  test.skipIf(process.platform !== "linux" || spawnSync("which", ["script"]).status !== 0)(
+    "a hook that reads /dev/tty gets the typed line when ps is not on PATH",
+    async () => {
+      const loaded = await loadExtension({ "session-start": "", prompt: "" });
+      loaded.answer("prompt", {
+        body: `read -r typed </dev/tty; echo '{"v":1,"context":"got:'"$typed"'"}'`,
+      });
+      // A PATH with every command of /usr/bin and /usr/local/bin except ps.
+      const bin = join(loaded.dir, "bin");
+      mkdirSync(bin);
+      const linked = new Set<string>();
+      for (const dir of ["/usr/bin", "/usr/local/bin"]) {
+        if (!existsSync(dir)) continue;
+        for (const name of readdirSync(dir)) {
+          if (name === "ps" || linked.has(name)) continue;
+          linked.add(name);
+          symlinkSync(join(dir, name), join(bin, name));
+        }
+      }
+      const harness = join(loaded.dir, "terminal-no-ps.mjs");
+      const event = JSON.stringify(beforeAgentStart("hi"));
+      writeFileSync(
+        harness,
+        `import extension from "./zambil.mjs";
+const log = (text) => console.log("LOG " + text);
+const tui = { stop: () => log("stop"), start: () => log("start"), requestRender: () => {} };
+const ui = { custom: (factory) => factory(tui, {}, {}, () => {}) };
+const context = { hasUI: false, ui, sessionManager: { getSessionId: () => "s-no-ps" }, cwd: "/" };
+extension({
+  on: (name, handler) => {
+    if (name === "before_agent_start") handler(${event}, context).then((out) => log("answer " + JSON.stringify(out)));
+  },
+});
+`,
+      );
+      const run = spawnSync("script", ["-qec", `${process.execPath} ${harness}`, "/dev/null"], {
+        cwd: loaded.dir,
+        encoding: "utf8",
+        input: "typed-line\n",
+        env: { ...process.env, PATH: bin },
         timeout: 20000,
       });
       const logged = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("LOG "));
