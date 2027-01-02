@@ -5,6 +5,7 @@ import type { ConfigurationRepo } from "@zambil/core/configuration-repo";
 import type { HookInput } from "@zambil/core/harness";
 import { isNever } from "@zambil/core/is-never";
 import { findNote } from "@zambil/core/find-note";
+import { resolveNote } from "@zambil/core/resolve-note";
 import { parseWikilinkTarget } from "@zambil/core/parse-wikilink-target";
 import type { Note } from "@zambil/core/note";
 import type { NoteScore } from "@zambil/embed/score-notes";
@@ -90,8 +91,9 @@ function sectionNameOf(target: string, options: TurnContext): string | undefined
   for (const hash of target.matchAll(/#/g)) prefixes.unshift(target.slice(0, hash.index).trim());
   const candidates = [target.trim(), ...prefixes, parseWikilinkTarget(target).name];
   for (const candidate of candidates) {
-    const lookup = findNote(repo, { name: candidate });
+    const lookup = resolveNote(repo, { name: candidate, now: options.now });
     if (lookup.kind === "ambiguous") return firstPartNameIfShown(target, options);
+    if (lookup.kind === "expired") return undefined;
     if (lookup.kind === "found") return lookup.note.name;
   }
   return undefined;
@@ -124,13 +126,14 @@ function noteOf(key: string, options: TurnContext): PlaygroundNote | undefined {
     if (lookup.kind === "ambiguous") return undefined;
     return { name: lookup.kind === "found" ? lookup.note.name : offered, form: "offer" };
   }
+  const lookup = resolveNote(repo, { name: key, now: options.now });
+  if (lookup.kind === "ambiguous" || lookup.kind === "expired") return undefined;
+  if (lookup.kind === "found") return { name: lookup.note.name, form: "content" };
   if (key.startsWith(sectionPrefix)) {
     const name = sectionNameOf(key.slice(sectionPrefix.length), options);
     return name === undefined ? undefined : { name, form: "content" };
   }
-  const lookup = findNote(repo, { name: key });
-  if (lookup.kind === "ambiguous") return undefined;
-  return { name: lookup.kind === "found" ? lookup.note.name : key, form: "content" };
+  return { name: key, form: "content" };
 }
 
 function turnOf(options: TurnOptions): PlaygroundTurn {

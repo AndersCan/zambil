@@ -405,4 +405,35 @@ describe("simulateSession", () => {
       expect(turns[0]?.notes).toStrictEqual([{ name: "C# notes", form: "content" }]);
     });
   });
+
+  describe("a note that has expired", () => {
+    function expiredRepo(): ConfigurationRepo {
+      return repoOf({
+        "old.md": "---\ndescription: An old note.\nexpires: 2020-01-01\n---\n## Part\nOld body.\n",
+        "part.md": "---\ndescription: A note with a section.\n---\n## Steps\nBody.\n",
+        "z:notes.md": "---\ndescription: A note whose name starts with z:.\n---\nNotes body.\n",
+      });
+    }
+
+    const rows: ReadonlyArray<readonly [string, readonly { name: string; form: "content" }[]]> = [
+      ["do z:old now", []],
+      ["do z:[[old#Part]] now", []],
+      ["do old now", []],
+      ["do z:[[part#Steps]] now", [{ name: "part", form: "content" }]],
+      ["do z:[[z:notes]] now", [{ name: "z:notes", form: "content" }]],
+    ];
+
+    for (const [prompt, listed] of rows) {
+      test(`${prompt} lists ${listed.length === 0 ? "no note" : listed.map((note) => note.name).join(", ")}`, async () => {
+        const turns = await simulateSession(expiredRepo(), {
+          environment,
+          steps: [{ kind: "prompt", prompt }],
+          now,
+          place: undefined,
+          findSimilar: noSimilar,
+        });
+        expect(turns[0]?.notes).toStrictEqual(listed);
+      });
+    }
+  });
 });
