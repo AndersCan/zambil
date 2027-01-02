@@ -20,9 +20,8 @@ const HOOK_JOB = [
   'if [ -n "$(jobs -s)" ]; then set -- $(ps -o pgid= -o tpgid= -p $$ 2>/dev/null); if [ -z "$1" ] || [ "$1" = "$2" ]; then echo tty >&2',
   'while [ -z "$go" ] && kill -0 "$PPID" 2>/dev/null && kill -0 -- "-$!" 2>/dev/null; do sleep 0.02; done',
   '[ -n "$go" ] && fg >/dev/null 2>/dev/tty; s=$?; fi',
-  '[ -n "$(jobs -s)" ] && kill -KILL -- "-$!"; fi',
-  // A hook still running here, for example after a failed fg, is waited for, so the job exits only once it has.
-  'wait "$!" 2>/dev/null',
+  // A killed hook is gone only once it has exited: wait returns on a stop too, so poll until the pid is gone.
+  '[ -n "$(jobs -s)" ] && { kill -KILL -- "-$!"; while kill -0 "$!" 2>/dev/null; do sleep 0.02; done; }; fi',
   "exit $s",
 ].join("\n");
 
