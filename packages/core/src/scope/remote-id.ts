@@ -54,7 +54,7 @@ function configValue(raw: string, options: ConfigValueOptions): ConfigValueLine 
     if (!inQuotes && startsComment) break;
     text += char;
   }
-  return { text: text.trim(), quoted: inQuotes, continues: false };
+  return { text: text.trimEnd(), quoted: inQuotes, continues: false };
 }
 
 /**
@@ -88,7 +88,7 @@ function remoteUrls(config: string): Map<string, string> {
     if (rest.startsWith("[")) {
       const header = remoteSection.exec(rest) ?? anySection.exec(rest);
       if (header === null) continue;
-      remote = header.groups?.name ?? header.groups?.dotted;
+      remote = header.groups?.name ?? header.groups?.dotted?.toLowerCase();
       rest = rest.slice(header[0].length).trimStart();
     }
     const entry = keyValue.exec(rest)?.groups;
@@ -103,7 +103,7 @@ function remoteUrls(config: string): Map<string, string> {
     }
     const isUrl = entry.key?.toLowerCase() === "url";
     if (remote === undefined || !isUrl) continue;
-    if (!urls.has(remote)) urls.set(remote, entryValue.trim());
+    if (!urls.has(remote)) urls.set(remote, entryValue.trimEnd());
   }
   return urls;
 }

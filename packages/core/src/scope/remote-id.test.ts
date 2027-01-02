@@ -156,6 +156,33 @@ describe("remoteIdOfConfig with the dotted section form", () => {
     const config = "[remote.origin]\n\turl = git@github.com:acme/webshop.git\n";
     expect(remoteIdOfConfig(config)).toBe("acme/webshop");
   });
+
+  test("lowercases the dotted name, so [remote.Origin] is origin", () => {
+    const config = [
+      "[remote.Origin]",
+      "\turl = git@github.com:acme/webshop.git",
+      '[remote "upstream"]',
+      "\turl = git@github.com:acme/core.git",
+    ].join("\n");
+    expect(remoteIdOfConfig(config)).toBe("acme/webshop");
+  });
+
+  test('keeps the case of a quoted name, so [remote "Origin"] is not origin', () => {
+    const config = [
+      '[remote "upstream"]',
+      "\turl = git@github.com:acme/core.git",
+      '[remote "Origin"]',
+      "\turl = git@github.com:acme/webshop.git",
+    ].join("\n");
+    expect(remoteIdOfConfig(config)).toBe("acme/core");
+  });
+});
+
+describe("remoteIdOfConfig with a continued line", () => {
+  test("keeps the indent of a continued line and trims only its end", () => {
+    const config = '[remote "origin"]\n\turl = https://github.com/acme/\\\n  web.git  \n';
+    expect(remoteIdOfConfig(config)).toBe("acme/  web");
+  });
 });
 
 describe("isRemoteId", () => {
