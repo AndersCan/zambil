@@ -10,6 +10,42 @@ describe("parseFrontmatter", () => {
     });
   });
 
+  test("keeps a number's written text when it would print differently", () => {
+    const parsed = parseFrontmatter(
+      [
+        "a: 1.10",
+        "b: 1.0",
+        "c: 12345678901234567890",
+        "d: 0x1F",
+        "e: 007",
+        "f: 1e3",
+        "g: .nan",
+        "h:",
+        "  - 1.10",
+      ].join("\n"),
+    );
+    expect(parsed).toEqual({
+      ok: true,
+      value: {
+        a: "1.10",
+        b: "1.0",
+        c: "12345678901234567890",
+        d: "0x1F",
+        e: "007",
+        f: "1e3",
+        g: ".nan",
+        h: ["1.10"],
+      },
+    });
+  });
+
+  test("still reads plain numbers as numbers", () => {
+    expect(parseFrontmatter("a: 3\nb: -2\nc: 1.5\nd: !!int 007\n")).toEqual({
+      ok: true,
+      value: { a: 3, b: -2, c: 1.5, d: 7 },
+    });
+  });
+
   test("reads an empty block as no properties", () => {
     expect([parseFrontmatter(""), parseFrontmatter("# only a comment\n")]).toEqual([
       { ok: true, value: {} },

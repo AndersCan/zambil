@@ -65,7 +65,7 @@ hooks: [session-start]
 The text of the note.
 ```
 
-zambil reads the YAML with the YAML 1.2 core schema. Dates stay text, so `expires` keeps the local time that Obsidian writes. If the YAML does not parse, the note gets an error and loads without properties. If that frontmatter has an `expires` line, the note counts as expired.
+zambil reads the YAML with the YAML 1.2 core schema. Dates stay text, so `expires` keeps the local time that Obsidian writes. A plain number that would print differently stays text as you wrote it: `1.10` is the text `1.10`, not `1.1`, and so is `1.0`. `3` and `1.5` are still numbers. If the YAML does not parse, the note gets an error and loads without properties. If that frontmatter has an `expires` line, the note counts as expired.
 
 ## Properties
 
